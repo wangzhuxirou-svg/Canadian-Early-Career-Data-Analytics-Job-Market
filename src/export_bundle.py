@@ -350,9 +350,31 @@ def _validate_release_evidence(
     _validate_document(evidence, "release-evidence.schema.json", contracts_dir)
     manifest = bundle["manifest"]
     market = evidence["market"]
-    for key in ("query_config_version", "collected_from", "collected_to"):
+    history = evidence.get("market_history")
+    for key in ("query_config_version", "collected_to"):
         if market[key] != manifest[key]:
             raise BundleValidationError(f"Market release evidence {key} differs from the manifest.")
+    latest_job_count = manifest["sample_count"]
+    if history is None:
+        if market["collected_from"] != manifest["collected_from"]:
+            raise BundleValidationError("Market release evidence collected_from differs from the manifest.")
+    else:
+        historical_ids = set(history["historical_job_ids"])
+        latest_ids = set(history["latest_job_ids"])
+        latest_job_count = len(latest_ids)
+        bundled_ids = {row["source_job_id"] for row in bundle["market_jobs"]}
+        if historical_ids | latest_ids != bundled_ids:
+            raise BundleValidationError("Historical and latest market IDs do not reconcile to the bundle.")
+        if not market["collected_from"] or not market["collected_to"]:
+            raise BundleValidationError("Cumulative market evidence requires a dated latest run.")
+        historical_start = _parse_timestamp(history["collected_from"], "market_history.collected_from")
+        historical_end = _parse_timestamp(history["collected_to"], "market_history.collected_to")
+        latest_start = _parse_timestamp(market["collected_from"], "market.collected_from")
+        latest_end = _parse_timestamp(market["collected_to"], "market.collected_to")
+        if not historical_start <= historical_end <= latest_start <= latest_end or (
+            history["collected_from"] != manifest["collected_from"]
+        ):
+            raise BundleValidationError("Historical and latest market collection windows do not reconcile.")
     matrix = {(task["role_family"], task["search_level"]) for task in SEARCH_QUERIES}
     queries = market["queries"]
     observed = {(row["role_id"], row["career_level"]) for row in queries}
@@ -412,7 +434,8 @@ def _validate_release_evidence(
         or not market["collected_from"] or not market["collected_to"]
         or _parse_timestamp(market["collected_to"], "market.collected_to") > latest
         or not market["usage_ref"]
-        or not 0 < manifest["sample_count"] <= market["unique_source_jobs"]
+        or not 0 < latest_job_count <= market["unique_source_jobs"]
+        or (history is not None and not history["usage_ref"])
     ):
         raise BundleValidationError("Market release evidence is incomplete for publication.")
     if not expected_ids["courses"] or not expected_ids["resources"] or not inspected_opportunity_sources:

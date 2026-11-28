@@ -24,12 +24,29 @@
         }
       }
     },
+    "market_history": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["archive_sha256", "usage_ref", "collected_from", "collected_to", "historical_job_ids", "latest_job_ids"],
+      "properties": {
+        "archive_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "usage_ref": { "$ref": "#/$defs/usageRef" },
+        "collected_from": { "$ref": "https://utsc.example/contracts/v1/common.schema.json#/$defs/utcDateTime" },
+        "collected_to": { "$ref": "https://utsc.example/contracts/v1/common.schema.json#/$defs/utcDateTime" },
+        "historical_job_ids": { "$ref": "#/$defs/jobIds" },
+        "latest_job_ids": { "$ref": "#/$defs/jobIds" }
+      }
+    },
     "sources": {
       "type": "array",
       "items": { "$ref": "#/$defs/source" }
     }
   },
   "$defs": {
+    "jobIds": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
     "status": { "enum": ["not_checked", "collection_failed", "checked_no_valid_results", "verified_publishable"] },
     "usageRef": { "type": ["string", "null"], "pattern": "\\S" },
     "query": {
