@@ -74,6 +74,7 @@ MEETING_TITLE_PATTERN = re.compile(
     r"\b(?:(?:yearly|annual)\s+)?general\s+meeting\b",
     re.IGNORECASE,
 )
+NAMED_INVITATION = re.compile(r"\bjoin [^\n!?]{1,55}? for (?P<title>[^\n!?]{3,90})(?=[!?\n]|$)", re.I)
 EXCLUSION_TERMS = (
     "thank you for joining", "thanks for joining", "event recap",
     "highlights from", "congratulations to", "throwback to",
@@ -344,7 +345,9 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         return excluded
     if _contains_any(folded_text, EXCLUSION_TERMS) and not REGISTRATION_REQUEST_PATTERN.search(combined_text):
         return _excluded_draft(raw_post, "retrospective_or_congratulatory_content")
-    if not _contains_any(folded_text, OPPORTUNITY_TERMS):
+    invitation = NAMED_INVITATION.search(raw_post.get("caption_raw") or "")
+    dated_invitation = invitation and SHORT_DATE_PATTERN.search(combined_text) and "link in bio" in folded_text
+    if not _contains_any(folded_text, OPPORTUNITY_TERMS) and not dated_invitation:
         return None
 
     first_line = next((line.strip() for line in combined_text.splitlines() if line.strip()), "")
@@ -381,6 +384,11 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
                 break
     if not title_is_candidate:
         title = "Untitled opportunity (needs review)"
+    if dated_invitation:
+        title = invitation.group("title").strip()
+        title_part = next(part for part in parts if part["source_part"] == "caption")
+        title_evidence_text = title
+        title_is_candidate = True
     # Named event identifiers make better titles than promotional first lines.
     if raw_post.get("caption_raw"):
         match = re.search(r"\b[A-Z]{3,12}\s+20\d{2}\b", raw_post["caption_raw"])
@@ -420,7 +428,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             "media_position": None,
             "rule_id": "description.caption_verbatim",
         })
-    kind_part = next(
+    kind_part = title_part if dated_invitation else next(
         part for part in parts
         if _contains_any(part["text"], OPPORTUNITY_TERMS)
     )

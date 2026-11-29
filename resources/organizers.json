@@ -187,5 +187,401 @@
     "enabled": true,
     "priority": 21,
     "last_verified_at": null
+  },
+  {
+    "organizer_id": "utscmgmt",
+    "name": "UTSC Department of Management",
+    "username": "utscmgmt",
+    "profile_url": "https://www.instagram.com/utscmgmt/",
+    "enabled": true,
+    "priority": 22,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utsc_qfsa",
+    "name": "Quantitative Finance Students’ Association (QFSA)",
+    "username": "utsc.qfsa",
+    "profile_url": "https://www.instagram.com/utsc.qfsa/",
+    "enabled": true,
+    "priority": 23,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utscaoa",
+    "name": "Association of Accountancy (AOA)",
+    "username": "utscaoa",
+    "profile_url": "https://www.instagram.com/utscaoa/",
+    "enabled": true,
+    "priority": 24,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "ahead_utsc",
+    "name": "AI for Healthcare, Equity & Data (AHEAD)",
+    "username": "ahead_utsc",
+    "profile_url": "https://www.instagram.com/ahead_utsc/",
+    "enabled": true,
+    "priority": 25,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "aiims_utsc",
+    "name": "Artificial Intelligence in Medical Sciences",
+    "username": "aiims_utsc",
+    "profile_url": "https://www.instagram.com/aiims_utsc/",
+    "enabled": true,
+    "priority": 26,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "ursa_utsc",
+    "name": "UofT Undergraduate Research Students’ Association (UTSC)",
+    "username": "ursa.utsc",
+    "profile_url": "https://www.instagram.com/ursa.utsc/",
+    "enabled": true,
+    "priority": 27,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utscthebridge",
+    "name": "UTSC The BRIDGE",
+    "username": "utscthebridge",
+    "profile_url": "https://www.instagram.com/utscthebridge/",
+    "enabled": true,
+    "priority": 28,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utscaacc",
+    "name": "UTSC Academic Advising & Career Centre",
+    "username": "utscaacc",
+    "profile_url": "https://www.instagram.com/utscaacc/",
+    "enabled": true,
+    "priority": 29,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utscartscicoop",
+    "name": "UTSC Arts & Science Co-op",
+    "username": "utscartscicoop",
+    "profile_url": "https://www.instagram.com/utscartscicoop/",
+    "enabled": true,
+    "priority": 30,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utsclibrary",
+    "name": "UTSC Library",
+    "username": "utsclibrary",
+    "profile_url": "https://www.instagram.com/utsclibrary/",
+    "enabled": true,
+    "priority": 31,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utscstudentexperience",
+    "name": "UTSC Student Experience & Wellbeing",
+    "username": "utscstudentexperience",
+    "profile_url": "https://www.instagram.com/utscstudentexperience/",
+    "enabled": true,
+    "priority": 32,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utscalumni",
+    "name": "UTSC Development & Alumni Relations",
+    "username": "utscalumni",
+    "profile_url": "https://www.instagram.com/utscalumni/",
+    "enabled": true,
+    "priority": 33,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "sustainableutsc",
+    "name": "UTSC Sustainability Office",
+    "username": "sustainableutsc",
+    "profile_url": "https://www.instagram.com/sustainableutsc/",
+    "enabled": true,
+    "priority": 34,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "wellness_utsc",
+    "name": "UTSC Health & Wellness Centre",
+    "username": "wellness_utsc",
+    "profile_url": "https://www.instagram.com/wellness_utsc/",
+    "enabled": true,
+    "priority": 35,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utsc",
+    "name": "University of Toronto Scarborough",
+    "username": "utsc",
+    "profile_url": "https://www.instagram.com/utsc/",
+    "enabled": true,
+    "priority": 36,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "cpa_utsc",
+    "name": "CPA Ontario UTSC Student Campus Team",
+    "username": "cpa_utsc",
+    "profile_url": "https://www.instagram.com/cpa_utsc/",
+    "enabled": true,
+    "priority": 37,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "tif_utsc",
+    "name": "Tamils in Finance x UTSC Student Chapter",
+    "username": "tif_utsc",
+    "profile_url": "https://www.instagram.com/tif_utsc/",
+    "enabled": true,
+    "priority": 38,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "bestbuddies_utsc",
+    "name": "Best Buddies UTSC Student Chapter",
+    "username": "bestbuddies.utsc",
+    "profile_url": "https://www.instagram.com/bestbuddies.utsc/",
+    "enabled": true,
+    "priority": 39,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "blanketsforto",
+    "name": "Blankets for T.O.",
+    "username": "blanketsforto",
+    "profile_url": "https://www.instagram.com/blanketsforto/",
+    "enabled": true,
+    "priority": 40,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "rotaractclubutscchapter",
+    "name": "Rotaract UTSC Student Chapter",
+    "username": "rotaractclubutscchapter",
+    "profile_url": "https://www.instagram.com/rotaractclubutscchapter/",
+    "enabled": true,
+    "priority": 41,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "emrgatutsc",
+    "name": "Emergency Medical Response Group (EMRG)",
+    "username": "emrgatutsc",
+    "profile_url": "https://www.instagram.com/emrgatutsc/",
+    "enabled": true,
+    "priority": 42,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "medlife_utsc",
+    "name": "MEDLIFE UTSC",
+    "username": "medlife.utsc",
+    "profile_url": "https://www.instagram.com/medlife.utsc/",
+    "enabled": true,
+    "priority": 43,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "b4g_utsc",
+    "name": "Business For Good (B4G)",
+    "username": "b4g.utsc",
+    "profile_url": "https://www.instagram.com/b4g.utsc/",
+    "enabled": true,
+    "priority": 44,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "jackdotorgutsc",
+    "name": "Jack.org UTSC Chapter",
+    "username": "jackdotorgutsc",
+    "profile_url": "https://www.instagram.com/jackdotorgutsc/",
+    "enabled": true,
+    "priority": 45,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "cbsautsc",
+    "name": "Conservation and Biodiversity Students’ Association",
+    "username": "cbsautsc",
+    "profile_url": "https://www.instagram.com/cbsautsc/",
+    "enabled": true,
+    "priority": 46,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "gcsa_utsc",
+    "name": "Geography and City Studies Student Association",
+    "username": "gcsa_utsc",
+    "profile_url": "https://www.instagram.com/gcsa_utsc/",
+    "enabled": true,
+    "priority": 47,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "sig_uoft",
+    "name": "Sustainable Innovation Group (SIG)",
+    "username": "sig.uoft",
+    "profile_url": "https://www.instagram.com/sig.uoft/",
+    "enabled": true,
+    "priority": 48,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "solaceutsc",
+    "name": "SOLACE in STEM",
+    "username": "solaceutsc",
+    "profile_url": "https://www.instagram.com/solaceutsc/",
+    "enabled": true,
+    "priority": 49,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "primeuoft",
+    "name": "Principles in Research, Innovation, Medicine and Ethics",
+    "username": "primeuoft",
+    "profile_url": "https://www.instagram.com/primeuoft/",
+    "enabled": true,
+    "priority": 50,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "thebiosa",
+    "name": "Biology Students’ Association (BioSA)",
+    "username": "thebiosa",
+    "profile_url": "https://www.instagram.com/thebiosa/",
+    "enabled": true,
+    "priority": 51,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "abbs_uoft",
+    "name": "Association of Biology and Beyond for Students (ABBS)",
+    "username": "abbs.uoft",
+    "profile_url": "https://www.instagram.com/abbs.uoft/",
+    "enabled": true,
+    "priority": 52,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "hssa_utsc",
+    "name": "Health and Society Students’ Association (HSSA)",
+    "username": "hssa.utsc",
+    "profile_url": "https://www.instagram.com/hssa.utsc/",
+    "enabled": true,
+    "priority": 53,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "pnda_utsc",
+    "name": "Psychology & Neuroscience Departmental Students’ Association",
+    "username": "pnda_utsc",
+    "profile_url": "https://www.instagram.com/pnda_utsc/",
+    "enabled": true,
+    "priority": 54,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "csuforu",
+    "name": "Chemistry Students’ Society UTSC (CSU)",
+    "username": "csuforu",
+    "profile_url": "https://www.instagram.com/csuforu/",
+    "enabled": true,
+    "priority": 55,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "myepsa",
+    "name": "Environmental & Physical Sciences Students’ Association",
+    "username": "myepsa",
+    "profile_url": "https://www.instagram.com/myepsa/",
+    "enabled": true,
+    "priority": 56,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "hosautsc",
+    "name": "HOSA UTSC",
+    "username": "hosautsc",
+    "profile_url": "https://www.instagram.com/hosautsc/",
+    "enabled": true,
+    "priority": 57,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "phpsa_utsc",
+    "name": "Pathway to Health Professions Student Association",
+    "username": "phpsa.utsc",
+    "profile_url": "https://www.instagram.com/phpsa.utsc/",
+    "enabled": true,
+    "priority": 58,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "acmsa_utsc",
+    "name": "Arts, Culture & Media Students’ Association (ACMSA)",
+    "username": "acmsa_utsc",
+    "profile_url": "https://www.instagram.com/acmsa_utsc/",
+    "enabled": true,
+    "priority": 59,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "artsideout_",
+    "name": "ARTSIDEOUT (ASO)",
+    "username": "artsideout_",
+    "profile_url": "https://www.instagram.com/artsideout_/",
+    "enabled": true,
+    "priority": 60,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "utsccapture",
+    "name": "CAPTURE UTSC",
+    "username": "utsccapture",
+    "profile_url": "https://www.instagram.com/utsccapture/",
+    "enabled": true,
+    "priority": 61,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "journalism_student_association",
+    "name": "Journalism Student Association (JSA)",
+    "username": "journalism.student.association",
+    "profile_url": "https://www.instagram.com/journalism.student.association/",
+    "enabled": true,
+    "priority": 62,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "idssa_utsc",
+    "name": "International Development Studies Students’ Association",
+    "username": "idssa.utsc",
+    "profile_url": "https://www.instagram.com/idssa.utsc/",
+    "enabled": true,
+    "priority": 63,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "idc_utsc",
+    "name": "International Development Conference (IDC)",
+    "username": "idc_utsc",
+    "profile_url": "https://www.instagram.com/idc_utsc/",
+    "enabled": true,
+    "priority": 64,
+    "last_verified_at": null
+  },
+  {
+    "organizer_id": "lsa_utsc",
+    "name": "Linguistics Student Association (LSA)",
+    "username": "lsa_utsc",
+    "profile_url": "https://www.instagram.com/lsa_utsc/",
+    "enabled": true,
+    "priority": 65,
+    "last_verified_at": null
   }
 ]

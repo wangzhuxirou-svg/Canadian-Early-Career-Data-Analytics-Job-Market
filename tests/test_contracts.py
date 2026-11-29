@@ -102,7 +102,8 @@ def test_d6_organizer_targets_match_contract_without_claiming_verification(
     organizer_ids = [record["organizer_id"] for record in organizers]
     usernames = [record["username"].casefold() for record in organizers]
 
-    assert len(organizers) == 21
+    assert len(organizers) == 65
+    assert set(usernames) == set(load_json(RESOURCES_DIR / "instagram_api_accounts.json"))
     assert len(organizer_ids) == len(set(organizer_ids))
     assert len(usernames) == len(set(usernames))
     for organizer in organizers:

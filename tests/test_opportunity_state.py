@@ -161,19 +161,19 @@ def test_toronto_schedule_respects_dst_and_does_not_duplicate_slots():
     before_spring_forward = datetime.fromisoformat("2026-03-08T01:30:00-05:00")
     slots = next_schedule_slots(before_spring_forward, count=2)
 
-    assert slots[0].isoformat() == "2026-03-08T08:00:00-04:00"
-    assert slots[1].isoformat() == "2026-03-08T12:00:00-04:00"
+    assert slots[0].isoformat() == "2026-03-08T20:00:00-04:00"
+    assert slots[1].isoformat() == "2026-03-09T20:00:00-04:00"
 
 
 def test_schedule_slot_claim_is_idempotent_and_current_time_based(tmp_path):
     state = OpportunityState(tmp_path / "state.sqlite3")
-    now = datetime.fromisoformat("2026-10-28T12:05:00-04:00")
+    now = datetime.fromisoformat("2026-10-28T20:05:00-04:00")
 
     first = claim_current_slot(state, now)
     second = claim_current_slot(state, now)
 
     assert first is not None
-    assert first[1].isoformat() == "2026-10-28T12:00:00-04:00"
+    assert first[1].isoformat() == "2026-10-28T20:00:00-04:00"
     assert second is None
 
 
