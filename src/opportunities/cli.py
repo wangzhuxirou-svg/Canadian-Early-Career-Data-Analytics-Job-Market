@@ -4,10 +4,12 @@ import argparse
 import json
 import sys
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from src.opportunities.runner import (
     AccountCollectorUnavailable,
+    DEFAULT_SLOTS,
     LOCAL_TIMEZONE,
     coverage_report,
     dry_run,
@@ -16,12 +18,10 @@ from src.opportunities.runner import (
     claim_current_slot,
 )
 from src.opportunities.state import OpportunityState
-from src.opportunities.scan import (
+from src.opportunities.api_collect import (
     DEFAULT_LOOKBACK_DAYS,
-    DEFAULT_MAX_COLLECTED,
     DEFAULT_MAX_POSTS,
-    DEFAULT_MAX_SCROLLS,
-    run_live_scan,
+    run_api_collection,
 )
 
 
@@ -42,6 +42,8 @@ def _selected_accounts(organizer_ids: list[str] | None, limit: int | None):
 
 def _run(arguments) -> int:
     accounts = _selected_accounts(arguments.accounts, arguments.limit)
+    if arguments.post_id and (not arguments.accounts or len(accounts) != 1 or arguments.scheduled or arguments.dry_run):
+        raise ValueError("--post-id requires a live manual run for one explicitly selected account.")
     if arguments.scheduled and (arguments.accounts or arguments.limit):
         raise ValueError("--scheduled checks all enabled accounts; use a manual run for a subset.")
     if arguments.offline and not arguments.dry_run:
@@ -57,14 +59,12 @@ def _run(arguments) -> int:
             print(json.dumps({"status": "skipped", "reason": "No unclaimed slot is due today."}))
             return 0
         try:
-            result = run_live_scan(
+            result = run_api_collection(
                 accounts=accounts,
                 state=state,
                 lookback_days=arguments.lookback_days,
                 max_posts=arguments.max_posts_per_account,
-                max_scrolls=arguments.max_scrolls,
-                max_collected=arguments.max_collected_per_account,
-                wait_seconds=arguments.wait_seconds,
+                **({"post_id": arguments.post_id} if arguments.post_id else {}),
             )
         except BaseException as error:
             if slot:
@@ -149,34 +149,30 @@ def main() -> None:
     run_parser.add_argument("--dry-run", action="store_true")
     run_parser.add_argument("--offline", action="store_true")
     run_parser.add_argument("--accounts", nargs="+")
+    run_parser.add_argument("--post-id", help="Inspect one Instagram shortcode in the selected account's API page.")
     run_parser.add_argument("--limit", type=int)
     run_parser.add_argument("--since", help="Optional ISO date/time boundary.")
     run_parser.add_argument("--scheduled", action="store_true", help="Run at most once for the latest due Toronto slot.")
-    run_parser.add_argument("--times", nargs="+", default=["08:00", "12:00", "16:00", "20:00"])
+    run_parser.add_argument("--times", nargs="+", default=list(DEFAULT_SLOTS))
     run_parser.add_argument(
-        "--state-db",
+        "--state-db", type=Path,
         help="Local SQLite state path; defaults to data/opportunities/state.sqlite3.",
     )
     run_parser.add_argument("--lookback-days", type=int, default=DEFAULT_LOOKBACK_DAYS)
     run_parser.add_argument(
         "--max-posts-per-account", type=int, default=DEFAULT_MAX_POSTS
     )
-    run_parser.add_argument("--max-scrolls", type=int, default=DEFAULT_MAX_SCROLLS)
-    run_parser.add_argument(
-        "--max-collected-per-account", type=int, default=DEFAULT_MAX_COLLECTED
-    )
-    run_parser.add_argument("--wait-seconds", type=int, default=300)
 
     schedule_parser = subparsers.add_parser(
         "schedule", help="Show upcoming local poll targets."
     )
     schedule_parser.add_argument(
-        "--times", nargs="+", default=["08:00", "12:00", "16:00", "20:00"]
+        "--times", nargs="+", default=list(DEFAULT_SLOTS)
     )
     schedule_parser.add_argument("--count", type=int, default=8)
 
     report_parser = subparsers.add_parser("report", help="Report saved check coverage.")
-    report_parser.add_argument("--state-db")
+    report_parser.add_argument("--state-db", type=Path)
     report_parser.add_argument("--json", action="store_true")
     report_parser.add_argument("--recent-runs", type=int, default=5)
 
@@ -185,7 +181,7 @@ def main() -> None:
         help="Manually release an interrupted run lock by its exact run ID.",
     )
     unlock_parser.add_argument("--run-id", required=True)
-    unlock_parser.add_argument("--state-db")
+    unlock_parser.add_argument("--state-db", type=Path)
 
     arguments = parser.parse_args()
     try:

@@ -65,31 +65,28 @@ No cross-source deduplication is implemented. Changes in query coverage,
 budget, or search terms affect observed counts and must not be interpreted by
 themselves as market growth.
 
-## Instagram single-post trial
+## Instagram Business Discovery acquisition
 
-The local D6b entry point opens a visible Chromium browser and persists its
-login profile only under the Git-ignored `.local/instagram-profile/` directory.
-The operator must log in manually if Instagram asks; CAPTCHA, checkpoints, and
-access restrictions stop collection without an attempt to bypass them.
-
-Run one post against an organizer already listed in `resources/organizers.json`:
+Live collection reads Instagram only through Meta Graph API Business Discovery.
+The account catalog maps the 65 API-tested usernames in
+`resources/instagram_api_accounts.json` to stable organizer IDs. Configure
+`UTSC_META_ACCESS_TOKEN` and `UTSC_META_CALLER_IG_ID` in the collector process.
+Use `UTSC_META_GRAPH_VERSION` if the app uses a version other than the default
+`v27.0`. Keep access tokens in the execution environment's secret store.
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.opportunities.collect `
-  --url "https://www.instagram.com/p/POST_ID/" `
-  --organizer-id ds3_utsc
+.\.venv\Scripts\python.exe -m src.opportunities run --offline --dry-run
+.\.venv\Scripts\python.exe -m src.opportunities run --accounts ds3_utsc
 ```
 
-The private, Git-ignored output is written to `data/opportunities/`. Caption
-text and exact publication time are read from page metadata and time elements.
-When Instagram provides structured post data in the page, caption, publication
-timestamp, and every carousel child are extracted from that post-specific
-payload. Images are downloaded at the best supplied resolution, decoded, and
-hashed; profile, recommendation, and login-prompt images are excluded. The
-collector confirms completeness against the embedded carousel child list and
-marks the post `partial` if any item is missing or fails validation. If only a
-single preview image is available and the page cannot confirm whether it is a
-carousel, completeness remains `unknown`.
+Each account starts with the latest page (12 posts by default). Eligible
+first-seen or changed posts fetch media details on demand. API-confirmed
+unchanged image posts reuse their local media. Poster images fetched from
+Meta CDN go through the existing OCR and review pipeline. A feed window
+without a known post or lookback boundary is reported as partial.
+
+Snapshots, API observations, media, OCR results and review state are private
+under `data/opportunities/`. Historical snapshots remain readable for audit.
 
 ## Local poster OCR
 
@@ -194,77 +191,18 @@ Show the next Toronto-time poll targets and current coverage:
 .\.venv\Scripts\python.exe -m src.opportunities report
 ```
 
-The default poll targets are 08:00, 12:00, 16:00, and 20:00
-`America/Toronto`; IANA timezone data handles seasonal time changes. These
-are target times, not a guarantee of uptime or successful checks. Offline
-planning is explicit and makes no network requests or success records:
+The default poll target is 20:00 `America/Toronto` each day. IANA
+timezone data handles seasonal time changes. Offline planning makes no
+network calls or success records.
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.opportunities run --offline --dry-run `
-  --accounts ds3_utsc create_uoft amacss_utsc --limit 3
+.\.venv\Scripts\python.exe -m src.opportunities run --offline --dry-run --accounts ds3_utsc create_uoft amacss_utsc
 ```
 
-Live account-level checks use one visible browser session with the persisted
-local profile. The scanner visits enabled organizer profiles in priority
-order, discovers at most 24 post links per account across at most 6 scrolls,
-and collects only posts within the default 30-day window that have explicit
-registration, recruitment, or volunteer actions, or a named upcoming activity
-with a date/future signal. Retrospectives, sponsor/team promotions,
-discount-only posts, and posts without an actionable opportunity signal are
-skipped. At most one recent image
-post with an empty or unavailable caption per account is collected as an OCR
-fallback; its poster and all carousel images are OCR-processed locally. Usable
-captions can generate drafts even when media collection is partial. Original
-collection status is preserved. Semantic event/deadline dates drive expiry;
-multiple conflicting dates require review rather than an unrelated past date
-silently expiring an upcoming activity.
-OCR can be wrong; drafts remain `needs_review`. Unchanged candidates retain
-their draft; changed source content or extracted candidates create a new
-review revision and archive the previous draft.
-
-Run a live scan explicitly (this opens the visible browser and may require
-manual login):
-
-```powershell
-.\.venv\Scripts\python.exe -m src.opportunities run `
-  --lookback-days 30 `
-  --max-posts-per-account 24 `
-  --max-scrolls 6 `
-  --max-collected-per-account 5
-```
-
-`--accounts` and `--limit` can narrow an operator-authorized run. A scan is
-reported as partial when its profile boundary, post timestamp, OCR, or configured
-scan limits prevent complete coverage. Pinned posts do not cause the scanner to
-stop at the first old timestamp. Login challenges, CAPTCHA, checkpoints, and
-access restrictions stop the entire run without retries or workarounds. The
-scanner never opens comments or recommendations and does not download videos.
-Only successfully collected complete snapshots replace current SQLite records;
-partial snapshots remain in immutable run history. The SQLite state records
-each attempted account and post snapshot.
-
-Offline planning makes no browser or network requests:
-
-```powershell
-.\.venv\Scripts\python.exe -m src.opportunities run --offline --dry-run `
-  --accounts ds3_utsc create_uoft amacss_utsc --limit 3
-```
-
-The orchestration layer records each account attempt separately and allows one
-retry for a transient timeout or OS/network error. Authentication and access
-block results are not retried, and a block halts later account checks in that
-run. The configured scan is deliberately bounded; its result is not a claim
-that all historical posts or all opportunities have been collected.
-
-If a process is interrupted while holding the lock, `report` shows the owner.
-Only after confirming that process has stopped, manually recover that exact run:
-
-```powershell
-.\.venv\Scripts\python.exe -m src.opportunities recover-lock --run-id RUN_ID
-```
-
-Recovery marks that run failed and requires the precise lock owner ID; the
-program does not silently expire a lock that may belong to a slow live run.
+The collector processes accounts sequentially. It stops the run if Meta
+reports throttling, an expired token, or `X-App-Usage` at 80% or higher.
+Use the account coverage report to select any remaining accounts for an
+explicit retry after the limit clears or the token is renewed.
 
 ## D6 revision and approval handoff
 
@@ -318,10 +256,9 @@ enabled accounts once. A second invocation for that slot is a no-op. It does
 not backfill missed older slots. Failed or interrupted slots remain claimed;
 inspect the report and lock, then use an explicit manual `run` for a recovery
 check. `--scheduled` cannot be narrowed with `--accounts` or `--limit`.
-The machine must be awake, logged in and able to show the visible browser.
-For Windows Task Scheduler, create four daily triggers at 08:00, 12:00, 16:00
-and 20:00 when the computer timezone is Toronto. Use **Run only when user is
-logged on** and **Do not start a new instance**. Set:
+For Windows Task Scheduler, create one daily trigger at 20:00 if the machine
+uses Toronto time. Configure the Meta credentials for the task's execution
+account and select **Do not start a new instance**. Set:
 
 - Program: the absolute path to `.venv\Scripts\python.exe`.
 - Arguments: `-m src.opportunities run --scheduled`.
@@ -338,8 +275,7 @@ Exit status is `0` for a complete run, dry run or already-claimed/no-due slot,
 `report --json` preserves the last complete success even after a later failed
 attempt, counts actual successful account checks in the preceding 24 hours,
 and shows seven Toronto calendar days of per-account shortfalls against the
-default four-check target. Counts include manual runs; they do not prove four
-distinct scheduled slots ran. A seven-day trial and spot-checks of real
+default daily check target. Counts include manual runs. A seven-day trial and spot-checks of real
 activities are still required acceptance evidence. The current day is marked
 in progress. No live collection or trial is started by offline tests.
 

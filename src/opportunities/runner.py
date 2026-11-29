@@ -12,7 +12,8 @@ from src.opportunities.state import OpportunityState, RunLockedError
 
 ROOT = Path(__file__).resolve().parents[2]
 ORGANIZERS_PATH = ROOT / "resources" / "organizers.json"
-DEFAULT_SLOTS = ("08:00", "12:00", "16:00", "20:00")
+API_ACCOUNTS_PATH = ROOT / "resources" / "instagram_api_accounts.json"
+DEFAULT_SLOTS = ("20:00",)
 LOCAL_TIMEZONE = "America/Toronto"
 STALE_AFTER = timedelta(hours=24)
 
@@ -23,6 +24,9 @@ class AccountCollectorUnavailable(RuntimeError):
 
 def load_enabled_organizers(path: Path | None = None) -> list[dict]:
     records = json.loads((path or ORGANIZERS_PATH).read_text(encoding="utf-8"))
+    if path is None:
+        handles = set(json.loads(API_ACCOUNTS_PATH.read_text(encoding="utf-8")))
+        records = [record for record in records if record["username"].casefold() in handles]
     return sorted(
         (record for record in records if record["enabled"]),
         key=lambda record: (record["priority"], record["organizer_id"]),
@@ -110,7 +114,7 @@ def dry_run(
             for account in selected
         ],
         "since": since,
-        "message": "Planning only; no browser, network request, or state mutation occurred.",
+        "message": "Planning only; no network request or state mutation occurred.",
     }
 
 

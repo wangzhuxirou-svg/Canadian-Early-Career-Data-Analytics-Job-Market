@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.opportunities import cli, collect, ocr, scan
+from src.opportunities import api_collect, cli, collect, ocr
 from src.opportunities.drafts import source_is_current, store_draft, track_source
 from src.opportunities.extract import build_draft
 from src.opportunities.runner import coverage_report
@@ -100,14 +100,14 @@ def test_coverage_retains_success_after_later_partial_and_counts_checks(tmp_path
     assert report["accounts"][0]["stale"] is False
     assert report["successful_account_checks_last_24h"] == 2
     assert report["accounts_with_success_last_24h"] == 1
-    assert report["daily_account_target"] == 4
+    assert report["daily_account_target"] == 1
 
 
 @pytest.mark.parametrize("status, expected", [("complete", 0), ("partial", 1), ("failed", 2)])
 def test_run_exit_codes(monkeypatch, tmp_path, status, expected):
     monkeypatch.setattr(cli, "_selected_accounts", lambda *args: [])
-    monkeypatch.setattr(cli, "run_live_scan", lambda **kwargs: {"status": status})
-    args = Namespace(accounts=None, limit=None, scheduled=False, offline=False,
+    monkeypatch.setattr(cli, "run_api_collection", lambda **kwargs: {"status": status})
+    args = Namespace(post_id=None, accounts=None, limit=None, scheduled=False, offline=False,
                      dry_run=False, since=None, state_db=tmp_path / "state.sqlite3",
                      lookback_days=30, max_posts_per_account=24, max_scrolls=6,
                      max_collected_per_account=5, wait_seconds=0)
@@ -119,14 +119,14 @@ def test_scanner_reads_per_snapshot_ocr_failures_without_download(monkeypatch, t
     python.touch()
     for name in ("craft_mlt_25k.pth", "english_g2.pth"):
         (tmp_path / name).touch()
-    monkeypatch.setattr(scan, "OCR_PYTHON", python)
-    monkeypatch.setattr(scan, "OCR_MODEL_DIR", tmp_path)
+    monkeypatch.setattr(api_collect, "OCR_PYTHON", python)
+    monkeypatch.setattr(api_collect, "OCR_MODEL_DIR", tmp_path)
     def fake_run(command, **kwargs):
         assert "--offline" in command and "--json" in command
         return SimpleNamespace(returncode=1, stdout=json.dumps({"snapshots": {
             "a.json": {"status": "low_confidence"}, "b.json": {"status": "failed"}}}), stderr="")
-    monkeypatch.setattr(scan.subprocess, "run", fake_run)
-    result = scan.InstagramAccountScanner._run_local_ocr([Path("a.json"), Path("b.json")])
+    monkeypatch.setattr(api_collect.subprocess, "run", fake_run)
+    result = api_collect._run_local_ocr([Path("a.json"), Path("b.json")])
     assert result["a.json"]["status"] == "low_confidence"
     assert result["b.json"]["status"] == "failed"
 
@@ -141,50 +141,14 @@ def test_ocr_cli_reports_partial_results_and_nonzero(monkeypatch, capsys):
     assert reports["b.json"]["status"] == "failed"
 
 
-@pytest.mark.parametrize("incomplete, ocr_status", [(True, "complete"), (False, "low_confidence"), (False, "failed"), (False, "empty")])
-def test_full_scanner_never_reports_partial_input_as_complete(monkeypatch, tmp_path, incomplete, ocr_status):
-    post = raw_post()
-    post["media"] = [{"type": "image", "download_status": "downloaded", "sha256": "b" * 64}]
-    if incomplete:
-        post["collection_status"] = "partial"
-    monkeypatch.setattr(scan, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(scan, "discover_profile_posts", lambda *args, **kwargs: ([post["source_url"]], True))
-    monkeypatch.setattr(scan, "_detect_access_block", lambda page: None)
-    monkeypatch.setattr(scan, "_embedded_post_data", lambda *args: {})
-    monkeypatch.setattr(scan, "_caption_and_post_data", lambda *args: (post["caption_raw"], {}))
-    monkeypatch.setattr(scan, "_posted_at", lambda *args: datetime.now(timezone.utc).isoformat())
-    monkeypatch.setattr(scan, "_is_image_post", lambda *args: True)
-    monkeypatch.setattr(scan, "collect_post_from_page", lambda *args: post)
-    monkeypatch.setattr(scan, "_post_evidence_text", lambda *args: post["caption_raw"])
-    monkeypatch.setattr(scan, "_draft_is_expired", lambda *args, **kwargs: False)
-    def save(post, **kwargs):
-        save_raw(tmp_path, post)
-        return tmp_path / "lifecycle.json"
-    monkeypatch.setattr(scan, "save_post_snapshot", save)
-    monkeypatch.setattr(scan, "build_draft", lambda post: build_draft({**post, "media": []}))
-    scanner = scan.InstagramAccountScanner()
-    scanner.page = SimpleNamespace(url="https://www.instagram.com/ds3/", goto=lambda *args, **kwargs: None,
-                                   wait_for_timeout=lambda *args: None,
-                                   locator=lambda selector: SimpleNamespace(count=lambda: 0, inner_text=lambda **kwargs: "Profile"))
-    monkeypatch.setattr(scanner, "_run_local_ocr", lambda paths: {str(paths[0]): {"status": ocr_status}})
-    result = scanner({"organizer_id": "ds3_utsc", "username": "ds3", "profile_url": "https://www.instagram.com/ds3/"})
-    assert result["status"] == "partial"
-    assert result["coverage_status"] == "partial"
-    assert result["collected_posts"][0]["ocr_status"] == ocr_status
-    if incomplete or ocr_status == "failed":
-        # A usable caption now survives media failure, but is not auto-cleared.
-        assert (tmp_path / "drafts/lifecycle.json").exists()
-        assert result["collected_posts"][0]["draft_status"] == "needs_review"
-
-
 def test_scheduled_cli_claims_slot_once_without_second_scan(monkeypatch, tmp_path):
     from src.opportunities.runner import claim_current_slot
     monkeypatch.setattr(cli, "_selected_accounts", lambda *args: [])
     monkeypatch.setattr(cli, "claim_current_slot", lambda state, **kwargs: claim_current_slot(
-        state, datetime.fromisoformat("2026-10-28T12:01:00-04:00")))
+        state, datetime.fromisoformat("2026-10-28T20:01:00-04:00")))
     scans = []
-    monkeypatch.setattr(cli, "run_live_scan", lambda **kwargs: scans.append(1) or {"status": "complete"})
-    args = Namespace(accounts=None, limit=None, scheduled=True, times=None, offline=False,
+    monkeypatch.setattr(cli, "run_api_collection", lambda **kwargs: scans.append(1) or {"status": "complete"})
+    args = Namespace(post_id=None, accounts=None, limit=None, scheduled=True, times=None, offline=False,
                      dry_run=False, since=None, state_db=tmp_path / "state.sqlite3",
                      lookback_days=30, max_posts_per_account=24, max_scrolls=6,
                      max_collected_per_account=5, wait_seconds=1)

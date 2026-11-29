@@ -1,7 +1,6 @@
 from datetime import date
 
 from src.opportunities.scan import (
-    discover_profile_posts,
     _draft_is_expired,
     opportunity_relevance,
 )
@@ -105,77 +104,3 @@ def test_draft_date_filter_skips_expired_events_and_deadlines():
         },
         today=date(2026, 10, 28),
     )
-
-
-class _Locator:
-    def __init__(self, values):
-        self.values = values
-
-    def evaluate_all(self, _script):
-        return self.values
-
-
-class _ProfilePage:
-    def __init__(self, links, heights):
-        self.links = links
-        self.heights = iter(heights)
-
-    def goto(self, _url, **_kwargs):
-        pass
-
-    def wait_for_timeout(self, _milliseconds):
-        pass
-
-    def locator(self, _selector):
-        return _Locator(self.links)
-
-    def evaluate(self, script):
-        if script.startswith("document.documentElement.scrollHeight"):
-            return next(self.heights)
-        return None
-
-
-def test_profile_discovery_deduplicates_and_reports_end_of_feed(monkeypatch):
-    monkeypatch.setattr("src.opportunities.scan._detect_access_block", lambda _page: None)
-    monkeypatch.setattr("src.opportunities.scan._wait_for_signup_prompt_dismissal", lambda *_args: None)
-    links = [
-        "https://www.instagram.com/p/ABC123/",
-        "https://www.instagram.com/p/ABC123/?utm_source=profile",
-        "https://www.instagram.com/reel/XYZ789/",
-    ]
-    page = _ProfilePage(links, [100, 100, 100, 100])
-
-    found, reached_end = discover_profile_posts(
-        page,
-        "https://www.instagram.com/club/",
-        max_posts=10,
-        max_scrolls=4,
-    )
-
-    assert found == [
-        "https://www.instagram.com/p/ABC123/",
-        "https://www.instagram.com/reel/XYZ789/",
-    ]
-    assert reached_end is True
-
-
-def test_profile_discovery_marks_post_limit_as_partial(monkeypatch):
-    monkeypatch.setattr("src.opportunities.scan._detect_access_block", lambda _page: None)
-    monkeypatch.setattr("src.opportunities.scan._wait_for_signup_prompt_dismissal", lambda *_args: None)
-    page = _ProfilePage(
-        [
-            "https://www.instagram.com/p/ABC123/",
-            "https://www.instagram.com/p/DEF456/",
-        ],
-        [100],
-    )
-
-    found, reached_end = discover_profile_posts(
-        page,
-        "https://www.instagram.com/club/",
-        max_posts=1,
-        max_scrolls=2,
-    )
-
-    assert found == ["https://www.instagram.com/p/ABC123/"]
-    assert reached_end is False
