@@ -102,3 +102,7 @@ jobs:
           package=$(python -c 'from pathlib import Path; print(max(p for p in Path("data/history/packages").iterdir() if p.is_dir()))')
           tar -czf "$RUNNER_TEMP/candidate.tar.gz" data/processed data/issues "$package"
           aws s3 cp "$RUNNER_TEMP/candidate.tar.gz" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz" --only-show-errors
+          python -m src.review_market_changes --production-baseline \
+            --candidate "$package/market_jobs.json" --issues data/issues/data_issues.jsonl \
+            --output "$RUNNER_TEMP/review.json"
+          aws s3 cp "$RUNNER_TEMP/review.json" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.review.json" --only-show-errors
