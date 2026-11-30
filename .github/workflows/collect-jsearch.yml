@@ -7,6 +7,10 @@ on:
         description: Call JSearch after the offline checks pass
         type: boolean
         default: false
+      probe_failed:
+        description: Diagnose one failed query with at most one API attempt
+        type: boolean
+        default: false
   schedule:
     - cron: '37 14 * * 1'
 
@@ -33,7 +37,7 @@ jobs:
       - run: python -m pytest tests/test_extract.py tests/test_pipeline.py -q
 
       - name: Collect and save private review data
-        if: github.event_name == 'schedule' || inputs.collect
+        if: github.event_name == 'schedule' || inputs.collect || inputs.probe_failed
         shell: bash
         env:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
@@ -45,6 +49,7 @@ jobs:
           AWS_ENDPOINT_URL: ${{ vars.JSEARCH_R2_ENDPOINT }}
           AWS_DEFAULT_REGION: auto
           BUCKET: ${{ vars.JSEARCH_R2_BUCKET }}
+          PROBE_FAILED: ${{ inputs.probe_failed }}
         run: |
           set -euo pipefail
           : "${JSEARCH_API_KEY:?Missing JSearch credential}"
@@ -71,10 +76,18 @@ jobs:
           test -s data/history/market_jobs.jsonl
 
           result=0
-          python main.py > "$RUNNER_TEMP/collector.log" 2>&1 || result=$?
+          if [[ "$PROBE_FAILED" == true ]]; then
+            python -c 'from src.extract import collect_all_jobs, SEARCH_QUERIES, START_PAGE, MAX_PAGES; collect_all_jobs(SEARCH_QUERIES, START_PAGE, MAX_PAGES, 0, probe_failed=True)' > "$RUNNER_TEMP/collector.log" 2>&1 || result=$?
+          else
+            python main.py > "$RUNNER_TEMP/collector.log" 2>&1 || result=$?
+          fi
           tar -czf "$RUNNER_TEMP/history.tar.gz" data/history data/raw
           aws s3 cp "$RUNNER_TEMP/history.tar.gz" "s3://$BUCKET/state/history.tar.gz" --only-show-errors
           aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null
+          if [[ "$PROBE_FAILED" == true && "$result" == 0 ]]; then
+            echo 'Single-query probe passed. Checkpoint saved; no candidate was published.'
+            exit 0
+          fi
           if (( result != 0 )); then
             python - <<'PY'
           import json

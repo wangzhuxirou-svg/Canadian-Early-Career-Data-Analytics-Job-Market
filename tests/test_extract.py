@@ -177,8 +177,19 @@ def test_timeout_preserves_later_queries_for_resume(tmp_path):
         assert search_task['role_family'] == 'data_analyst'
         return [{'job_id': 'resumed-job'}]
 
-    jobs = extract.collect_all_jobs(
+    before_probe = sum(history.request_counts())
+    assert extract.collect_all_jobs(
         tasks, 1, 1, 0, history=history, fetch_page=collect_remaining,
+        probe_failed=True,
+    ) == []
+    assert sum(history.request_counts()) == before_probe + 1
+
+    def no_repeat(search_task, page_number):
+        pytest.fail('A completed query must not be sent again.')
+
+    jobs = extract.collect_all_jobs(
+        tasks, 1, 1, 0, history=CollectionHistory(tmp_path, monthly_budget=8, retry_reserve=4),
+        fetch_page=no_repeat,
     )
     assert {job['job_id'] for job in jobs} == {'later-job', 'resumed-job'}
 
