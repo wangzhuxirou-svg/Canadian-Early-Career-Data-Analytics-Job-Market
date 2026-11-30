@@ -1,3 +1,4 @@
+import json
 import os
 import requests
 import pandas as pd
@@ -135,6 +136,7 @@ def collect_all_jobs(
     backoff_base_seconds: float = BACKOFF_BASE_SECONDS,
     sleep=None,
     run_id: str | None = None,
+    probe_failed: bool = False,
 ) -> list[dict]:
     '''Collect each query page with a durable request budget and resume checkpoint.'''
     if max_retries < 0:
@@ -147,9 +149,23 @@ def collect_all_jobs(
     if fetch_page is None and not API_KEY:
         raise ValueError('API key is not found.')
     history = history or CollectionHistory()
+    if probe_failed:
+        if start_page != max_page or not history.active_path.is_file():
+            raise ValueError('Probe requires an active single-page collection checkpoint.')
+        if json.loads(history.active_path.read_text(encoding='utf-8')).get('status') != 'incomplete':
+            raise ValueError('Probe requires an incomplete collection checkpoint.')
+        max_retries = 0
     fetch_page = fetch_page or fetch_jobs_page
     sleep = sleep or time.sleep
     run_id = history.begin_run(search_task, start_page, max_page, run_id)
+    if probe_failed:
+        failed_queries = history.checkpoint['queries']
+        search_task = [
+            task for task in search_task
+            if failed_queries[history.query_key(task)]['status'] == 'failed'
+        ][:1]
+        if not search_task:
+            raise ValueError('No failed query is available to probe.')
     incomplete_queries = []
     for task_number, task in enumerate(search_task, start=1):
         query_key = history.query_key(task)
@@ -247,6 +263,8 @@ def collect_all_jobs(
     if incomplete_queries:
         query_keys, reasons = zip(*incomplete_queries)
         raise CollectionRunIncomplete(run_id, ', '.join(query_keys), ', '.join(reasons))
+    if probe_failed:
+        return []
     history.complete_run()
     return history.load_run_jobs()
 
