@@ -25,13 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 11ea6482d580f76dc5d9c3cae60f1b1710af930f
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m pytest tests/test_pipeline.py -q
+      - run: python -m pytest tests/test_extract.py tests/test_pipeline.py -q
 
       - name: Collect and save private review data
         if: github.event_name == 'schedule' || inputs.collect
@@ -40,6 +39,7 @@ jobs:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
           JSEARCH_MONTHLY_REQUEST_BUDGET: '150'
           JSEARCH_RETRY_REQUEST_RESERVE: '30'
+          JSEARCH_READ_TIMEOUT_SECONDS: '45'
           AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
           AWS_ENDPOINT_URL: ${{ vars.JSEARCH_R2_ENDPOINT }}
@@ -76,6 +76,26 @@ jobs:
           aws s3 cp "$RUNNER_TEMP/history.tar.gz" "s3://$BUCKET/state/history.tar.gz" --only-show-errors
           aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null
           if (( result != 0 )); then
+            python - <<'PY'
+          import json
+          import re
+          from collections import Counter
+          from pathlib import Path
+
+          ledgers = sorted(Path('data/history').glob('jsearch_requests_*.jsonl'))
+          if ledgers:
+              events = [json.loads(line) for line in ledgers[-1].read_text().splitlines() if line]
+              run_id = events[-1].get('run_id') if events else None
+              failed = Counter(
+                  (event.get('role_family', ''), event.get('search_level', ''), event.get('error_type', ''))
+                  for event in events
+                  if event.get('run_id') == run_id and event.get('event') == 'request_attempt_finished'
+                  and event.get('outcome') == 'failed'
+              )
+              for (family, level, error_type), count in sorted(failed.items()):
+                  if all(re.fullmatch(r'[a-zA-Z0-9_-]+', str(value)) for value in (family, level, error_type)):
+                      print(f'{family}/{level}: {error_type} ({count} failed attempts in checkpoint)')
+          PY
             echo "::error::Collection did not complete. The private budget ledger and checkpoints were saved."
             exit "$result"
           fi

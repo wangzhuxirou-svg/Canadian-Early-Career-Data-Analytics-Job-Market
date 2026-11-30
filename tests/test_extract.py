@@ -151,6 +151,38 @@ def test_mid_run_failure_resumes_completed_query_without_repeating_it(tmp_path):
     assert all(query['status'] == 'complete' for query in checkpoint['queries'].values())
 
 
+def test_timeout_preserves_later_queries_for_resume(tmp_path):
+    history = CollectionHistory(tmp_path, monthly_budget=8, retry_reserve=4)
+    tasks = [task(), task('business_analyst')]
+    calls = []
+
+    def collect_with_timeout(search_task, page_number):
+        family = search_task['role_family']
+        calls.append(family)
+        if family == 'data_analyst':
+            raise requests.exceptions.ReadTimeout('private provider response')
+        return [{'job_id': 'later-job'}]
+
+    with pytest.raises(extract.CollectionRunIncomplete, match='ReadTimeout'):
+        extract.collect_all_jobs(
+            tasks, 1, 1, 0, history=history, fetch_page=collect_with_timeout,
+            max_retries=1, sleep=lambda _: None, run_id='timeout-test',
+        )
+
+    assert calls == ['data_analyst', 'data_analyst', 'business_analyst']
+    assert history.query_complete('business_analyst:internship')
+    assert not history.query_complete('data_analyst:internship')
+
+    def collect_remaining(search_task, page_number):
+        assert search_task['role_family'] == 'data_analyst'
+        return [{'job_id': 'resumed-job'}]
+
+    jobs = extract.collect_all_jobs(
+        tasks, 1, 1, 0, history=history, fetch_page=collect_remaining,
+    )
+    assert {job['job_id'] for job in jobs} == {'later-job', 'resumed-job'}
+
+
 def test_monthly_base_budget_stops_collection_before_an_extra_request(tmp_path):
     history = CollectionHistory(tmp_path, monthly_budget=2, retry_reserve=1)
     tasks = [task(), task('business_analyst')]
