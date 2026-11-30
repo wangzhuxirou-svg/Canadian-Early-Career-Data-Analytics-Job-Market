@@ -1,0 +1,84 @@
+name: Collect JSearch candidates
+
+on:
+  workflow_dispatch:
+    inputs:
+      collect:
+        description: Call JSearch after the offline checks pass
+        type: boolean
+        default: false
+  schedule:
+    - cron: '37 14 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jsearch-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || vars.JSEARCH_SCHEDULE_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 11ea6482d580f76dc5d9c3cae60f1b1710af930f
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest tests/test_pipeline.py -q
+
+      - name: Collect and save private review data
+        if: github.event_name == 'schedule' || inputs.collect
+        shell: bash
+        env:
+          JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
+          JSEARCH_MONTHLY_REQUEST_BUDGET: '150'
+          JSEARCH_RETRY_REQUEST_RESERVE: '30'
+          AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.JSEARCH_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ vars.JSEARCH_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          : "${JSEARCH_API_KEY:?Missing JSearch credential}"
+          : "${AWS_ACCESS_KEY_ID:?Missing private R2 credential}"
+          : "${AWS_SECRET_ACCESS_KEY:?Missing private R2 credential}"
+          : "${AWS_ENDPOINT_URL:?Missing private R2 endpoint}"
+          : "${BUCKET:?Missing private R2 bucket}"
+          [[ "$AWS_ENDPOINT_URL" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+
+          state_keys=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix state/ --query 'Contents[].Key' --output json)
+          if jq -e '(. // []) | index("state/in-progress") != null' <<< "$state_keys" >/dev/null; then
+            echo "::error::The previous run did not save its budget state. Reconcile the provider counter before clearing state/in-progress."
+            exit 1
+          fi
+          if ! jq -e '(. // []) | index("state/history.tar.gz") != null' <<< "$state_keys" >/dev/null; then
+            echo "::error::Seed private R2 with the existing collection history and raw batches before the first live run."
+            exit 1
+          fi
+
+          printf '%s\n' "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/in-progress"
+          aws s3api put-object --bucket "$BUCKET" --key state/in-progress --body "$RUNNER_TEMP/in-progress" --if-none-match '*' >/dev/null
+          aws s3 cp "s3://$BUCKET/state/history.tar.gz" "$RUNNER_TEMP/history.tar.gz" --only-show-errors
+          tar -xzf "$RUNNER_TEMP/history.tar.gz"
+          test -s data/history/market_jobs.jsonl
+
+          result=0
+          python main.py > "$RUNNER_TEMP/collector.log" 2>&1 || result=$?
+          tar -czf "$RUNNER_TEMP/history.tar.gz" data/history data/raw
+          aws s3 cp "$RUNNER_TEMP/history.tar.gz" "s3://$BUCKET/state/history.tar.gz" --only-show-errors
+          aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null
+          if (( result != 0 )); then
+            echo "::error::Collection did not complete. The private budget ledger and checkpoints were saved."
+            exit "$result"
+          fi
+          package=$(python -c 'from pathlib import Path; print(max(p for p in Path("data/history/packages").iterdir() if p.is_dir()))')
+          tar -czf "$RUNNER_TEMP/candidate.tar.gz" data/processed data/issues "$package"
+          aws s3 cp "$RUNNER_TEMP/candidate.tar.gz" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz" --only-show-errors
