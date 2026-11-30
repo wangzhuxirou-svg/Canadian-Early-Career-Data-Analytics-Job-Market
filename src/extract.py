@@ -150,6 +150,7 @@ def collect_all_jobs(
     fetch_page = fetch_page or fetch_jobs_page
     sleep = sleep or time.sleep
     run_id = history.begin_run(search_task, start_page, max_page, run_id)
+    incomplete_queries = []
     for task_number, task in enumerate(search_task, start=1):
         query_key = history.query_key(task)
         if history.query_complete(query_key):
@@ -157,6 +158,7 @@ def collect_all_jobs(
         print(f'search task {task_number}/{len(search_task)}: {query_key}')
         print(f'search query: {task["query"]}')
         empty_page = False
+        query_failed = False
         for page_number in range(start_page, max_page + 1):
             stored_page = history.read_page(query_key, page_number)
             if history.page_complete(query_key, page_number) or stored_page is not None:
@@ -213,7 +215,11 @@ def collect_all_jobs(
 
                     reason = f'{type(error).__name__} (HTTP {status})' if status else type(error).__name__
                     history.fail_query(task, page_number, type(error).__name__, reason)
-                    raise CollectionRunIncomplete(run_id, query_key, reason) from error
+                    if not _is_retryable(error) or status == 429:
+                        raise CollectionRunIncomplete(run_id, query_key, reason) from error
+                    incomplete_queries.append((query_key, reason))
+                    query_failed = True
+                    break
 
                 tracked_jobs = add_track_fields(jobs, task, page_number)
                 history.write_page(query_key, page_number, tracked_jobs)
@@ -233,10 +239,14 @@ def collect_all_jobs(
                 if request_delay:
                     sleep(request_delay)
                 break
-            if empty_page:
+            if empty_page or query_failed:
                 break
-        history.complete_query(task, empty_page=empty_page)
+        if not query_failed:
+            history.complete_query(task, empty_page=empty_page)
 
+    if incomplete_queries:
+        query_keys, reasons = zip(*incomplete_queries)
+        raise CollectionRunIncomplete(run_id, ', '.join(query_keys), ', '.join(reasons))
     history.complete_run()
     return history.load_run_jobs()
 
