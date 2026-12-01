@@ -1,6 +1,17 @@
 name: Promote approved data
 
 on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      archive_sha256:
+        required: true
+        type: string
+      production_base:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       version:
@@ -44,6 +55,7 @@ jobs:
           SHA: ${{ inputs.archive_sha256 }}
           ALREADY_SIGNED: ${{ inputs.already_signed }}
           RUN_TOKEN: ${{ github.token }}
+          PRODUCTION_BASE: ${{ inputs.production_base }}
           VERSION: ${{ inputs.version }}
           AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
@@ -63,11 +75,21 @@ jobs:
             python -m src.approve_release_candidate "$RUNNER_TEMP/input.zip" "$SHA" "$VERSION" "$RUNNER_TEMP/signed" --already-signed
           else
             approved_at=$(GH_TOKEN="$RUN_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+            reviewer="$GITHUB_ACTOR"
+            if [[ -n "$PRODUCTION_BASE" ]]; then
+              reviewer=$(GH_TOKEN="$RUN_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
+                jq -er 'map(select(.state == "approved" and any(.environments[]; .name == "data-release"))) | first | .user.login')
+              approved_at=$(GH_TOKEN="$RUN_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
+                jq -er '[.jobs[] | select(.name == "release_reviewed_candidate / promote") | .started_at | select(. != null)] | min')
+            fi
             python -m src.approve_release_candidate "$RUNNER_TEMP/input.zip" "$SHA" "$VERSION" "$RUNNER_TEMP/signed" \
-              --reviewer "$GITHUB_ACTOR" --approved-at "$approved_at" \
+              --reviewer "$reviewer" --approved-at "$approved_at" \
               --approval-ref "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
           gh api "repos/$WEBSITE/contents/web/deployment/production-release.json?ref=release/production" --jq .content | base64 --decode > "$RUNNER_TEMP/current-pin.json"
+          if [[ -n "$PRODUCTION_BASE" ]]; then
+            jq -e --arg sha "$PRODUCTION_BASE" '.archiveSha256 == $sha' "$RUNNER_TEMP/current-pin.json" >/dev/null
+          fi
           python -m src.prepare_cloudflare_release "$RUNNER_TEMP/signed" "$RUNNER_TEMP/current-pin.json" "$RUNNER_TEMP/release"
       - name: Upload immutable approved ZIP
         env:

@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: jsearch-collection
@@ -26,6 +27,10 @@ jobs:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || vars.JSEARCH_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    outputs:
+      version: ${{ steps.release_candidate.outputs.version }}
+      sha: ${{ steps.release_candidate.outputs.sha }}
+      baseline: ${{ steps.release_candidate.outputs.baseline }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,3 +124,57 @@ jobs:
             --candidate "$package/market_jobs.json" --issues data/issues/data_issues.jsonl \
             --output "$RUNNER_TEMP/review.json"
           aws s3 cp "$RUNNER_TEMP/review.json" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.review.json" --only-show-errors
+
+
+      - name: Prepare exact release candidate for review
+        id: release_candidate
+        if: vars.JSEARCH_ONE_CLICK_RELEASE == 'true' && (github.event_name == 'schedule' || inputs.collect) && !inputs.probe_failed
+        env:
+          RELEASE_READ_ID: ${{ secrets.RELEASE_R2_READ_ACCESS_KEY_ID }}
+          RELEASE_READ_SECRET: ${{ secrets.RELEASE_R2_READ_SECRET_ACCESS_KEY }}
+          RELEASE_ENDPOINT: ${{ vars.RELEASE_R2_ENDPOINT }}
+          RELEASE_BUCKET: ${{ vars.RELEASE_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.JSEARCH_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ vars.JSEARCH_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_READ_ID:?Missing read-only release bucket credential}"
+          : "${RELEASE_READ_SECRET:?Missing read-only release bucket credential}"
+          [[ "$RELEASE_ENDPOINT" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+          curl -fsS --max-time 20 -A 'UTSC-Market-Review/1.0' https://utsc-career-navigator.3601167166.workers.dev/deployment.json > "$RUNNER_TEMP/live.json"
+          curl -fsS --max-time 20 https://api.github.com/repos/glh5835/UTSC/contents/web/deployment/production-release.json?ref=release/production |
+            jq -er .content | base64 --decode > "$RUNNER_TEMP/pin.json"
+          jq -e --slurpfile pin "$RUNNER_TEMP/pin.json" '
+            .target == "production" and .datasetVersion == $pin[0].datasetVersion and
+            .inventorySha256 == $pin[0].inventorySha256 and .bundleSha256 == $pin[0].bundleSha256
+          ' "$RUNNER_TEMP/live.json" >/dev/null
+          key=$(jq -er '"approved/\(.datasetVersion)/\(.inventorySha256).zip"' "$RUNNER_TEMP/pin.json")
+          [[ "$key" =~ ^approved/[0-9]+\.[0-9]+\.[0-9]+/[a-f0-9]{64}\.zip$ ]]
+          AWS_ACCESS_KEY_ID="$RELEASE_READ_ID" AWS_SECRET_ACCESS_KEY="$RELEASE_READ_SECRET" AWS_ENDPOINT_URL="$RELEASE_ENDPOINT" \
+            aws s3 cp "s3://$RELEASE_BUCKET/$key" "$RUNNER_TEMP/baseline.zip" --only-show-errors
+          checkpoint=$(find data/history -maxdepth 1 -name 'jsearch_active_*.json' -print | sort | tail -n 1)
+          run_id=$(jq -er 'select(.status == "complete") | .run_id' "$checkpoint")
+          version="2.0.$(date -u +%Y%m%d%H%M%S)"
+          python -m src.prepare_market_review "$RUNNER_TEMP/baseline.zip" "$RUNNER_TEMP/pin.json" data/history "$run_id" "$version" "$RUNNER_TEMP/review-ready"
+          report="$RUNNER_TEMP/review-ready/review.json"
+          if ! sha=$(jq -er '.sha256 // empty' "$report"); then
+            echo 'No new publishable jobs in this round.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.zip" --body "$RUNNER_TEMP/review-ready/candidate.zip" --if-none-match '*' >/dev/null
+          aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.json" --body "$report" --if-none-match '*' >/dev/null
+          jq -r '"## Review candidate \(.version)\n\n- ZIP SHA-256 \(.sha256)\n- Added jobs \(.added)\n- Source rows \(.raw_rows)\n- Unique source jobs \(.unique_source_jobs)\n- Already in published baseline \(.already_present)\n- Duplicate URLs removed \(.duplicate_urls_removed)\n- Possible duplicate groups \(.possible_duplicate_groups | length)\n- Excluded by existing filters \(.excluded_by_existing_filters)\n- Expired activities removed \(.expired_activities)\n\nApprove the data and its source usage only after reviewing the private R2 report at review-ready/\(.sha256).json."' "$report" >> "$GITHUB_STEP_SUMMARY"
+          printf 'version=%s\nsha=%s\nbaseline=%s\n' "$version" "$sha" "$(jq -er .archiveSha256 "$RUNNER_TEMP/pin.json")" >> "$GITHUB_OUTPUT"
+
+  release_reviewed_candidate:
+    needs: collect
+    if: needs.collect.outputs.sha != ''
+    uses: ./.github/workflows/promote-data.yml
+    with:
+      version: ${{ needs.collect.outputs.version }}
+      archive_sha256: ${{ needs.collect.outputs.sha }}
+      production_base: ${{ needs.collect.outputs.baseline }}
+    secrets: inherit
