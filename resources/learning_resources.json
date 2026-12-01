@@ -46,10 +46,10 @@
       "r"
     ],
     "level": "beginner",
-    "eligibility_note": "University library roadmap links a Quercus self-paced course. UTORid sign-in may be required; enrolment, fee and certificate conditions behind sign-in were not verified. No Management-only restriction is stated on the roadmap.",
-    "source_url": "https://mdl.library.utoronto.ca/support/workshops-training/learning-roadmaps",
-    "verified_at": "2026-10-28T01:58:14Z",
-    "mapping_evidence": "The library roadmap explicitly lists R - An Introduction as an online course under data analysis and programming. Use its R course link, not an expired live session."
+    "eligibility_note": "1) On the Map & Data Library page, under Featured resources, select Learn@MDL - search self-paced learning options. 2) In Search guides, search for Introduction to R Course. 3) Find the card with the Self-paced course tag and select the course link in its description to open Quercus. UTORid sign-in may be required. Enrolment, fees and certificate availability have not been verified.",
+    "source_url": "https://library.utoronto.ca/library/mdl",
+    "verified_at": "2026-12-01T17:54:16Z",
+    "mapping_evidence": "Learn@MDL lists Introduction to R Course as a self-paced course and links to Quercus in the card description."
   },
   {
     "resource_id": "uoft-mdl-tableau-self-paced",
@@ -59,10 +59,10 @@
       "tableau"
     ],
     "level": "beginner",
-    "eligibility_note": "University library roadmap links the Part 2 Tableau practice course in Quercus. UTORid sign-in may be required; enrolment, fees and software entitlement were not verified. No completion credential is promised.",
-    "source_url": "https://mdl.library.utoronto.ca/support/workshops-training/learning-roadmaps",
-    "verified_at": "2026-10-28T01:58:14Z",
-    "mapping_evidence": "The library lists Data Visualization - An Introduction, Part 2 - Practice with Tableau as an online course. Part 1 theory is complementary, not proof of Tableau practice."
+    "eligibility_note": "1) On the Map & Data Library page, under Featured resources, select Learn@MDL - search self-paced learning options. 2) In Search guides, search for Data Visualization and Tableau and open the guide titled Data Visualization and Tableau: Information, Tutorials, and Workshops. 3) Select Learning Resources. Under Online courses, select Introduction to Data Visualization Part 2: Practice with Tableau to open Quercus. UTORid sign-in may be required. Enrolment, fees, software access and certificate availability have not been verified.",
+    "source_url": "https://library.utoronto.ca/library/mdl",
+    "verified_at": "2026-12-01T17:54:16Z",
+    "mapping_evidence": "The library's Tableau guide lists Part 2: Practice with Tableau under Online courses as a self-paced Quercus course."
   },
   {
     "resource_id": "uoft-scinet-git-self-paced",
@@ -107,9 +107,9 @@
     "resource_type": "course",
     "skill_ids": [],
     "level": "beginner",
-    "eligibility_note": "UTM Library describes BMC as a free self-paced online program for U of T students using their university email. Actual account entitlement was not tested; follow the university instructions and verify before paying. Online course eligibility does not grant access to every campus terminal or other Bloomberg certificates.",
-    "source_url": "https://library.utm.utoronto.ca/flc/bloomberg-certifications-quick-start-guide",
-    "verified_at": "2026-10-28T01:58:14Z",
+    "eligibility_note": "The UTM Finance Learning Centre lists BMC as a free, self-paced online program for U of T students. In the guide, find To register for BMC under Bloomberg Market Concepts and follow the steps using your @mail.utoronto.ca address. Individual account eligibility has not been tested.",
+    "source_url": "https://flc.utm.utoronto.ca/bloomberg-certifications-quick-start-guide",
+    "verified_at": "2026-12-01T17:54:16Z",
     "mapping_evidence": "The university guide describes financial-market modules and quizzes leading to a BMC certificate. Bloomberg is not in the current tool catalog, so no tool-gap skill is inferred."
   },
   {
