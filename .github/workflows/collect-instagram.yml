@@ -1,0 +1,91 @@
+name: Collect Instagram activity candidates
+
+on:
+  workflow_dispatch:
+    inputs:
+      collect:
+        description: Run the live trial against one account after offline checks
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 20 * * *'
+      timezone: America/Toronto
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instagram-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || vars.INSTAGRAM_SCHEDULE_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q tests/test_opportunity_accounts.py tests/test_opportunity_api_collect.py tests/test_opportunity_state.py
+      - run: python -m src.opportunities run --offline --dry-run --accounts ds3_utsc
+      - name: Prepare and verify CPU OCR models
+        run: |
+          python -m venv .venv-ocr
+          .venv-ocr/bin/python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          .venv-ocr/bin/python -m pip install -r requirements-ocr.txt
+          .venv-ocr/bin/python -c 'import easyocr; easyocr.Reader(["en"], gpu=False, model_storage_directory=".local/easyocr-models")'
+          test -s .local/easyocr-models/craft_mlt_25k.pth
+          test -s .local/easyocr-models/english_g2.pth
+
+      - name: Collect and save private activity state
+        if: github.event_name == 'schedule' || inputs.collect
+        shell: bash
+        env:
+          UTSC_META_ACCESS_TOKEN: ${{ secrets.UTSC_META_ACCESS_TOKEN }}
+          UTSC_META_CALLER_IG_ID: ${{ secrets.UTSC_META_CALLER_IG_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.INSTAGRAM_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.INSTAGRAM_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.INSTAGRAM_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ vars.INSTAGRAM_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          : "${UTSC_META_ACCESS_TOKEN:?Missing Meta credential}"
+          : "${UTSC_META_CALLER_IG_ID:?Missing Meta caller account}"
+          : "${AWS_ACCESS_KEY_ID:?Missing private R2 credential}"
+          : "${AWS_SECRET_ACCESS_KEY:?Missing private R2 credential}"
+          : "${BUCKET:?Missing private R2 bucket}"
+          [[ "${AWS_ENDPOINT_URL:-}" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+
+          aws s3api head-object --bucket "$BUCKET" --key state/opportunities.tar.gz >/dev/null
+          printf '%s\n' "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/instagram-in-progress"
+          aws s3api put-object --bucket "$BUCKET" --key state/in-progress --body "$RUNNER_TEMP/instagram-in-progress" --if-none-match '*' >/dev/null
+          aws s3 cp "s3://$BUCKET/state/opportunities.tar.gz" "$RUNNER_TEMP/opportunities.tar.gz" --only-show-errors
+          tar -xzf "$RUNNER_TEMP/opportunities.tar.gz"
+          python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=ro", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
+
+          args=(--accounts ds3_utsc)
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            args=(--scheduled --times 20:00)
+          fi
+          result=0
+          env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities run "${args[@]}" > "$RUNNER_TEMP/instagram-result.json" 2>"$RUNNER_TEMP/instagram-stderr.log" || result=$?
+
+          python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=rw", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
+          tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
+          aws s3 cp "$RUNNER_TEMP/opportunities.tar.gz" "s3://$BUCKET/state/opportunities.tar.gz" --only-show-errors
+          aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null
+          if (( result != 0 )); then
+            echo "::error::Instagram collection was incomplete. Private state was saved."
+            exit "$result"
+          fi
+          if jq -e '.status == "complete"' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
+            env -u UTSC_META_ACCESS_TOKEN -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities.review export --output-dir "$RUNNER_TEMP/activity-review"
+            tar -czf "$RUNNER_TEMP/activity-review.tar.gz" -C "$RUNNER_TEMP" activity-review
+            aws s3 cp "$RUNNER_TEMP/activity-review.tar.gz" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz" --only-show-errors
+          fi
