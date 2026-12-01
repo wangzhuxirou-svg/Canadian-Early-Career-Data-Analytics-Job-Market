@@ -86,7 +86,10 @@ jobs:
               --reviewer "$reviewer" --approved-at "$approved_at" \
               --approval-ref "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi
-          gh api "repos/$WEBSITE/contents/web/deployment/production-release.json?ref=release/production" --jq .content | base64 --decode > "$RUNNER_TEMP/current-pin.json"
+          production_commit=$(gh api "repos/$WEBSITE/git/ref/heads/release/production" --jq .object.sha)
+          [[ "$production_commit" =~ ^[a-f0-9]{40}$ ]]
+          printf '%s\n' "$production_commit" > "$RUNNER_TEMP/production-commit.txt"
+          gh api "repos/$WEBSITE/contents/web/deployment/production-release.json?ref=$production_commit" --jq .content | base64 --decode > "$RUNNER_TEMP/current-pin.json"
           if [[ -n "$PRODUCTION_BASE" ]]; then
             jq -e --arg sha "$PRODUCTION_BASE" '.archiveSha256 == $sha' "$RUNNER_TEMP/current-pin.json" >/dev/null
           fi
@@ -107,10 +110,13 @@ jobs:
             aws s3api get-object --bucket "$BUCKET" --key "$key" "$RUNNER_TEMP/existing.zip" >/dev/null
             cmp "$release/release.zip" "$RUNNER_TEMP/existing.zip"
           fi
-      - name: Promote through staging and open production PR
+      - name: Save approved handoff and open staging PR for review
         env:
           GH_TOKEN: ${{ secrets.WEBSITE_RELEASE_TOKEN }}
-          WEBSITE: glh5835/UTSC
-          STAGING_ORIGIN: ${{ vars.WEBSITE_STAGING_ORIGIN }}
-          VERSION: ${{ inputs.version }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.RELEASE_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          RELEASE_BUCKET: ${{ vars.RELEASE_R2_BUCKET }}
+          REVIEWED_SHA: ${{ inputs.archive_sha256 }}
         run: bash scripts/promote_website_release.sh

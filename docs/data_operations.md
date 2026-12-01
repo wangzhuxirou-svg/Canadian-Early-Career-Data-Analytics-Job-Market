@@ -96,6 +96,53 @@ site/package pair for rollback. Enable a scheduled candidate collection only
 after that recovery check and actual account authorization. Scheduling
 collection does not enable automatic publication or renew the human approval.
 
+### Website staging handoff
+
+After the existing `data-release` approval, **Promote approved data** uploads the
+approved ZIP to private release R2, saves an immutable handoff, and links the
+staging PR in the run Summary. Open that link to review the data pin and merge
+through the website's staging rules. The website runs its existing checks on
+both branches. Review the production PR separately when the continuation links
+it in its Summary.
+
+The data repository checks handoffs at 00:19, 06:19, 12:19 and 18:19 UTC. A
+batch can wait across runs for the staging merge and Cloudflare deployment.
+The check ties the live staging commit and data digests to the original staging
+PR. It only advances while the production branch commit, full pin, and live
+production metadata still match the approval-time baseline. If production
+moves between verification and PR creation, the draft stays out of review.
+
+For one batch, open [Resume approved website data release](https://github.com/wangzhuxirou-svg/Canadian-Early-Career-Data-Analytics-Job-Market/actions/workflows/resume-data-release.yml),
+choose `main` and enter the dataset version from the original Summary under
+`batch`. Use the same workflow to recover a missing staging PR. It can find a
+previously created PR even if the job stopped before saving its PR number.
+Recovery uses the signed ZIP and existing approval with zero JSearch calls.
+Read any `Stopped` line in the Summary before taking action. A closed, unmerged
+staging PR must be reviewed by a maintainer. A changed production baseline
+requires comparing and approving a new candidate against that baseline.
+
+Before merging the handoff change, provision the `data-release-continuation`
+environment in the data repository, limit it to `main`, and allow unattended
+continuation there. Store a dedicated `WEBSITE_HANDOFF_TOKEN` in that
+environment. Use a credential restricted to the website repository, with
+Contents and Pull requests write access and no ruleset bypass. The continuation
+uses the existing `RELEASE_R2_READ_*` credentials for read and listing access
+to the private release bucket. Signing and the existing release credentials
+remain with the `data-release` workflow. Set the repository variable
+`WEBSITE_HANDOFF_ENABLED` to `true` to enable both entry points.
+
+Set `WEBSITE_HANDOFF_ENABLED` to `false` to pause scheduled and manual
+continuation. Cancel any already running continuation if an immediate stop is
+needed. Existing records and PRs remain available for review. To roll back the
+workflow code, revert the handoff change through the data repository's review
+process. A website data rollback uses the existing protected release PRs and
+the previous approved pin.
+
+Run the offline handoff tests with
+`python -m unittest tests.test_release_handoff -v`. The fixtures cover both
+staging handoff interruptions, a later merge, deployment delay, mismatched
+metadata, closed PRs, a changed production baseline, and concurrent retries.
+
 ## Offline package build
 
 `src.export_bundle` assembles an offline package from an already saved market
