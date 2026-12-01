@@ -1,0 +1,163 @@
+"""Prepare an Instagram-only candidate from the current signed website baseline."""
+
+import argparse
+import json
+from datetime import datetime, timezone
+from hashlib import sha256
+from pathlib import Path
+from tarfile import open as open_tar
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from src.export_bundle import (
+    D7_CHECKSUM_FILES,
+    RELEASE_ATTESTATION,
+    RELEASE_EVIDENCE,
+    _current_opportunities,
+    _provenance,
+    _public_source_url,
+    _write_package_files,
+    validate_package,
+)
+from src.opportunities.temporal import expiration_reason
+from src.prepare_market_review import read_json
+
+def merge_instagram_activities(bundle, records, evidence, archive, output, review_ref, now):
+    if not archive:
+        return []
+    if not review_ref or not _public_source_url(review_ref):
+        raise ValueError("Instagram additions require a batch approval reference")
+    with open_tar(archive, "r:gz") as state:
+        members = []
+        for member in state.getmembers():
+            path = Path(member.name)
+            if path.parts[:2] != ("data", "opportunities") or ".." in path.parts:
+                raise ValueError("Unexpected Instagram state archive path")
+            if not (member.isfile() or member.isdir()):
+                raise ValueError("Unexpected Instagram state archive member")
+            # The collector's runtime database is not needed for bundle creation.
+            if not member.name.startswith("data/opportunities/state.sqlite3"):
+                members.append(member)
+        state.extractall(output, members=members, filter="data")
+    organizers = {row["organizer_id"] for row in bundle["organizers"] if row.get("last_verified_at")}
+    eligible, provenance = _current_opportunities(output / "data" / "opportunities", bundle["organizers"])
+    by_id = {row["opportunity_id"]: row for row in provenance}
+    existing = {row["opportunity_id"]: row for row in bundle["opportunities"]}
+    changes = []
+    changed_ids = set()
+    dates = ("start_at", "start_date", "end_at", "end_date", "deadline_at", "deadline_date", "timezone")
+    facts = ("title", "organizer_id", "location", "format", "registration_url", *dates)
+    for incoming in eligible:
+        key = incoming["opportunity_id"]
+        record = by_id[key]
+        if record["eligibility"]["decision"] != "auto_candidate" or expiration_reason(incoming, now):
+            continue
+        if incoming["organizer_id"] not in organizers or not incoming.get("start_date"):
+            continue
+        url = incoming["source_url"]
+        if not url.startswith("https://www.instagram.com/p/") or not _public_source_url(url):
+            continue
+        if incoming.get("registration_url") and not _public_source_url(incoming["registration_url"]):
+            continue
+        previous = existing.get(key)
+        if previous and (previous["source_url"] != url or previous.get("verified_at", "") > incoming["verified_at"]):
+            continue
+        if previous and all(previous.get(field) == incoming.get(field) for field in facts):
+            continue
+        if any(other_id != key and (
+            row["source_url"] == url
+            or set(row["source_post_ids"]) & set(incoming["source_post_ids"])
+            or (row["organizer_id"] == incoming["organizer_id"]
+                and row["title"].strip().casefold() == incoming["title"].strip().casefold()
+                and row["start_date"] == incoming["start_date"])
+        ) for other_id, row in existing.items()):
+            continue
+        for field in ("description", "responsibilities", "time_commitment", "eligibility_note",
+                      "start_date_text", "end_date_text", "deadline_date_text"):
+            incoming[field] = None
+        existing[key] = incoming
+        changed_ids.add(key)
+        changes.append({"change": "updated" if previous else "added", "source_url": url,
+                        "before": {field: previous.get(field) for field in facts} if previous else None,
+                        "after": {field: incoming.get(field) for field in facts}})
+        source_id = "instagram-batch-" + sha256(key.encode()).hexdigest()
+        evidence["sources"][:] = [row for row in evidence["sources"] if row["source_id"] != source_id]
+        evidence["sources"].append({
+            "source_id": source_id,
+            "dataset": "opportunities", "source_url": url, "status": "verified_publishable",
+            "checked_at": incoming["verified_at"], "record_ids": [key], "usage_ref": review_ref,
+        })
+    bundle["opportunities"] = list(existing.values())
+    records[:] = [row for row in records if row["opportunity_id"] not in changed_ids]
+    records.extend(by_id[key] for key in sorted(changed_ids))
+    return changes
+
+
+def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, review_ref, now=None):
+    pin = read_json(pin_path)
+    if sha256(baseline_zip.read_bytes()).hexdigest() != pin["archiveSha256"]:
+        raise ValueError("Baseline ZIP differs from the production pin")
+    output.mkdir()
+    baseline = output / "baseline"
+    with ZipFile(baseline_zip) as archive:
+        expected = D7_CHECKSUM_FILES | {RELEASE_ATTESTATION, RELEASE_EVIDENCE, "SHA256SUMS.txt"}
+        names = archive.namelist()
+        if set(names) != expected or len(names) != len(expected):
+            raise ValueError("Unexpected baseline ZIP inventory")
+        archive.extractall(baseline)
+    bundle = validate_package(baseline)
+    manifest = bundle["manifest"]
+    if manifest["dataset_version"] != pin["datasetVersion"]:
+        raise ValueError("Baseline version differs from the production pin")
+
+    now = now or datetime.now(timezone.utc)
+    evidence = read_json(baseline / RELEASE_EVIDENCE)
+    records = read_json(baseline / "dataset_provenance.json")["datasets"]["opportunities"]["records"]
+    changes = merge_instagram_activities(bundle, records, evidence, instagram_state,
+                                        output / "instagram", review_ref, now)
+    expired = {
+        row["opportunity_id"]: row for row in bundle["opportunities"]
+        if row["source_url"].startswith("https://www.instagram.com/p/") and expiration_reason(row, now)
+    }
+    changes.extend({"change": "expired", "source_url": row["source_url"],
+                    "before": {"title": row["title"], "start_date": row["start_date"]}, "after": None}
+                   for row in expired.values())
+    report = {"version": version, "baseline_version": pin["datasetVersion"],
+              "instagram_activity_changes": changes}
+    if not changes:
+        return report
+
+    manifest.update(dataset_version=version, generated_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    bundle["opportunities"] = [row for row in bundle["opportunities"] if row["opportunity_id"] not in expired]
+    for source in evidence["sources"]:
+        if source["dataset"] == "opportunities":
+            source["record_ids"] = [key for key in source["record_ids"] if key not in expired]
+            if not source["record_ids"] and source["status"] == "verified_publishable":
+                source["status"] = "checked_no_valid_results"
+    provenance = _provenance(bundle, [row for row in records if row["opportunity_id"] not in expired])
+    candidate = output / "candidate"
+    candidate.mkdir()
+    _write_package_files(candidate, bundle, provenance, evidence)
+    validate_package(candidate)
+    archive_path = output / "candidate.zip"
+    with ZipFile(archive_path, "x", compression=ZIP_DEFLATED) as archive:
+        for path in sorted(candidate.iterdir()):
+            archive.write(path, path.name)
+    return {**report, "sha256": sha256(archive_path.read_bytes()).hexdigest()}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("baseline_zip", type=Path)
+    parser.add_argument("pin", type=Path)
+    parser.add_argument("instagram_state", type=Path)
+    parser.add_argument("version")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--review-ref", required=True)
+    args = parser.parse_args()
+    report = prepare_candidate(args.baseline_zip, args.pin, args.instagram_state, args.version,
+                               args.output, args.review_ref)
+    (args.output / "review.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
