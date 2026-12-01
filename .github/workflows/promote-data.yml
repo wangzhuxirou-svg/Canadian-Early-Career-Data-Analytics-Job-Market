@@ -1,0 +1,95 @@
+name: Promote approved data
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Approved dataset version
+        required: true
+        type: string
+      archive_sha256:
+        description: SHA-256 of signed ZIP stored at signed/<sha256>.zip in private candidate R2
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment: data-release
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Validate and prepare approved package
+        env:
+          SHA: ${{ inputs.archive_sha256 }}
+          VERSION: ${{ inputs.version }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.JSEARCH_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ vars.JSEARCH_R2_BUCKET }}
+          GH_TOKEN: ${{ secrets.WEBSITE_RELEASE_TOKEN }}
+          WEBSITE: glh5835/UTSC
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[a-f0-9]{64}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$AWS_ENDPOINT_URL" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+          aws s3 cp "s3://$BUCKET/signed/$SHA.zip" "$RUNNER_TEMP/input.zip" --only-show-errors
+          printf '%s  %s\n' "$SHA" "$RUNNER_TEMP/input.zip" | sha256sum --check
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+          from src.export_bundle import D7_CHECKSUM_FILES, RELEASE_ATTESTATION, RELEASE_EVIDENCE
+
+          root = Path(os.environ["RUNNER_TEMP"])
+          with ZipFile(root / "input.zip") as archive:
+              required = D7_CHECKSUM_FILES | {RELEASE_ATTESTATION, RELEASE_EVIDENCE, "SHA256SUMS.txt"}
+              names = archive.namelist()
+              if set(names) != required or len(names) != len(required):
+                  raise ValueError("Unexpected files in signed release ZIP")
+              manifest = json.loads(archive.read("manifest.json"))
+              if manifest["dataset_version"] != os.environ["VERSION"]:
+                  raise ValueError("Approved version differs from requested version")
+              archive.extractall(root / "signed")
+          PY
+          gh api "repos/$WEBSITE/contents/web/deployment/production-release.json?ref=release/production" --jq .content | base64 --decode > "$RUNNER_TEMP/current-pin.json"
+          python -m src.prepare_cloudflare_release "$RUNNER_TEMP/signed" "$RUNNER_TEMP/current-pin.json" "$RUNNER_TEMP/release"
+      - name: Upload immutable approved ZIP
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.RELEASE_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ vars.RELEASE_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          [[ "$AWS_ENDPOINT_URL" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+          release="$RUNNER_TEMP/release"
+          key=$(cat "$release/object-key.txt")
+          if ! aws s3api put-object --bucket "$BUCKET" --key "$key" --body "$release/release.zip" --if-none-match '*' >/dev/null; then
+            aws s3api get-object --bucket "$BUCKET" --key "$key" "$RUNNER_TEMP/existing.zip" >/dev/null
+            cmp "$release/release.zip" "$RUNNER_TEMP/existing.zip"
+          fi
+      - name: Promote through staging and open production PR
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_RELEASE_TOKEN }}
+          WEBSITE: glh5835/UTSC
+          STAGING_ORIGIN: ${{ vars.WEBSITE_STAGING_ORIGIN }}
+          VERSION: ${{ inputs.version }}
+        run: bash scripts/promote_website_release.sh
