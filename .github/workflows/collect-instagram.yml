@@ -7,6 +7,10 @@ on:
         description: Run the live trial against one account after offline checks
         type: boolean
         default: false
+      candidate_only:
+        description: Prepare a release candidate from private saved state without calling Meta
+        type: boolean
+        default: false
   schedule:
     - cron: '17 20 * * *'
       timezone: America/Toronto
@@ -14,15 +18,18 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: instagram-collection
-  cancel-in-progress: false
-
 jobs:
   collect:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || vars.INSTAGRAM_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    concurrency:
+      group: instagram-collection
+      cancel-in-progress: false
+    outputs:
+      version: ${{ steps.release_candidate.outputs.version }}
+      sha: ${{ steps.release_candidate.outputs.sha }}
+      baseline: ${{ steps.release_candidate.outputs.baseline }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +41,7 @@ jobs:
       - run: python -m pytest -q tests/test_opportunity_accounts.py tests/test_opportunity_api_collect.py tests/test_opportunity_state.py
       - run: python -m src.opportunities run --offline --dry-run --accounts ds3_utsc
       - name: Prepare and verify CPU OCR models
+        if: '!inputs.candidate_only'
         run: |
           python -m venv .venv-ocr
           .venv-ocr/bin/python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
@@ -43,7 +51,7 @@ jobs:
           test -s .local/easyocr-models/english_g2.pth
 
       - name: Collect and save private activity state
-        if: github.event_name == 'schedule' || inputs.collect
+        if: github.event_name == 'schedule' || (inputs.collect && !inputs.candidate_only)
         shell: bash
         env:
           UTSC_META_ACCESS_TOKEN: ${{ secrets.UTSC_META_ACCESS_TOKEN }}
@@ -89,3 +97,73 @@ jobs:
             tar -czf "$RUNNER_TEMP/activity-review.tar.gz" -C "$RUNNER_TEMP" activity-review
             aws s3 cp "$RUNNER_TEMP/activity-review.tar.gz" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz" --only-show-errors
           fi
+
+      - name: Prepare daily Instagram release candidate
+        id: release_candidate
+        if: inputs.candidate_only || (github.event_name == 'schedule' && vars.INSTAGRAM_INCLUDE_IN_RELEASE == 'true')
+        env:
+          INSTAGRAM_READ_ID: ${{ secrets.INSTAGRAM_R2_READ_ACCESS_KEY_ID }}
+          INSTAGRAM_READ_SECRET: ${{ secrets.INSTAGRAM_R2_READ_SECRET_ACCESS_KEY }}
+          INSTAGRAM_ENDPOINT: ${{ vars.INSTAGRAM_R2_ENDPOINT }}
+          INSTAGRAM_BUCKET: ${{ vars.INSTAGRAM_R2_BUCKET }}
+          RELEASE_READ_ID: ${{ secrets.RELEASE_R2_READ_ACCESS_KEY_ID }}
+          RELEASE_READ_SECRET: ${{ secrets.RELEASE_R2_READ_SECRET_ACCESS_KEY }}
+          RELEASE_ENDPOINT: ${{ vars.RELEASE_R2_ENDPOINT }}
+          RELEASE_BUCKET: ${{ vars.RELEASE_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.JSEARCH_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ vars.JSEARCH_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          for endpoint in "$INSTAGRAM_ENDPOINT" "$RELEASE_ENDPOINT" "$AWS_ENDPOINT_URL"; do
+            [[ "$endpoint" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+          done
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            if ! jq -e '.status == "complete"' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
+              echo 'No completed Instagram collection in this run.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          else
+            : "${INSTAGRAM_READ_ID:?Missing read-only Instagram bucket credential}"
+            : "${INSTAGRAM_READ_SECRET:?Missing read-only Instagram bucket credential}"
+            AWS_ACCESS_KEY_ID="$INSTAGRAM_READ_ID" AWS_SECRET_ACCESS_KEY="$INSTAGRAM_READ_SECRET" AWS_ENDPOINT_URL="$INSTAGRAM_ENDPOINT" \
+              aws s3 cp "s3://$INSTAGRAM_BUCKET/state/opportunities.tar.gz" "$RUNNER_TEMP/opportunities.tar.gz" --only-show-errors
+          fi
+          : "${RELEASE_READ_ID:?Missing read-only release bucket credential}"
+          : "${RELEASE_READ_SECRET:?Missing read-only release bucket credential}"
+          curl -fsS --max-time 20 -A 'UTSC-Instagram-Review/1.0' https://utsc-career-navigator.3601167166.workers.dev/deployment.json > "$RUNNER_TEMP/live.json"
+          curl -fsS --max-time 20 https://api.github.com/repos/glh5835/UTSC/contents/web/deployment/production-release.json?ref=release/production |
+            jq -er .content | base64 --decode > "$RUNNER_TEMP/pin.json"
+          jq -e --slurpfile pin "$RUNNER_TEMP/pin.json" '
+            .target == "production" and .datasetVersion == $pin[0].datasetVersion and
+            .inventorySha256 == $pin[0].inventorySha256 and .bundleSha256 == $pin[0].bundleSha256
+          ' "$RUNNER_TEMP/live.json" >/dev/null
+          key=$(jq -er '"approved/\(.datasetVersion)/\(.inventorySha256).zip"' "$RUNNER_TEMP/pin.json")
+          [[ "$key" =~ ^approved/[0-9]+\.[0-9]+\.[0-9]+/[a-f0-9]{64}\.zip$ ]]
+          AWS_ACCESS_KEY_ID="$RELEASE_READ_ID" AWS_SECRET_ACCESS_KEY="$RELEASE_READ_SECRET" AWS_ENDPOINT_URL="$RELEASE_ENDPOINT" \
+            aws s3 cp "s3://$RELEASE_BUCKET/$key" "$RUNNER_TEMP/baseline.zip" --only-show-errors
+          version="2.0.$(date -u +%Y%m%d%H%M%S)"
+          python -m src.prepare_instagram_review "$RUNNER_TEMP/baseline.zip" "$RUNNER_TEMP/pin.json" \
+            "$RUNNER_TEMP/opportunities.tar.gz" "$version" "$RUNNER_TEMP/instagram-release" \
+            --review-ref "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          report="$RUNNER_TEMP/instagram-release/review.json"
+          if ! sha=$(jq -er '.sha256 // empty' "$report"); then
+            echo 'No publishable Instagram changes compared with the live baseline.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.zip" --body "$RUNNER_TEMP/instagram-release/candidate.zip" --if-none-match '*' >/dev/null
+          aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.json" --body "$report" --if-none-match '*' >/dev/null
+          jq -r '"## Instagram release candidate \(.version)\n\n- Live baseline \(.baseline_version)\n- Added \([.instagram_activity_changes[] | select(.change == "added")] | length)\n- Updated \([.instagram_activity_changes[] | select(.change == "updated")] | length)\n- Expired \([.instagram_activity_changes[] | select(.change == "expired")] | length)\n\nReview activity facts and source usage in the private review-ready/\(.sha256).json report before approving data-release. This run preserves the live market data."' "$report" >> "$GITHUB_STEP_SUMMARY"
+          printf 'version=%s\nsha=%s\nbaseline=%s\n' "$version" "$sha" "$(jq -er .archiveSha256 "$RUNNER_TEMP/pin.json")" >> "$GITHUB_OUTPUT"
+
+  release_reviewed_candidate:
+    needs: collect
+    if: needs.collect.outputs.sha != ''
+    uses: ./.github/workflows/promote-data.yml
+    with:
+      version: ${{ needs.collect.outputs.version }}
+      archive_sha256: ${{ needs.collect.outputs.sha }}
+      production_base: ${{ needs.collect.outputs.baseline }}
+    secrets: inherit
