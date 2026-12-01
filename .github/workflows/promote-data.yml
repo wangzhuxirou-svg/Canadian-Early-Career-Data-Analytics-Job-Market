@@ -8,12 +8,18 @@ on:
         required: true
         type: string
       archive_sha256:
-        description: SHA-256 of signed ZIP stored at signed/<sha256>.zip in private candidate R2
+        description: Reviewed ZIP SHA-256. Dispatch confirms the records and source usage for this exact ZIP.
         required: true
         type: string
 
+      already_signed:
+        description: Reuse an existing signed ZIP
+        type: boolean
+        default: false
+
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: data-release
@@ -36,6 +42,8 @@ jobs:
       - name: Validate and prepare approved package
         env:
           SHA: ${{ inputs.archive_sha256 }}
+          ALREADY_SIGNED: ${{ inputs.already_signed }}
+          RUN_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
@@ -48,26 +56,17 @@ jobs:
           set -euo pipefail
           [[ "$SHA" =~ ^[a-f0-9]{64}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$AWS_ENDPOINT_URL" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
-          aws s3 cp "s3://$BUCKET/signed/$SHA.zip" "$RUNNER_TEMP/input.zip" --only-show-errors
-          printf '%s  %s\n' "$SHA" "$RUNNER_TEMP/input.zip" | sha256sum --check
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-          from zipfile import ZipFile
-          from src.export_bundle import D7_CHECKSUM_FILES, RELEASE_ATTESTATION, RELEASE_EVIDENCE
-
-          root = Path(os.environ["RUNNER_TEMP"])
-          with ZipFile(root / "input.zip") as archive:
-              required = D7_CHECKSUM_FILES | {RELEASE_ATTESTATION, RELEASE_EVIDENCE, "SHA256SUMS.txt"}
-              names = archive.namelist()
-              if set(names) != required or len(names) != len(required):
-                  raise ValueError("Unexpected files in signed release ZIP")
-              manifest = json.loads(archive.read("manifest.json"))
-              if manifest["dataset_version"] != os.environ["VERSION"]:
-                  raise ValueError("Approved version differs from requested version")
-              archive.extractall(root / "signed")
-          PY
+          prefix=review-ready
+          if [[ "$ALREADY_SIGNED" == true ]]; then prefix=signed; fi
+          aws s3 cp "s3://$BUCKET/$prefix/$SHA.zip" "$RUNNER_TEMP/input.zip" --only-show-errors
+          if [[ "$ALREADY_SIGNED" == true ]]; then
+            python -m src.approve_release_candidate "$RUNNER_TEMP/input.zip" "$SHA" "$VERSION" "$RUNNER_TEMP/signed" --already-signed
+          else
+            approved_at=$(GH_TOKEN="$RUN_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+            python -m src.approve_release_candidate "$RUNNER_TEMP/input.zip" "$SHA" "$VERSION" "$RUNNER_TEMP/signed" \
+              --reviewer "$GITHUB_ACTOR" --approved-at "$approved_at" \
+              --approval-ref "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
           gh api "repos/$WEBSITE/contents/web/deployment/production-release.json?ref=release/production" --jq .content | base64 --decode > "$RUNNER_TEMP/current-pin.json"
           python -m src.prepare_cloudflare_release "$RUNNER_TEMP/signed" "$RUNNER_TEMP/current-pin.json" "$RUNNER_TEMP/release"
       - name: Upload immutable approved ZIP
