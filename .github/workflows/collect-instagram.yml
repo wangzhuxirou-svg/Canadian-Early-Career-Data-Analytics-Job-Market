@@ -12,8 +12,8 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '17 20 * * *'
-      timezone: America/Toronto
+    # 20:17 EST / 21:17 EDT, after the 20:00 Toronto collection slot year-round.
+    - cron: '17 1 * * *'
 
 permissions:
   contents: read
@@ -122,10 +122,18 @@ jobs:
             [[ "$endpoint" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
           done
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            if ! jq -e '.status == "complete"' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
-              echo 'No completed Instagram collection in this run.' >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
+            status=$(jq -er '.status' "$RUNNER_TEMP/instagram-result.json")
+            case "$status" in
+              complete) ;;
+              skipped)
+                echo 'Instagram collection skipped because no unclaimed Toronto schedule slot was due.' >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+              *)
+                echo '::error::Unexpected Instagram collection status.'
+                exit 1
+                ;;
+            esac
           else
             : "${INSTAGRAM_READ_ID:?Missing read-only Instagram bucket credential}"
             : "${INSTAGRAM_READ_SECRET:?Missing read-only Instagram bucket credential}"
