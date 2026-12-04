@@ -15,6 +15,10 @@ on:
         description: Collect all enabled accounts for today's Toronto slot
         type: boolean
         default: false
+      diagnose:
+        description: Read the latest saved collection status without collecting or publishing
+        type: boolean
+        default: false
   schedule:
     # 20:17 EST / 21:17 EDT, after the 20:00 Toronto collection slot year-round.
     - cron: '17 1 * * *'
@@ -25,8 +29,57 @@ permissions:
   actions: read
 
 jobs:
+  diagnose:
+    if: github.event_name == 'workflow_dispatch' && inputs.diagnose && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.INSTAGRAM_R2_READ_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.INSTAGRAM_R2_READ_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL: ${{ vars.INSTAGRAM_R2_ENDPOINT }}
+      AWS_DEFAULT_REGION: auto
+      BUCKET: ${{ vars.INSTAGRAM_R2_BUCKET }}
+    steps:
+      - name: Report saved account coverage
+        run: |
+          set -euo pipefail
+          aws s3 cp "s3://$BUCKET/state/opportunities.tar.gz" "$RUNNER_TEMP/state.tar.gz" --only-show-errors
+          tar -xOzf "$RUNNER_TEMP/state.tar.gz" data/opportunities/state.sqlite3 > "$RUNNER_TEMP/state.sqlite3"
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import os
+          import re
+          import sqlite3
+          from collections import Counter
+          from pathlib import Path
+
+          db = Path(os.environ["RUNNER_TEMP"]) / "state.sqlite3"
+          with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as connection:
+              slot_id, status = connection.execute(
+                  "SELECT slot_id, status FROM schedule_slots ORDER BY scheduled_at DESC LIMIT 1"
+              ).fetchone()
+              checks = connection.execute(
+                  """SELECT organizer_id, status, coverage_status, error FROM account_checks
+                     WHERE run_id IN (SELECT run_id FROM schedule_slot_runs WHERE slot_id = ?)
+                     ORDER BY check_id""", (slot_id,)
+              )
+              latest = {row[0]: row[1:] for row in checks}
+          print(f"Saved slot {slot_id}: {status}")
+          counts = Counter(status for status, _, _ in latest.values())
+          print("Account statuses:", dict(sorted(counts.items())))
+          for account, (status, coverage, error) in sorted(latest.items()):
+              if status == "success" and coverage == "complete":
+                  continue
+              safe = re.fullmatch(
+                  r"Meta Graph API HTTP \d+, code (?:\d+|None), subcode (?:\d+|None)\."
+                  r"|(?:incomplete_source|feed_boundary_missing|invalid_post_metadata|ocr_(?:empty|failed|low_confidence))"
+                  r"(?:, (?:incomplete_source|feed_boundary_missing|invalid_post_metadata|ocr_(?:empty|failed|low_confidence)))*",
+                  error or "",
+              )
+              print(account, status, coverage, safe.group() if safe else "reason unavailable")
+          PY
+
   collect:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' || vars.INSTAGRAM_SCHEDULE_ENABLED == 'true')
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !inputs.diagnose && (github.event_name == 'workflow_dispatch' || vars.INSTAGRAM_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     concurrency:
