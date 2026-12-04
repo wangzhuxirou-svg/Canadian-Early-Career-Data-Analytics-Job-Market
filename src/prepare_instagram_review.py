@@ -49,7 +49,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
     for incoming in eligible:
         key = incoming["opportunity_id"]
         record = by_id[key]
-        if record["eligibility"]["decision"] != "auto_candidate" or expiration_reason(incoming, now):
+        if record["eligibility"]["decision"] not in {"auto_candidate", "human_approved"} or expiration_reason(incoming, now):
             continue
         if incoming["organizer_id"] not in organizers or not incoming.get("start_date"):
             continue

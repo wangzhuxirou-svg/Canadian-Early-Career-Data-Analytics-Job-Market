@@ -16,6 +16,10 @@ on:
         description: Collect all enabled accounts for today's Toronto slot
         type: boolean
         default: false
+      reviewed_csv_sha:
+        description: SHA-256 of a private review-inbox CSV (requires candidate_only)
+        type: string
+        default: ''
       diagnose:
         description: Read the latest saved collection status without collecting or publishing
         type: boolean
@@ -96,9 +100,9 @@ jobs:
       baseline: ${{ steps.release_candidate.outputs.baseline }}
     steps:
       - name: Validate manual collection mode
-        if: (inputs.full_collect && (inputs.collect || inputs.candidate_only)) || (inputs.recover_automatically && !inputs.full_collect)
+        if: (inputs.full_collect && (inputs.collect || inputs.candidate_only)) || (inputs.recover_automatically && !inputs.full_collect) || (inputs.reviewed_csv_sha != '' && (!inputs.candidate_only || inputs.collect))
         run: |
-          echo '::error::Use full_collect by itself.'
+          echo '::error::Choose one collection mode. A reviewed CSV requires candidate_only.'
           exit 1
       - uses: actions/checkout@v4
         with:
@@ -107,7 +111,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m pytest -q tests/test_opportunity_accounts.py tests/test_opportunity_api_collect.py tests/test_opportunity_state.py
+      - run: python -m pytest -q tests/test_opportunity_accounts.py tests/test_opportunity_api_collect.py tests/test_opportunity_state.py tests/test_prepare_instagram_review.py
       - run: python -m src.opportunities run --offline --dry-run --accounts ds3_utsc
       - name: Prepare and verify CPU OCR models
         if: '!inputs.candidate_only'
@@ -209,10 +213,42 @@ jobs:
         if: (github.event_name == 'schedule' || inputs.full_collect) && steps.collection.outputs.status == 'complete'
         run: echo 'Full Instagram collection completed and private state saved.' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Apply verified review decisions to private state
+        id: reviewed_state
+        if: inputs.candidate_only && inputs.reviewed_csv_sha != ''
+        shell: bash
+        env:
+          REVIEW_SHA: ${{ inputs.reviewed_csv_sha }}
+          GH_TOKEN: ${{ github.token }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.INSTAGRAM_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.INSTAGRAM_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.INSTAGRAM_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ vars.INSTAGRAM_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          [[ "$REVIEW_SHA" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$AWS_ENDPOINT_URL" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+          : "${BUCKET:?Missing private R2 bucket}"
+          input="$RUNNER_TEMP/reviewed.csv"
+          report="$RUNNER_TEMP/review-import.json"
+          aws s3 cp "s3://$BUCKET/review-inbox/$REVIEW_SHA.csv" "$input" --only-show-errors
+          printf '%s  %s\n' "$REVIEW_SHA" "$input" | sha256sum --check --status
+          bash .github/scripts/claim-instagram-state.sh
+          unset GH_TOKEN
+          trap 'aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null' EXIT
+          aws s3 cp "s3://$BUCKET/state/opportunities.tar.gz" "$RUNNER_TEMP/opportunities.tar.gz" --only-show-errors
+          tar -xzf "$RUNNER_TEMP/opportunities.tar.gz"
+          env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities.review import --csv "$input" --report "$report"
+          tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
+          aws s3 cp "$RUNNER_TEMP/opportunities.tar.gz" "s3://$BUCKET/state/opportunities.tar.gz" --only-show-errors
+          echo 'saved=true' >> "$GITHUB_OUTPUT"
+
       - name: Prepare daily Instagram release candidate
         id: release_candidate
         if: inputs.candidate_only || ((github.event_name == 'schedule' || inputs.full_collect) && vars.INSTAGRAM_INCLUDE_IN_RELEASE == 'true' && steps.collection.outputs.status == 'complete')
         env:
+          REVIEWED_STATE_SAVED: ${{ steps.reviewed_state.outputs.saved }}
           INSTAGRAM_READ_ID: ${{ secrets.INSTAGRAM_R2_READ_ACCESS_KEY_ID }}
           INSTAGRAM_READ_SECRET: ${{ secrets.INSTAGRAM_R2_READ_SECRET_ACCESS_KEY }}
           INSTAGRAM_ENDPOINT: ${{ vars.INSTAGRAM_R2_ENDPOINT }}
@@ -231,7 +267,7 @@ jobs:
           for endpoint in "$INSTAGRAM_ENDPOINT" "$RELEASE_ENDPOINT" "$AWS_ENDPOINT_URL"; do
             [[ "$endpoint" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
           done
-          if [[ ! -f "$RUNNER_TEMP/instagram-result.json" ]]; then
+          if [[ "$REVIEWED_STATE_SAVED" != true && ! -f "$RUNNER_TEMP/instagram-result.json" ]]; then
             : "${INSTAGRAM_READ_ID:?Missing read-only Instagram bucket credential}"
             : "${INSTAGRAM_READ_SECRET:?Missing read-only Instagram bucket credential}"
             AWS_ACCESS_KEY_ID="$INSTAGRAM_READ_ID" AWS_SECRET_ACCESS_KEY="$INSTAGRAM_READ_SECRET" AWS_ENDPOINT_URL="$INSTAGRAM_ENDPOINT" \
