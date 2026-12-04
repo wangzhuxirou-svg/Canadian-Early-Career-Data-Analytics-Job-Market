@@ -12,6 +12,9 @@ on:
       production_base:
         required: true
         type: string
+      approve_instagram_batch:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -56,6 +59,7 @@ jobs:
           ALREADY_SIGNED: ${{ inputs.already_signed }}
           RUN_TOKEN: ${{ github.token }}
           PRODUCTION_BASE: ${{ inputs.production_base }}
+          APPROVE_INSTAGRAM_BATCH: ${{ inputs.approve_instagram_batch }}
           VERSION: ${{ inputs.version }}
           AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
@@ -74,6 +78,11 @@ jobs:
           if [[ "$ALREADY_SIGNED" == true ]]; then
             python -m src.approve_release_candidate "$RUNNER_TEMP/input.zip" "$SHA" "$VERSION" "$RUNNER_TEMP/signed" --already-signed
           else
+            approval_args=()
+            if [[ "$APPROVE_INSTAGRAM_BATCH" == true ]]; then
+              [[ "$PRODUCTION_BASE" =~ ^[a-f0-9]{64}$ ]]
+              approval_args+=(--approve-instagram-batch)
+            fi
             approved_at=$(GH_TOKEN="$RUN_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
             reviewer="$GITHUB_ACTOR"
             if [[ -n "$PRODUCTION_BASE" ]]; then
@@ -84,7 +93,7 @@ jobs:
             fi
             python -m src.approve_release_candidate "$RUNNER_TEMP/input.zip" "$SHA" "$VERSION" "$RUNNER_TEMP/signed" \
               --reviewer "$reviewer" --approved-at "$approved_at" \
-              --approval-ref "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              --approval-ref "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "${approval_args[@]}"
           fi
           production_commit=$(gh api "repos/$WEBSITE/git/ref/heads/release/production" --jq .object.sha)
           [[ "$production_commit" =~ ^[a-f0-9]{40}$ ]]

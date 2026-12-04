@@ -111,7 +111,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m pytest -q tests/test_opportunity_accounts.py tests/test_opportunity_api_collect.py tests/test_opportunity_state.py tests/test_prepare_instagram_review.py
+      - run: python -m pytest -q tests/test_opportunity_accounts.py tests/test_opportunity_api_collect.py tests/test_opportunity_state.py tests/test_prepare_instagram_review.py tests/test_approve_release_candidate.py
       - run: python -m src.opportunities run --offline --dry-run --accounts ds3_utsc
       - name: Prepare and verify CPU OCR models
         if: '!inputs.candidate_only'
@@ -308,4 +308,5 @@ jobs:
       version: ${{ needs.collect.outputs.version }}
       archive_sha256: ${{ needs.collect.outputs.sha }}
       production_base: ${{ needs.collect.outputs.baseline }}
+      approve_instagram_batch: true
     secrets: inherit

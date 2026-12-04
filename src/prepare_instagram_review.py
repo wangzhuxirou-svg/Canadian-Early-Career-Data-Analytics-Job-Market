@@ -6,8 +6,10 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 from tarfile import open as open_tar
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from src.approve_release_candidate import approve_archive
 from src.export_bundle import (
     D7_CHECKSUM_FILES,
     CONTRACTS_DIR,
@@ -183,7 +185,15 @@ def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, 
     with ZipFile(archive_path, "x", compression=ZIP_DEFLATED) as archive:
         for path in sorted(candidate.iterdir()):
             archive.write(path, path.name)
-    return {**report, "sha256": sha256(archive_path.read_bytes()).hexdigest()}
+    digest = sha256(archive_path.read_bytes()).hexdigest()
+    # Exercise production validation in temporary storage before requesting approval.
+    with TemporaryDirectory(dir=output) as preflight:
+        approve_archive(
+            archive_path, digest, version, Path(preflight) / "validation-only",
+            reviewer="validation-only", approved_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            approval_ref=review_ref, approve_instagram_batch=True,
+        )
+    return {**report, "sha256": digest}
 
 
 def main():
