@@ -27,7 +27,7 @@ if ($active) {
     return
 }
 
-if ($now.Hour -lt 23 -or $CheckOnly) {
+if ($now.Hour -lt 22 -or $CheckOnly) {
     [pscustomobject]@{ status = 'missing'; date = $now.ToString('yyyy-MM-dd'); dispatched = $false }
     return
 }
