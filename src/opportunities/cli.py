@@ -54,13 +54,24 @@ def _run(arguments) -> int:
         if arguments.since:
             raise ValueError("Live --since is not supported; use --lookback-days.")
         state = OpportunityState(arguments.state_db)
-        slot = claim_current_slot(state, slots=arguments.times) if arguments.scheduled else None
+        slot = (
+            claim_current_slot(state, slots=arguments.times, retry_failed=arguments.retry_failed_slot)
+            if arguments.scheduled else None
+        )
         if arguments.scheduled and slot is None:
             print(json.dumps({"status": "skipped", "reason": "No unclaimed slot is due today."}))
             return 0
+        prior_checks = state.slot_account_checks(slot[0]) if slot else []
+        previously_complete = {
+            check["organizer_id"] for check in prior_checks
+            if check["status"] == "success" and check["coverage_status"] == "complete"
+        }
+        remaining_accounts = [
+            account for account in accounts if account["organizer_id"] not in previously_complete
+        ]
         try:
             result = run_api_collection(
-                accounts=accounts,
+                accounts=remaining_accounts,
                 state=state,
                 lookback_days=arguments.lookback_days,
                 max_posts=arguments.max_posts_per_account,
@@ -71,6 +82,17 @@ def _run(arguments) -> int:
                 state.finish_schedule_slot(slot[0], "failed", error=str(error))
             raise
         if slot:
+            completed_accounts = previously_complete | {
+                check["organizer_id"] for check in result["results"]
+                if check["status"] == "success" and check.get("coverage_status") == "complete"
+            }
+            result.update(
+                prior_checks=prior_checks,
+                completed_accounts=len(completed_accounts),
+                expected_accounts=len(accounts),
+            )
+            if result["status"] == "complete" and len(completed_accounts) != len(accounts):
+                result["status"] = "partial"
             state.finish_schedule_slot(slot[0], result["status"], result.get("run_id"), result.get("error"))
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return {"complete": 0, "dry_run": 0, "partial": 1, "failed": 2}.get(result["status"], 2)
@@ -153,6 +175,7 @@ def main() -> None:
     run_parser.add_argument("--limit", type=int)
     run_parser.add_argument("--since", help="Optional ISO date/time boundary.")
     run_parser.add_argument("--scheduled", action="store_true", help="Run at most once for the latest due Toronto slot.")
+    run_parser.add_argument("--retry-failed-slot", action="store_true", help="Resume the latest due slot after an incomplete run.")
     run_parser.add_argument("--times", nargs="+", default=list(DEFAULT_SLOTS))
     run_parser.add_argument(
         "--state-db", type=Path,

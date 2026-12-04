@@ -247,6 +247,7 @@ def claim_current_slot(
     state: OpportunityState,
     now: datetime | None = None,
     slots: list[str] | None = None,
+    retry_failed: bool = False,
 ) -> tuple[str, datetime] | None:
     zone = ZoneInfo(LOCAL_TIMEZONE)
     now = now or datetime.now(zone)
@@ -279,7 +280,7 @@ def claim_current_slot(
     scheduled_at = due.astimezone(timezone.utc).isoformat(
         timespec="seconds"
     ).replace("+00:00", "Z")
-    if not state.claim_schedule_slot(identifier, scheduled_at):
+    if not state.claim_schedule_slot(identifier, scheduled_at, retry_failed=retry_failed):
         return None
     return identifier, due
 

@@ -67,6 +67,7 @@ jobs:
         shell: bash
         env:
           FULL_COLLECT: ${{ github.event_name == 'schedule' || inputs.full_collect }}
+          RETRY_FAILED_SLOT: ${{ inputs.full_collect == true }}
           UTSC_META_ACCESS_TOKEN: ${{ secrets.UTSC_META_ACCESS_TOKEN }}
           UTSC_META_CALLER_IG_ID: ${{ secrets.UTSC_META_CALLER_IG_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.INSTAGRAM_R2_ACCESS_KEY_ID }}
@@ -93,6 +94,9 @@ jobs:
           args=(--accounts ds3_utsc)
           if [[ "$FULL_COLLECT" == true ]]; then
             args=(--scheduled --times 20:00)
+            if [[ "$RETRY_FAILED_SLOT" == true ]]; then
+              args+=(--retry-failed-slot)
+            fi
           fi
           result=0
           env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities run "${args[@]}" > "$RUNNER_TEMP/instagram-result.json" 2>"$RUNNER_TEMP/instagram-stderr.log" || result=$?
@@ -101,6 +105,25 @@ jobs:
           tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
           aws s3 cp "$RUNNER_TEMP/opportunities.tar.gz" "s3://$BUCKET/state/opportunities.tar.gz" --only-show-errors
           aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null
+          if jq -e 'type == "object" and has("results")' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
+            jq -r '
+              def safe_reason:
+                if (.error // "" | test("^Meta Graph API HTTP [0-9]+, code ([0-9]+|None), subcode ([0-9]+|None)\\.$"))
+                then .error
+                elif (.error // "" | test("^(incomplete_source|feed_boundary_missing|invalid_post_metadata|ocr_(empty|failed|low_confidence))(, (incomplete_source|feed_boundary_missing|invalid_post_metadata|ocr_(empty|failed|low_confidence)))*$"))
+                then .error else "See account status" end;
+              def incomplete: (select(.status != "success" or .coverage_status != "complete"));
+              "### Instagram collection",
+              (if has("expected_accounts") then
+                "- Full coverage: \(.completed_accounts)/\(.expected_accounts) accounts"
+              else empty end),
+              "- Account checks this run: \(.results | length)",
+              ((.prior_checks // []) | group_by(.organizer_id)[] | last | incomplete |
+                "- Previous: \(.organizer_id) — \(.status) — \(safe_reason)"),
+              (.results[] | incomplete |
+                "- Current: \(.organizer_id) — \(.status) — \(safe_reason)")
+            ' "$RUNNER_TEMP/instagram-result.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if (( result != 0 )); then
             echo "::error::Instagram collection was incomplete. Private state was saved."
             exit "$result"

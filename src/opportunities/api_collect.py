@@ -169,7 +169,7 @@ class InstagramApiCollector:
         stamp = now.isoformat(timespec="seconds").replace("+00:00", "Z")
         candidates = []
         details = None
-        incomplete = False
+        coverage_issues = set()
         known_boundary = False
         matched_target = False
         for row in feed["data"]:
@@ -179,7 +179,7 @@ class InstagramApiCollector:
                 if posted_at.tzinfo is None:
                     raise ValueError("Missing timestamp timezone")
             except (AttributeError, KeyError, TypeError, ValueError):
-                incomplete = True
+                coverage_issues.add("invalid_post_metadata")
                 continue
             if self.post_id and post_id != self.post_id:
                 continue
@@ -194,7 +194,7 @@ class InstagramApiCollector:
             current_path = DATA_DIR / f"{post_id}.json"
             current = json.loads(current_path.read_text(encoding="utf-8")) if current_path.is_file() else None
             if current and current["organizer_id"] != account["organizer_id"]:
-                incomplete = True
+                coverage_issues.add("incomplete_source")
                 continue
             receipt = DATA_DIR / "api-observations" / f"{post_id}.json"
             observed = json.loads(receipt.read_text(encoding="utf-8")) if receipt.is_file() else {}
@@ -240,9 +240,9 @@ class InstagramApiCollector:
             if not reusable:
                 candidates.append((post, path, version, receipt, row.get("id")))
             elif observed.get("ocr_status") in {"empty", "low_confidence"}:
-                incomplete = True
+                coverage_issues.add("ocr_" + observed["ocr_status"])
             if post["caption_status"] == "unavailable" or any(error != VIDEO_WARNING for error in post["errors"]):
-                incomplete = True
+                coverage_issues.add("incomplete_source")
         paths = {path for post, path, *_ in candidates if any(item["download_status"] == "downloaded" for item in post["media"])}
         ocr = _run_local_ocr(sorted(paths)) if paths else {}
         for post, path, version, receipt, graph_id in candidates:
@@ -250,18 +250,21 @@ class InstagramApiCollector:
             if path in paths:
                 status = ocr.get(str(path), {}).get("status") if isinstance(ocr, dict) else None
                 version["processing_issues"] = [] if status in {"complete", "low_confidence", "empty"} else ["ocr_failed_this_run"]
-                incomplete |= status != "complete"
+                if status != "complete":
+                    coverage_issues.add("ocr_" + status if status in {"empty", "low_confidence"} else "ocr_failed")
             process_local_post(DATA_DIR, post, version=version)
             if post["collection_status"] == "complete" and not version.get("processing_issues"):
                 atomic_json(receipt, {"graph_id": graph_id, "content_hash": post["content_hash"], "ocr_status": status})
         if self.post_id and not matched_target:
             return {"status": "partial", "coverage_status": "partial", "discovered_count": len(feed["data"]),
                     "collected_count": 0, "error": "Requested post was absent from the returned API page."}
-        incomplete |= bool((feed.get("paging") or {}).get("cursors")) and not known_boundary and not matched_target
+        if (feed.get("paging") or {}).get("cursors") and not known_boundary and not matched_target:
+            coverage_issues.add("feed_boundary_unverified")
         return {
-            "status": "partial" if incomplete else "success",
-            "coverage_status": "partial" if incomplete or self.post_id else "complete",
+            "status": "partial" if coverage_issues else "success",
+            "coverage_status": "partial" if coverage_issues or self.post_id else "complete",
             "discovered_count": len(feed["data"]), "collected_count": len(candidates),
+            **({"error": ", ".join(sorted(coverage_issues))} if coverage_issues else {}),
         }
 
     def __call__(self, account):

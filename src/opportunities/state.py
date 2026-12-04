@@ -100,6 +100,11 @@ class OpportunityState:
                     status TEXT NOT NULL,
                     error TEXT
                 );
+                CREATE TABLE IF NOT EXISTS schedule_slot_runs (
+                    slot_id TEXT NOT NULL REFERENCES schedule_slots(slot_id),
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    PRIMARY KEY (slot_id, run_id)
+                );
                 CREATE TABLE IF NOT EXISTS run_lock (
                     lock_name TEXT PRIMARY KEY,
                     run_id TEXT NOT NULL REFERENCES runs(run_id),
@@ -359,14 +364,40 @@ class OpportunityState:
             "lock": dict(lock) if lock else None,
         }
 
-    def claim_schedule_slot(self, slot_id: str, scheduled_at: str) -> bool:
+    def claim_schedule_slot(self, slot_id: str, scheduled_at: str, retry_failed: bool = False) -> bool:
         with self._connection() as connection:
+            if retry_failed:
+                connection.execute(
+                    """INSERT OR IGNORE INTO schedule_slot_runs (slot_id, run_id)
+                       SELECT slot_id, run_id FROM schedule_slots
+                       WHERE slot_id = ? AND status IN ('partial', 'failed') AND run_id IS NOT NULL""",
+                    (slot_id,),
+                )
+                resumed = connection.execute(
+                    """UPDATE schedule_slots SET status = 'pending'
+                       WHERE slot_id = ? AND status IN ('partial', 'failed')""",
+                    (slot_id,),
+                )
+                if resumed.rowcount:
+                    return True
             cursor = connection.execute(
                 """INSERT OR IGNORE INTO schedule_slots
                    (slot_id, scheduled_at, status) VALUES (?, ?, 'pending')""",
                 (slot_id, scheduled_at),
             )
             return cursor.rowcount == 1
+
+    def slot_account_checks(self, slot_id: str) -> list[dict]:
+        with self._connection() as connection:
+            return [
+                dict(row)
+                for row in connection.execute(
+                    """SELECT organizer_id, status, coverage_status, error FROM account_checks
+                       WHERE run_id IN (SELECT run_id FROM schedule_slot_runs WHERE slot_id = ?)
+                       ORDER BY check_id""",
+                    (slot_id,),
+                )
+            ]
 
     def finish_schedule_slot(
         self,
@@ -383,6 +414,11 @@ class OpportunityState:
             )
             if cursor.rowcount != 1:
                 raise ValueError(f"Unknown schedule slot: {slot_id}")
+            if run_id is not None:
+                connection.execute(
+                    "INSERT OR IGNORE INTO schedule_slot_runs (slot_id, run_id) VALUES (?, ?)",
+                    (slot_id, run_id),
+                )
 
     def failed_account_count(self) -> int:
         with self._connection() as connection:

@@ -147,8 +147,8 @@ def test_scheduled_cli_claims_slot_once_without_second_scan(monkeypatch, tmp_pat
     monkeypatch.setattr(cli, "claim_current_slot", lambda state, **kwargs: claim_current_slot(
         state, datetime.fromisoformat("2026-10-28T20:01:00-04:00")))
     scans = []
-    monkeypatch.setattr(cli, "run_api_collection", lambda **kwargs: scans.append(1) or {"status": "complete"})
-    args = Namespace(post_id=None, accounts=None, limit=None, scheduled=True, times=None, offline=False,
+    monkeypatch.setattr(cli, "run_api_collection", lambda **kwargs: scans.append(1) or {"status": "complete", "results": []})
+    args = Namespace(post_id=None, accounts=None, limit=None, scheduled=True, retry_failed_slot=False, times=None, offline=False,
                      dry_run=False, since=None, state_db=tmp_path / "state.sqlite3",
                      lookback_days=30, max_posts_per_account=24, max_scrolls=6,
                      max_collected_per_account=5, wait_seconds=1)
