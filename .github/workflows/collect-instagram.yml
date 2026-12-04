@@ -276,8 +276,8 @@ jobs:
           : "${RELEASE_READ_ID:?Missing read-only release bucket credential}"
           : "${RELEASE_READ_SECRET:?Missing read-only release bucket credential}"
           curl -fsS --max-time 20 -A 'UTSC-Instagram-Review/1.0' https://utsc-career-navigator.3601167166.workers.dev/deployment.json > "$RUNNER_TEMP/live.json"
-          curl -fsS --max-time 20 https://api.github.com/repos/glh5835/UTSC/contents/web/deployment/production-release.json?ref=release/production |
-            jq -er .content | base64 --decode > "$RUNNER_TEMP/pin.json"
+          curl -fsS --retry 3 --max-time 20 \
+            https://raw.githubusercontent.com/glh5835/UTSC/refs/heads/release/production/web/deployment/production-release.json > "$RUNNER_TEMP/pin.json"
           jq -e --slurpfile pin "$RUNNER_TEMP/pin.json" '
             .target == "production" and .datasetVersion == $pin[0].datasetVersion and
             .inventorySha256 == $pin[0].inventorySha256 and .bundleSha256 == $pin[0].bundleSha256
