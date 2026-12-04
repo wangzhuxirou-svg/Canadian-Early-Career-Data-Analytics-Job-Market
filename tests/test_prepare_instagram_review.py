@@ -2,10 +2,16 @@ from datetime import datetime, timezone
 import json
 from tarfile import open as open_tar
 
+import pytest
+
 from src import prepare_instagram_review
 
 
-def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("kind", "start_date", "deadline_date"),
+    [("event", "2026-12-15", None), ("ongoing_opportunity", None, "2027-01-01")],
+)
+def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypatch, kind, start_date, deadline_date):
     archive = tmp_path / "state.tar.gz"
     with open_tar(archive, "w:gz"):
         pass
@@ -16,7 +22,9 @@ def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypa
         "source_url": source_url,
         "source_post_ids": ["reviewed_activity"],
         "title": "Data workshop",
-        "start_date": "2026-12-15",
+        "kind": kind,
+        "start_date": start_date,
+        "deadline_date": deadline_date,
         "verified_at": "2026-12-03T22:00:00Z",
     }
     provenance = {

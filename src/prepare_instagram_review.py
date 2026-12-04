@@ -22,6 +22,13 @@ from src.opportunities.temporal import expiration_reason
 from src.opportunities.runner import ORGANIZERS_PATH
 from src.prepare_market_review import read_json
 
+
+def _activity_date(opportunity):
+    if opportunity.get("kind") == "ongoing_opportunity" and opportunity.get("deadline_date"):
+        return opportunity["deadline_date"]
+    return opportunity.get("start_date")
+
+
 def merge_instagram_activities(bundle, records, evidence, archive, output, review_ref, now):
     if not archive:
         return []
@@ -62,7 +69,8 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         organizer = organizers.get(organizer_id)
         if organizer is None and record["eligibility"]["decision"] == "human_approved":
             organizer = new_organizers.get(organizer_id)
-        if not organizer or not organizer.get("last_verified_at") or not incoming.get("start_date"):
+        opportunity_date = _activity_date(incoming)
+        if not organizer or not organizer.get("last_verified_at") or not opportunity_date:
             continue
         url = incoming["source_url"]
         if not url.startswith("https://www.instagram.com/p/") or not _public_source_url(url):
@@ -79,7 +87,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             or set(row["source_post_ids"]) & set(incoming["source_post_ids"])
             or (row["organizer_id"] == incoming["organizer_id"]
                 and row["title"].strip().casefold() == incoming["title"].strip().casefold()
-                and row["start_date"] == incoming["start_date"])
+                and _activity_date(row) == opportunity_date)
         ) for other_id, row in existing.items()):
             continue
         for field in ("description", "responsibilities", "time_commitment", "eligibility_note",
