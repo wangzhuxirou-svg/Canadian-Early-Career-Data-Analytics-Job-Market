@@ -10,17 +10,22 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from src.export_bundle import (
     D7_CHECKSUM_FILES,
+    CONTRACTS_DIR,
     RELEASE_ATTESTATION,
     RELEASE_EVIDENCE,
     _current_opportunities,
     _provenance,
     _public_source_url,
+    _validate_release_evidence,
     _write_package_files,
     validate_package,
 )
 from src.opportunities.temporal import expiration_reason
 from src.opportunities.runner import ORGANIZERS_PATH
 from src.prepare_market_review import read_json
+
+
+ORGANIZER_VERIFICATION_SOURCES = ORGANIZERS_PATH.with_name("organizer_verification_sources.json")
 
 
 def _activity_date(opportunity):
@@ -51,6 +56,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         row["organizer_id"]: row for row in read_json(ORGANIZERS_PATH)
         if row["organizer_id"] not in organizers and row["enabled"] and row.get("last_verified_at")
     }
+    organizer_sources = read_json(ORGANIZER_VERIFICATION_SOURCES)
     eligible, provenance = _current_opportunities(
         output / "data" / "opportunities", [*organizers.values(), *new_organizers.values()]
     )
@@ -93,6 +99,19 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         for field in ("description", "responsibilities", "time_commitment", "eligibility_note",
                       "start_date_text", "end_date_text", "deadline_date_text"):
             incoming[field] = None
+        if organizer_id not in organizers:
+            source = organizer_sources.get(organizer_id)
+            if not source or not _public_source_url(source):
+                raise ValueError(f"New organizer {organizer_id} lacks a public verification source.")
+            evidence["sources"].append({
+                "source_id": f"organizers-{organizer_id}",
+                "dataset": "organizers",
+                "source_url": source,
+                "status": "verified_publishable",
+                "checked_at": organizer["last_verified_at"],
+                "record_ids": [organizer_id],
+                "usage_ref": review_ref,
+            })
         organizers[organizer_id] = organizer
         existing[key] = incoming
         changed_ids.add(key)
@@ -155,6 +174,7 @@ def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, 
             if not source["record_ids"] and source["status"] == "verified_publishable":
                 source["status"] = "checked_no_valid_results"
     provenance = _provenance(bundle, [row for row in records if row["opportunity_id"] not in expired])
+    _validate_release_evidence(bundle, evidence, CONTRACTS_DIR, for_publication=True)
     candidate = output / "candidate"
     candidate.mkdir()
     _write_package_files(candidate, bundle, provenance, evidence)

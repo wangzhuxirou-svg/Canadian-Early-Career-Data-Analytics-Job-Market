@@ -39,6 +39,10 @@ def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypa
     registry = tmp_path / "organizers.json"
     registry.write_text(json.dumps([organizer]), encoding="utf-8")
     monkeypatch.setattr(prepare_instagram_review, "ORGANIZERS_PATH", registry)
+    source = "https://sop.utoronto.ca/group/data-science/"
+    source_registry = tmp_path / "organizer_sources.json"
+    source_registry.write_text(json.dumps({"ds3_utsc": source}), encoding="utf-8")
+    monkeypatch.setattr(prepare_instagram_review, "ORGANIZER_VERIFICATION_SOURCES", source_registry)
     bundle = {"organizers": [], "opportunities": []}
     records, evidence = [], {"sources": []}
 
@@ -51,4 +55,14 @@ def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypa
     assert bundle["opportunities"] == [opportunity]
     assert bundle["organizers"] == [organizer]
     assert records == [provenance]
-    assert evidence["sources"][0]["source_url"] == source_url
+    organizer_evidence, activity_evidence = evidence["sources"]
+    assert organizer_evidence == {
+        "source_id": "organizers-ds3_utsc",
+        "dataset": "organizers",
+        "source_url": source,
+        "status": "verified_publishable",
+        "checked_at": organizer["last_verified_at"],
+        "record_ids": ["ds3_utsc"],
+        "usage_ref": "https://github.com/owner/repo/actions/runs/1",
+    }
+    assert activity_evidence["source_url"] == source_url
