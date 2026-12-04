@@ -11,9 +11,14 @@ on:
         description: Prepare a release candidate from private saved state without calling Meta
         type: boolean
         default: false
+      full_collect:
+        description: Collect all enabled accounts for today's Toronto slot
+        type: boolean
+        default: false
   schedule:
     # 20:17 EST / 21:17 EDT, after the 20:00 Toronto collection slot year-round.
     - cron: '17 1 * * *'
+    - cron: '37 2 * * *'
 
 permissions:
   contents: read
@@ -32,6 +37,11 @@ jobs:
       sha: ${{ steps.release_candidate.outputs.sha }}
       baseline: ${{ steps.release_candidate.outputs.baseline }}
     steps:
+      - name: Validate manual collection mode
+        if: inputs.full_collect && (inputs.collect || inputs.candidate_only)
+        run: |
+          echo '::error::Use full_collect by itself.'
+          exit 1
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -52,9 +62,11 @@ jobs:
           test -s .local/easyocr-models/english_g2.pth
 
       - name: Collect and save private activity state
-        if: github.event_name == 'schedule' || (inputs.collect && !inputs.candidate_only)
+        id: collection
+        if: github.event_name == 'schedule' || inputs.full_collect || (inputs.collect && !inputs.candidate_only)
         shell: bash
         env:
+          FULL_COLLECT: ${{ github.event_name == 'schedule' || inputs.full_collect }}
           UTSC_META_ACCESS_TOKEN: ${{ secrets.UTSC_META_ACCESS_TOKEN }}
           UTSC_META_CALLER_IG_ID: ${{ secrets.UTSC_META_CALLER_IG_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.INSTAGRAM_R2_ACCESS_KEY_ID }}
@@ -79,7 +91,7 @@ jobs:
           python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=ro", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
 
           args=(--accounts ds3_utsc)
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+          if [[ "$FULL_COLLECT" == true ]]; then
             args=(--scheduled --times 20:00)
           fi
           result=0
@@ -93,15 +105,31 @@ jobs:
             echo "::error::Instagram collection was incomplete. Private state was saved."
             exit "$result"
           fi
-          if jq -e '.status == "complete"' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
+          status=$(jq -er '.status' "$RUNNER_TEMP/instagram-result.json")
+          case "$status" in
+            complete) ;;
+            skipped)
+              echo 'Instagram collection skipped because no unclaimed Toronto schedule slot was due.' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo '::error::Unexpected Instagram collection status.'
+              exit 1
+              ;;
+          esac
+          if [[ "$status" == complete ]]; then
             env -u UTSC_META_ACCESS_TOKEN -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities.review export --output-dir "$RUNNER_TEMP/activity-review"
             tar -czf "$RUNNER_TEMP/activity-review.tar.gz" -C "$RUNNER_TEMP" activity-review
             aws s3 cp "$RUNNER_TEMP/activity-review.tar.gz" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz" --only-show-errors
           fi
+          printf 'status=%s\n' "$status" >> "$GITHUB_OUTPUT"
+
+      - name: Full Instagram collection completed
+        if: (github.event_name == 'schedule' || inputs.full_collect) && steps.collection.outputs.status == 'complete'
+        run: echo 'Full Instagram collection completed and private state saved.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare daily Instagram release candidate
         id: release_candidate
-        if: inputs.candidate_only || (github.event_name == 'schedule' && vars.INSTAGRAM_INCLUDE_IN_RELEASE == 'true')
+        if: inputs.candidate_only || ((github.event_name == 'schedule' || inputs.full_collect) && vars.INSTAGRAM_INCLUDE_IN_RELEASE == 'true' && steps.collection.outputs.status == 'complete')
         env:
           INSTAGRAM_READ_ID: ${{ secrets.INSTAGRAM_R2_READ_ACCESS_KEY_ID }}
           INSTAGRAM_READ_SECRET: ${{ secrets.INSTAGRAM_R2_READ_SECRET_ACCESS_KEY }}
@@ -121,20 +149,7 @@ jobs:
           for endpoint in "$INSTAGRAM_ENDPOINT" "$RELEASE_ENDPOINT" "$AWS_ENDPOINT_URL"; do
             [[ "$endpoint" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
           done
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            status=$(jq -er '.status' "$RUNNER_TEMP/instagram-result.json")
-            case "$status" in
-              complete) ;;
-              skipped)
-                echo 'Instagram collection skipped because no unclaimed Toronto schedule slot was due.' >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-                ;;
-              *)
-                echo '::error::Unexpected Instagram collection status.'
-                exit 1
-                ;;
-            esac
-          else
+          if [[ ! -f "$RUNNER_TEMP/instagram-result.json" ]]; then
             : "${INSTAGRAM_READ_ID:?Missing read-only Instagram bucket credential}"
             : "${INSTAGRAM_READ_SECRET:?Missing read-only Instagram bucket credential}"
             AWS_ACCESS_KEY_ID="$INSTAGRAM_READ_ID" AWS_SECRET_ACCESS_KEY="$INSTAGRAM_READ_SECRET" AWS_ENDPOINT_URL="$INSTAGRAM_ENDPOINT" \
