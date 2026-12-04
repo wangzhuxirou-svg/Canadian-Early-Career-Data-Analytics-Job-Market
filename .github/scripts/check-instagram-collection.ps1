@@ -32,12 +32,11 @@ if ($now.Hour -lt 22 -or $CheckOnly) {
     return
 }
 
-# A failed full run can have claimed the slot already. Surface it for recovery.
-$failed = $runs | Where-Object {
-    $_.event -eq 'schedule' -and $_.conclusion -in @('failure', 'cancelled', 'timed_out')
+$previousRecovery = $runs | Where-Object {
+    $_.event -eq 'workflow_dispatch' -and $_.display_title -eq 'Automatic Instagram collection recovery'
 } | Select-Object -First 1
-if ($failed) {
-    throw "Full collection needs recovery: $($failed.html_url)"
+if ($previousRecovery) {
+    throw "Automatic recovery already ran without completing today's collection: $($previousRecovery.html_url)"
 }
 
 $env:GIT_TERMINAL_PROMPT = '0'
@@ -45,6 +44,10 @@ $credential = "protocol=https`nhost=github.com`npath=$repository.git`n`n" | git 
 $token = ($credential | Where-Object { $_ -like 'password=*' }) -replace '^password=', ''
 if (!$token) { throw 'GitHub credential unavailable for full collection dispatch.' }
 $headers = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json' }
-$body = @{ ref = 'main'; inputs = @{ full_collect = $true }; return_run_details = $true } | ConvertTo-Json -Compress
+$body = @{
+    ref = 'main'
+    inputs = @{ full_collect = $true; recover_automatically = $true }
+    return_run_details = $true
+} | ConvertTo-Json -Compress
 $dispatch = Invoke-RestMethod "$api/workflows/$workflow/dispatches" -Headers $headers -Method Post -ContentType 'application/json' -Body $body
 [pscustomobject]@{ status = 'dispatched'; run = $dispatch.html_url; id = $dispatch.workflow_run_id }

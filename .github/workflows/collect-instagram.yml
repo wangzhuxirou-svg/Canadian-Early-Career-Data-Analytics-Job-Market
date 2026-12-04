@@ -1,4 +1,5 @@
 name: Collect Instagram activity candidates
+run-name: ${{ inputs.recover_automatically && 'Automatic Instagram collection recovery' || 'Collect Instagram activity candidates' }}
 
 on:
   workflow_dispatch:
@@ -17,6 +18,10 @@ on:
         default: false
       diagnose:
         description: Read the latest saved collection status without collecting or publishing
+        type: boolean
+        default: false
+      recover_automatically:
+        description: Label a full collection recovery dispatched by the checker
         type: boolean
         default: false
   schedule:
@@ -91,7 +96,7 @@ jobs:
       baseline: ${{ steps.release_candidate.outputs.baseline }}
     steps:
       - name: Validate manual collection mode
-        if: inputs.full_collect && (inputs.collect || inputs.candidate_only)
+        if: (inputs.full_collect && (inputs.collect || inputs.candidate_only)) || (inputs.recover_automatically && !inputs.full_collect)
         run: |
           echo '::error::Use full_collect by itself.'
           exit 1
@@ -121,6 +126,7 @@ jobs:
         env:
           FULL_COLLECT: ${{ github.event_name == 'schedule' || inputs.full_collect }}
           RETRY_FAILED_SLOT: ${{ inputs.full_collect == true }}
+          GH_TOKEN: ${{ github.token }}
           UTSC_META_ACCESS_TOKEN: ${{ secrets.UTSC_META_ACCESS_TOKEN }}
           UTSC_META_CALLER_IG_ID: ${{ secrets.UTSC_META_CALLER_IG_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.INSTAGRAM_R2_ACCESS_KEY_ID }}
@@ -138,8 +144,8 @@ jobs:
           [[ "${AWS_ENDPOINT_URL:-}" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
 
           aws s3api head-object --bucket "$BUCKET" --key state/opportunities.tar.gz >/dev/null
-          printf '%s\n' "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/instagram-in-progress"
-          aws s3api put-object --bucket "$BUCKET" --key state/in-progress --body "$RUNNER_TEMP/instagram-in-progress" --if-none-match '*' >/dev/null
+          bash .github/scripts/claim-instagram-state.sh
+          unset GH_TOKEN
           aws s3 cp "s3://$BUCKET/state/opportunities.tar.gz" "$RUNNER_TEMP/opportunities.tar.gz" --only-show-errors
           tar -xzf "$RUNNER_TEMP/opportunities.tar.gz"
           python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=ro", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
