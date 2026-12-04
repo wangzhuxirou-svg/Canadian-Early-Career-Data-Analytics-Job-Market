@@ -19,6 +19,7 @@ from src.export_bundle import (
     validate_package,
 )
 from src.opportunities.temporal import expiration_reason
+from src.opportunities.runner import ORGANIZERS_PATH
 from src.prepare_market_review import read_json
 
 def merge_instagram_activities(bundle, records, evidence, archive, output, review_ref, now):
@@ -38,8 +39,14 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             if not member.name.startswith("data/opportunities/state.sqlite3"):
                 members.append(member)
         state.extractall(output, members=members, filter="data")
-    organizers = {row["organizer_id"] for row in bundle["organizers"] if row.get("last_verified_at")}
-    eligible, provenance = _current_opportunities(output / "data" / "opportunities", bundle["organizers"])
+    organizers = {row["organizer_id"]: row for row in bundle["organizers"]}
+    new_organizers = {
+        row["organizer_id"]: row for row in read_json(ORGANIZERS_PATH)
+        if row["organizer_id"] not in organizers and row["enabled"] and row.get("last_verified_at")
+    }
+    eligible, provenance = _current_opportunities(
+        output / "data" / "opportunities", [*organizers.values(), *new_organizers.values()]
+    )
     by_id = {row["opportunity_id"]: row for row in provenance}
     existing = {row["opportunity_id"]: row for row in bundle["opportunities"]}
     changes = []
@@ -51,7 +58,11 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         record = by_id[key]
         if record["eligibility"]["decision"] not in {"auto_candidate", "human_approved"} or expiration_reason(incoming, now):
             continue
-        if incoming["organizer_id"] not in organizers or not incoming.get("start_date"):
+        organizer_id = incoming["organizer_id"]
+        organizer = organizers.get(organizer_id)
+        if organizer is None and record["eligibility"]["decision"] == "human_approved":
+            organizer = new_organizers.get(organizer_id)
+        if not organizer or not organizer.get("last_verified_at") or not incoming.get("start_date"):
             continue
         url = incoming["source_url"]
         if not url.startswith("https://www.instagram.com/p/") or not _public_source_url(url):
@@ -74,6 +85,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         for field in ("description", "responsibilities", "time_commitment", "eligibility_note",
                       "start_date_text", "end_date_text", "deadline_date_text"):
             incoming[field] = None
+        organizers[organizer_id] = organizer
         existing[key] = incoming
         changed_ids.add(key)
         changes.append({"change": "updated" if previous else "added", "source_url": url,
@@ -87,6 +99,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             "checked_at": incoming["verified_at"], "record_ids": [key], "usage_ref": review_ref,
         })
     bundle["opportunities"] = list(existing.values())
+    bundle["organizers"] = list(organizers.values())
     records[:] = [row for row in records if row["opportunity_id"] not in changed_ids]
     records.extend(by_id[key] for key in sorted(changed_ids))
     return changes

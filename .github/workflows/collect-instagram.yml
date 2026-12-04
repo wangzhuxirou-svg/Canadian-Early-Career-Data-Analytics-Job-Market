@@ -239,7 +239,7 @@ jobs:
           trap 'aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null' EXIT
           aws s3 cp "s3://$BUCKET/state/opportunities.tar.gz" "$RUNNER_TEMP/opportunities.tar.gz" --only-show-errors
           tar -xzf "$RUNNER_TEMP/opportunities.tar.gz"
-          env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities.review import --csv "$input" --report "$report"
+          env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities.review import --csv "$input" --report "$report" --refresh-unclassified
           tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
           aws s3 cp "$RUNNER_TEMP/opportunities.tar.gz" "s3://$BUCKET/state/opportunities.tar.gz" --only-show-errors
           echo 'saved=true' >> "$GITHUB_OUTPUT"

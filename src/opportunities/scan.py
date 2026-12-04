@@ -9,6 +9,7 @@ from src.opportunities.extract import EXCLUSION_TERMS, NAMED_INVITATION
 LOCAL_ZONE = ZoneInfo("America/Toronto")
 ACTION_TERMS = (
     "chance to apply", "submit your application", "submit an application", "apply to join",
+    "abstract submissions are now open", "submit your abstract",
     "register", "registration", "sign up", "sign-up", "apply now", "apply today", "apply by",
     "apply through", "apply via", "applications open", "applications are open",
     "applications close", "applications closes", "application deadline",

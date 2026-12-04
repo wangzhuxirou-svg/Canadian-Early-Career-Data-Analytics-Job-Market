@@ -530,7 +530,23 @@ def _apply_patch(patch: dict) -> Path:
     return path
 
 
-def import_review(csv_path: Path, report_path: Path | None = None) -> dict:
+def _refresh_previously_unclassified(source_url: str) -> None:
+    from src.opportunities.collect import parse_post_url
+    from src.opportunities.triage import process_local_post
+
+    post_id, canonical_url = parse_post_url(source_url)
+    draft_path = DRAFTS_DIR / f"{post_id}.json"
+    raw_path = DATA_DIR / f"{post_id}.json"
+    if not draft_path.is_file() or not raw_path.is_file():
+        return
+    if _load_json(draft_path).get("exclusion_reason") != "no_actionable_opportunity":
+        return
+    raw = _load_json(raw_path)
+    if raw.get("source_url") == canonical_url:
+        process_local_post(DATA_DIR, raw)
+
+
+def import_review(csv_path: Path, report_path: Path | None = None, *, refresh_unclassified: bool = False) -> dict:
     report_path = report_path or csv_path.with_name("review-import-report.json")
     errors = []
     applied = []
@@ -561,6 +577,8 @@ def import_review(csv_path: Path, report_path: Path | None = None) -> dict:
                     continue
                 opportunity_id = (row.get("opportunity_id") or "").strip()
                 try:
+                    if refresh_unclassified and row["review_status"] == "approved":
+                        _refresh_previously_unclassified(row["source_url"])
                     current = _current_draft(opportunity_id)
                     if current is None:
                         raise ValueError("No current reviewable draft matches this opportunity ID.")
@@ -643,6 +661,7 @@ def main() -> None:
     import_parser = subparsers.add_parser("import", help="Validate and apply a reviewed CSV.")
     import_parser.add_argument("--csv", type=Path, required=True)
     import_parser.add_argument("--report", type=Path)
+    import_parser.add_argument("--refresh-unclassified", action="store_true")
     arguments = parser.parse_args()
 
     if arguments.command == "export":
@@ -650,7 +669,7 @@ def main() -> None:
         print(f"Review CSV: {csv_path}\nLocal HTML preview: {html_path}")
     else:
         try:
-            report = import_review(arguments.csv, arguments.report)
+            report = import_review(arguments.csv, arguments.report, refresh_unclassified=arguments.refresh_unclassified)
         except ReviewImportError as error:
             parser.exit(1, f"{error}\n")
         print(f"Applied {len(report['applied'])} review patch(es).")

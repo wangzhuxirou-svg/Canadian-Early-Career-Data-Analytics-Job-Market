@@ -67,7 +67,7 @@ TITLE_PREFIXES = ("title:", "event:", "workshop:", "opportunity:")
 OPPORTUNITY_TERMS = (
     "workshop", "bootcamp", "competition", "hackathon", "datathon",
     "register", "registration", "apply", "application", "volunteer",
-    "research opportunity", "join us", "join our team", "event",
+    "research opportunity", "abstract submissions", "submit your abstract", "join us", "join our team", "event",
     "general meeting", "annual general meeting", "yearly general meeting",
 )
 MEETING_TITLE_PATTERN = re.compile(

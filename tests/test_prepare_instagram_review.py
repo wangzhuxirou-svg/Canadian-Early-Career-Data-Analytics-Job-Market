@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 from tarfile import open as open_tar
 
 from src import prepare_instagram_review
@@ -26,10 +27,11 @@ def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypa
         prepare_instagram_review, "_current_opportunities",
         lambda *_: ([opportunity], [provenance]),
     )
-    bundle = {
-        "organizers": [{"organizer_id": "ds3_utsc", "last_verified_at": "2026-12-03T22:00:00Z"}],
-        "opportunities": [],
-    }
+    organizer = {"organizer_id": "ds3_utsc", "enabled": True, "last_verified_at": "2026-12-03T22:00:00Z"}
+    registry = tmp_path / "organizers.json"
+    registry.write_text(json.dumps([organizer]), encoding="utf-8")
+    monkeypatch.setattr(prepare_instagram_review, "ORGANIZERS_PATH", registry)
+    bundle = {"organizers": [], "opportunities": []}
     records, evidence = [], {"sources": []}
 
     changes = prepare_instagram_review.merge_instagram_activities(
@@ -39,5 +41,6 @@ def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypa
 
     assert [change["change"] for change in changes] == ["added"]
     assert bundle["opportunities"] == [opportunity]
+    assert bundle["organizers"] == [organizer]
     assert records == [provenance]
     assert evidence["sources"][0]["source_url"] == source_url
