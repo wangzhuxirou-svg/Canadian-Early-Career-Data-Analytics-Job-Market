@@ -1,5 +1,8 @@
 from datetime import datetime, timezone
+import json
 from types import SimpleNamespace
+
+import pytest
 
 from src.opportunities import api_collect, collect
 from src.opportunities.drafts import atomic_json
@@ -7,7 +10,8 @@ from src.opportunities.state import OpportunityState
 from src.opportunities.runner import run_account_checks
 
 
-def test_api_reuses_unchanged_poster_and_stops_at_usage_threshold(monkeypatch, tmp_path):
+@pytest.mark.parametrize("ocr_status", ["complete", "empty", "low_confidence"])
+def test_api_reuses_unchanged_poster_and_stops_at_usage_threshold(monkeypatch, tmp_path, ocr_status):
     data_dir = tmp_path / "opportunities"
     monkeypatch.setattr(api_collect, "ROOT", tmp_path)
     monkeypatch.setattr(api_collect, "DATA_DIR", data_dir)
@@ -51,7 +55,7 @@ def test_api_reuses_unchanged_poster_and_stops_at_usage_threshold(monkeypatch, t
 
     monkeypatch.setattr(api_collect, "_download_image", download)
     monkeypatch.setattr(api_collect, "process_local_post", process)
-    monkeypatch.setattr(api_collect, "_run_local_ocr", lambda paths: {str(path): {"status": "complete"} for path in paths})
+    monkeypatch.setattr(api_collect, "_run_local_ocr", lambda paths: {str(path): {"status": ocr_status} for path in paths})
     monkeypatch.setattr(api_collect, "reprocess", lambda _: {"counts": {}})
     state = OpportunityState(tmp_path / "state.sqlite3")
     collector = api_collect.InstagramApiCollector(state, SimpleNamespace(get=get), 30, 12)
@@ -60,6 +64,8 @@ def test_api_reuses_unchanged_poster_and_stops_at_usage_threshold(monkeypatch, t
     assert len(calls) == 2
     assert run_account_checks(collector, [account], state=state)["status"] == "complete"
     assert len(calls) == 3 and len(poster_downloads) == 1
+    version = json.loads((data_dir / "draft_versions" / "workshop.json").read_text())
+    assert version["processing_issues"] == ([] if ocr_status == "complete" else [f"ocr_{ocr_status}"])
     collector.usage = 80
     stopped = run_account_checks(collector, [account, account], state=state)
     assert stopped["results"][0]["status"] == "blocked"

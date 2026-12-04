@@ -203,7 +203,7 @@ class InstagramApiCollector:
             reusable = current and observed.get("graph_id") == row.get("id") and (
                 observed.get("content_hash") == current["content_hash"] and current["caption_raw"] == caption
                 and current["collection_status"] == "complete" and processed.get("reason") != "awaiting_extraction"
-                and not processed.get("processing_issues")
+                and set(processed.get("processing_issues", [])) <= {"ocr_empty", "ocr_low_confidence"}
                 and all(item["local_path"] and (ROOT / item["local_path"]).is_file() for item in current["media"])
             )
             known_boundary |= bool(reusable)
@@ -240,7 +240,10 @@ class InstagramApiCollector:
             if not reusable:
                 candidates.append((post, path, version, receipt, row.get("id")))
             elif observed.get("ocr_status") in {"empty", "low_confidence"}:
-                coverage_issues.add("ocr_" + observed["ocr_status"])
+                issue = "ocr_" + observed["ocr_status"]
+                if issue not in version.get("processing_issues", []):
+                    version["processing_issues"] = [issue]
+                    process_local_post(DATA_DIR, post, version=version)
             if post["caption_status"] == "unavailable" or any(error != VIDEO_WARNING for error in post["errors"]):
                 coverage_issues.add("incomplete_source")
         paths = {path for post, path, *_ in candidates if any(item["download_status"] == "downloaded" for item in post["media"])}
@@ -249,11 +252,15 @@ class InstagramApiCollector:
             status = None
             if path in paths:
                 status = ocr.get(str(path), {}).get("status") if isinstance(ocr, dict) else None
-                version["processing_issues"] = [] if status in {"complete", "low_confidence", "empty"} else ["ocr_failed_this_run"]
-                if status != "complete":
-                    coverage_issues.add("ocr_" + status if status in {"empty", "low_confidence"} else "ocr_failed")
+                if status in {"empty", "low_confidence"}:
+                    version["processing_issues"] = ["ocr_" + status]
+                elif status == "complete":
+                    version["processing_issues"] = []
+                else:
+                    version["processing_issues"] = ["ocr_failed_this_run"]
+                    coverage_issues.add("ocr_failed")
             process_local_post(DATA_DIR, post, version=version)
-            if post["collection_status"] == "complete" and not version.get("processing_issues"):
+            if post["collection_status"] == "complete" and "ocr_failed_this_run" not in version.get("processing_issues", []):
                 atomic_json(receipt, {"graph_id": graph_id, "content_hash": post["content_hash"], "ocr_status": status})
         if self.post_id and not matched_target:
             return {"status": "partial", "coverage_status": "partial", "discovered_count": len(feed["data"]),
