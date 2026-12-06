@@ -13,6 +13,25 @@ RETROSPECTIVE = re.compile(
 TEASER = re.compile(r"\b(?:more details coming soon|details (?:coming|to follow)|stay tuned(?: for more)?|save the date|coming soon)\b", re.I)
 PUBLIC_INVITATION = re.compile(r"\b(?:open to (?:everyone|all students|all undergraduates|all(?=\s*(?:[.!?]|$)))|everyone (?:is )?welcome|all students (?:are )?welcome|drop[ -]?ins? (?:are )?welcome|public meeting|open house)\b", re.I)
 INTERNAL_MEETING = re.compile(r"\b(?:(?:annual|yearly)\s+)?general\s+meeting\b|\b(?:internal|executive|exec|committee|members?[ -]only|members?|developers?|club|team)\s+meeting\b", re.I)
+DATED_FOLLOWUP = re.compile(
+    r"\b(?:our|the) next (?:session|meeting|workshop|lecture)\b.{0,200}"
+    r"\bdate\s*:\s*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+)?"
+    r"(?:jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\.?\s+\d{1,2}\b",
+    re.I | re.S,
+)
+DATED_EVENT_ANNOUNCEMENT = re.compile(
+    r"\b(?:case competition|workshop|conference|hackathon|seminar)\b.{0,240}"
+    r"\b(?:happening on|takes place on|will be held on)\s+"
+    r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+    r"\s+\d{1,2}(?:st|nd|rd|th)?,?\s+20\d{2}\b",
+    re.I,
+)
+DATED_SAVE_THE_DATE = re.compile(
+    r"\bsave the date\s*:\s*(?:jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|"
+    r"sep\w*|oct\w*|nov\w*|dec\w*)\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+20\d{2})?"
+    r"\s+for\s+(?:our|the)\s+[^.!?\n]{1,80}\b(?:competition|workshop|conference|seminar)\b",
+    re.I,
+)
 
 
 def exclusion_reason(caption: str | None) -> str | None:
@@ -22,9 +41,11 @@ def exclusion_reason(caption: str | None) -> str | None:
     private_only = re.search(r"\bmembers?[ -]only\b|\bfor (?:existing|current) members\b", text, re.I)
     if INTERNAL_MEETING.search(text) and (private_only or not PUBLIC_INVITATION.search(text)):
         return "internal_club_meeting"
-    action = CURRENT_ACTION.search(text)
+    action = CURRENT_ACTION.search(text) or DATED_FOLLOWUP.search(text)
     if RETROSPECTIVE.search(text) and not action:
         return "retrospective_or_closed_call"
-    if TEASER.search(text) and not action:
+    if TEASER.search(text) and not action and not (
+        DATED_EVENT_ANNOUNCEMENT.search(text) or DATED_SAVE_THE_DATE.search(text)
+    ):
         return "announcement_only"
     return None

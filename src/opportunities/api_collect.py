@@ -23,7 +23,7 @@ ROOT = DATA_DIR.parents[1]
 OCR_PYTHON = ROOT / ".venv-ocr" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 OCR_MODEL_DIR = ROOT / ".local" / "easyocr-models"
 DEFAULT_LOOKBACK_DAYS = 30
-DEFAULT_MAX_POSTS = 12
+DEFAULT_MAX_POSTS = 30
 MAX_MEDIA_BYTES = 20 * 1024 * 1024
 POST_FIELDS = "id,caption,timestamp,permalink,media_type"
 MEDIA_FIELDS = "media_url,children.limit(25){media_type,media_url}"
@@ -170,6 +170,7 @@ class InstagramApiCollector:
         candidates = []
         details = None
         coverage_issues = set()
+        inventory = []
         known_boundary = False
         matched_target = False
         for row in feed["data"]:
@@ -191,6 +192,11 @@ class InstagramApiCollector:
             if not isinstance(caption, str):
                 caption = None
             has_image = row.get("media_type") in {"IMAGE", "CAROUSEL_ALBUM"}
+            relevance = opportunity_relevance(caption, has_image)
+            inventory.append({
+                "source_post_id": post_id, "source_url": permalink, "posted_at": posted_at.isoformat(),
+                "caption": caption, "media_type": row.get("media_type"), "relevance": relevance,
+            })
             current_path = DATA_DIR / f"{post_id}.json"
             current = json.loads(current_path.read_text(encoding="utf-8")) if current_path.is_file() else None
             if current and current["organizer_id"] != account["organizer_id"]:
@@ -206,8 +212,7 @@ class InstagramApiCollector:
                 and set(processed.get("processing_issues", [])) <= {"ocr_empty", "ocr_low_confidence"}
                 and all(item["local_path"] and (ROOT / item["local_path"]).is_file() for item in current["media"])
             )
-            known_boundary |= bool(reusable)
-            if not matched_target and not current and opportunity_relevance(caption, has_image) == "exclude":
+            if not matched_target and not current and relevance == "exclude":
                 continue
             if reusable:
                 post = {**current, "last_seen_at": stamp, "last_fetched_at": stamp}
@@ -234,7 +239,7 @@ class InstagramApiCollector:
             path = save_post_snapshot(post, DATA_DIR / "snapshots" / self.run_id)
             revision = self.state.record_snapshot(self.run_id, post, path)["content_revision"]
             if current and current["collection_status"] == "complete" and post["collection_status"] != "complete":
-                incomplete = True
+                coverage_issues.add("incomplete_source")
                 continue
             version = track_source(DATA_DIR, post, revision)
             if not reusable:
@@ -265,8 +270,14 @@ class InstagramApiCollector:
         if self.post_id and not matched_target:
             return {"status": "partial", "coverage_status": "partial", "discovered_count": len(feed["data"]),
                     "collected_count": 0, "error": "Requested post was absent from the returned API page."}
-        if (feed.get("paging") or {}).get("cursors") and not known_boundary and not matched_target:
+        if (feed.get("paging") or {}).get("next") and not known_boundary and not matched_target:
             coverage_issues.add("feed_boundary_unverified")
+        if not self.post_id:
+            atomic_json(DATA_DIR / "feed-inventory" / f"{account['organizer_id']}.json", {
+                "username": username, "checked_at": stamp,
+                "window_start": (now - self.lookback).isoformat(),
+                "page_size": self.max_posts, "coverage_issues": sorted(coverage_issues), "posts": inventory,
+            })
         return {
             "status": "partial" if coverage_issues else "success",
             "coverage_status": "partial" if coverage_issues or self.post_id else "complete",

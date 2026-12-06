@@ -53,14 +53,24 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             if not member.name.startswith("data/opportunities/state.sqlite3"):
                 members.append(member)
         state.extractall(output, members=members, filter="data")
+    data_dir = output / "data" / "opportunities"
+    if data_dir.is_dir():
+        from src.opportunities.triage import reprocess
+        reprocess(data_dir, now)
     organizers = {row["organizer_id"]: row for row in bundle["organizers"]}
-    new_organizers = {
-        row["organizer_id"]: row for row in read_json(ORGANIZERS_PATH)
-        if row["organizer_id"] not in organizers and row["enabled"] and row.get("last_verified_at")
-    }
     organizer_sources = read_json(ORGANIZER_VERIFICATION_SOURCES)
+    verified_organizers = {
+        row["organizer_id"]: row for row in read_json(ORGANIZERS_PATH)
+        if row["enabled"] and row.get("last_verified_at")
+        and _public_source_url(organizer_sources.get(row["organizer_id"], ""))
+    }
+    eligible_organizers = {**verified_organizers, **organizers}
+    eligible_organizers.update({
+        key: row for key, row in verified_organizers.items()
+        if not organizers.get(key, {}).get("last_verified_at")
+    })
     eligible, provenance = _current_opportunities(
-        output / "data" / "opportunities", [*organizers.values(), *new_organizers.values()]
+        data_dir, list(eligible_organizers.values())
     )
     by_id = {row["opportunity_id"]: row for row in provenance}
     existing = {row["opportunity_id"]: row for row in bundle["opportunities"]}
@@ -74,11 +84,14 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         if record["eligibility"]["decision"] not in {"auto_candidate", "human_approved"} or expiration_reason(incoming, now):
             continue
         organizer_id = incoming["organizer_id"]
-        organizer = organizers.get(organizer_id)
-        if organizer is None and record["eligibility"]["decision"] == "human_approved":
-            organizer = new_organizers.get(organizer_id)
+        organizer = eligible_organizers.get(organizer_id)
         opportunity_date = _activity_date(incoming)
-        if not organizer or not organizer.get("last_verified_at") or not opportunity_date:
+        reviewed_open_enrollment = (
+            incoming["kind"] == "ongoing_opportunity"
+            and record["eligibility"]["decision"] == "human_approved"
+            and _public_source_url(incoming.get("registration_url") or "")
+        )
+        if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment):
             continue
         url = incoming["source_url"]
         if not url.startswith("https://www.instagram.com/p/") or not _public_source_url(url):
@@ -91,8 +104,9 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         if previous and all(previous.get(field) == incoming.get(field) for field in facts):
             continue
         if any(other_id != key and (
-            row["source_url"] == url
-            or set(row["source_post_ids"]) & set(incoming["source_post_ids"])
+            ((row["source_url"] == url or set(row["source_post_ids"]) & set(incoming["source_post_ids"]))
+             and not (row["source_url"] == url and other_id.startswith("club_session_")
+                      and key.startswith("club_session_") and row["title"] != incoming["title"]))
             or (row["organizer_id"] == incoming["organizer_id"]
                 and row["title"].strip().casefold() == incoming["title"].strip().casefold()
                 and _activity_date(row) == opportunity_date)
@@ -101,7 +115,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         for field in ("description", "responsibilities", "time_commitment", "eligibility_note",
                       "start_date_text", "end_date_text", "deadline_date_text"):
             incoming[field] = None
-        if organizer_id not in organizers:
+        if not organizers.get(organizer_id, {}).get("last_verified_at"):
             source = organizer_sources.get(organizer_id)
             if not source or not _public_source_url(source):
                 raise ValueError(f"New organizer {organizer_id} lacks a public verification source.")

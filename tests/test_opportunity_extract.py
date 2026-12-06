@@ -1,10 +1,12 @@
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
-from src.opportunities.extract import build_draft
+from src.opportunities.extract import build_draft, split_exchange_deadline_draft, split_timed_schedule_draft
+from src.opportunities.temporal import expiration_reason
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +49,171 @@ def _validate_draft(draft):
         registry=registry,
         format_checker=FormatChecker(),
     ).validate(draft)
+
+
+def test_colloquium_open_call_is_an_ongoing_opportunity(tmp_path):
+    raw = _raw_post("AMACSS Colloquium\nInterested in presenting? Sign-ups are now open!")
+    draft = build_draft(raw, tmp_path)
+    assert draft["exclusion_reason"] is None
+    assert draft["opportunity"]["kind"] == "ongoing_opportunity"
+    assert draft["opportunity"]["deadline_date"] is None
+
+
+def test_confirmed_competition_date_is_not_excluded_by_details_to_follow(tmp_path):
+    raw = _raw_post(
+        "Get ready for our case competition, Invitationals!\n"
+        "Happening on January 9th, 2027. Stay tuned for more details."
+    )
+    draft = build_draft(raw, tmp_path)
+    assert draft["exclusion_reason"] is None
+    assert draft["opportunity"]["start_date"] == "2027-01-09"
+    assert draft["opportunity"]["registration_url"] is None
+
+
+def test_course_review_schedule_splits_and_expires_each_session(tmp_path):
+    raw = _raw_post(
+        "BioAID Final Exam Review Sessions are HERE!\n"
+        "Join our free online review sessions.\n"
+        "🐇 BIOB34: Nov 5 | 11 AM - 1 PM\n"
+        "🌎 BIOB50: Nov 6 | 12 - 2 PM"
+    )
+    sessions = split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
+    first, second = [item["opportunity"] for item in sessions]
+    for draft in sessions:
+        _validate_draft(draft)
+    assert first["opportunity_id"] != second["opportunity_id"]
+    assert first["source_url"] == second["source_url"] == raw["source_url"]
+    assert second["start_at"] == "2026-11-06T17:00:00Z"
+    now = datetime(2026, 11, 6, 13, tzinfo=timezone.utc)
+    assert expiration_reason(first, now) == "expired_end"
+    assert expiration_reason(second, now) is None
+
+
+def test_course_review_schedule_supports_separate_date_and_clock_lines(tmp_path):
+    raw = _raw_post(
+        "AMACSS is hosting Review Seminars. Join us online.\n"
+        "💻 CSCA08 – Introduction to Computer Science I\n"
+        "📅 Thursday, November 12\n⏰ 7:00 PM – 9:30 PM\n\n"
+        "📊 STAB52 – An Introduction to Probability\n"
+        "📅 Saturday, November 14\n⏰ 1:00 PM – 3:30 PM"
+    )
+    sessions = split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
+    assert [draft["opportunity"]["start_date"] for draft in sessions] == ["2026-11-12", "2026-11-14"]
+    assert [draft["opportunity"]["title"] for draft in sessions] == ["CSCA08 Review Session", "STAB52 Review Session"]
+
+
+def test_workshop_schedule_only_expands_named_and_dated_sessions(tmp_path):
+    raw = _raw_post(
+        "Three upcoming workshops from the campus team!\n"
+        "📊 Power BI: Advanced\n📅 November 25 | 5:00–7:00 PM\n"
+        "💻 How to Excel Level 3\n📅 December 3 | 5:00–6:30 PM\n"
+        "More workshop details will follow."
+    )
+    sessions = split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
+    assert [(item["opportunity"]["title"], item["opportunity"]["start_date"]) for item in sessions] == [
+        ("Power BI: Advanced", "2026-11-25"),
+        ("How to Excel Level 3", "2026-12-03"),
+    ]
+    for draft in sessions:
+        _validate_draft(draft)
+
+
+def test_program_schedule_preserves_all_day_and_separate_same_day_events(tmp_path):
+    raw = _raw_post(
+        "Stress Less Week is back! Join us at the library.\n"
+        "🪴 Nov. 4 | 11 AM–12 PM: Plant Lending\n"
+        "🐶 Nov. 4 | 7–8 PM: Library Paws – Therapy Dogs\n"
+        "🔎 Nov. 6 | All Day: Scavenger Hunt"
+    )
+    sessions = split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
+    first, second, all_day = [draft["opportunity"] for draft in sessions]
+    assert first["start_date"] == second["start_date"] == "2026-11-04"
+    assert first["opportunity_id"] != second["opportunity_id"]
+    assert all_day["start_date"] == all_day["end_date"] == "2026-11-06"
+    assert all_day["start_at"] is None and all_day["end_at"] is None
+    for draft in sessions:
+        _validate_draft(draft)
+
+
+def test_named_save_the_date_is_kept_without_inventing_registration(tmp_path):
+    raw = _raw_post(
+        "Save the date: November 25 for our Data Analytics Case Competition. More details coming soon!"
+    )
+    draft = build_draft(raw, tmp_path)
+    assert draft["exclusion_reason"] is None
+    assert draft["opportunity"]["start_date"] == "2026-11-25"
+    assert draft["opportunity"]["registration_url"] is None
+
+
+def test_exchange_destinations_have_independent_deadlines(tmp_path):
+    raw = _raw_post(
+        "Applications are now open for Fall 2027 exchanges!\n\n"
+        "📅 Application deadlines:\nUK & Japan: December 2, 2026\n"
+        "All other destinations: January 13, 2027\n\n"
+        "Learn more and apply with the link in our bio!"
+    )
+    groups = split_exchange_deadline_draft(build_draft(raw, tmp_path), raw)
+    early, late = [item["opportunity"] for item in groups]
+    assert early["deadline_date"] == "2026-12-02"
+    assert late["deadline_date"] == "2027-01-13"
+    assert early["opportunity_id"] != late["opportunity_id"]
+    assert early["source_url"] == late["source_url"]
+    now = datetime(2026, 12, 6, tzinfo=timezone.utc)
+    assert expiration_reason(early, now) == "expired_deadline"
+    assert expiration_reason(late, now) is None
+    for draft in groups:
+        assert draft["conflicts"] == []
+        _validate_draft(draft)
+
+
+def test_relative_event_date_uses_toronto_post_date_and_defers_to_explicit_date(tmp_path):
+    raw = _raw_post("Case competition presentations are TOMORROW, 5–8 PM! Registration link in bio.")
+    raw["posted_at"] = "2026-11-20T02:30:00Z"
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["start_date"] == "2026-11-20"
+    raw["caption_raw"] += "\nUpdated date: November 22, 2026"
+    corrected = build_draft(raw, tmp_path)
+    assert corrected["opportunity"]["start_date"] == "2026-11-22"
+
+
+def test_course_review_announcement_with_inline_time(tmp_path):
+    raw = _raw_post(
+        "Our PSYA01 Final Exam Review Session is scheduled December 8th 6:00-7:30PM "
+        "on the PSYA01 voice channel in the General PNDA server.\n"
+        "Join the Discord server through the link in our bio."
+    )
+    draft = build_draft(raw, tmp_path)
+    _validate_draft(draft)
+    assert draft["opportunity"]["start_date"] == "2026-12-08"
+    assert draft["opportunity"]["start_at"] == "2026-12-08T23:00:00Z"
+
+
+def test_dated_study_session_without_registration_is_an_event(tmp_path):
+    raw = _raw_post(
+        "Bridge the Gap\nJoin AMACSS for a first-year review and study session.\n"
+        "Date: December 4, 2026\nTime: 3:00 PM – 5:00 PM\nLocation: IA2021"
+    )
+    draft = build_draft(raw, tmp_path)
+    _validate_draft(draft)
+    assert draft["opportunity"]["kind"] == "event"
+    assert draft["opportunity"]["start_date"] == "2026-12-04"
+    assert "workshop" in draft["opportunity"]["activity_type_ids"]
+
+
+def test_funding_challenge_uses_application_deadline_and_university_short_link(tmp_path):
+    raw = _raw_post(
+        "Apply by Jan 5, 2027 for startup funding.\n"
+        "Applications are now open for the 2027 YES Challenge.\n"
+        "Learn more and apply: uoft.me/yes-challenge (link in bio)"
+    )
+    draft = build_draft(raw, tmp_path)
+    _validate_draft(draft)
+    opportunity = draft["opportunity"]
+    assert opportunity["title"] == "2027 YES Challenge"
+    assert opportunity["kind"] == "ongoing_opportunity"
+    assert opportunity["deadline_date"] == "2027-01-05"
+    assert opportunity["start_date"] is None
+    assert opportunity["registration_url"] == "https://uoft.me/yes-challenge"
 
 
 def test_extracts_only_explicit_text_and_records_compact_source_evidence(tmp_path):

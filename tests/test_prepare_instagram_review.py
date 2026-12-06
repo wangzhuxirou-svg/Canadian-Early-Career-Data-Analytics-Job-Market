@@ -8,10 +8,17 @@ from src import prepare_instagram_review
 
 
 @pytest.mark.parametrize(
-    ("kind", "start_date", "deadline_date"),
-    [("event", "2026-12-15", None), ("ongoing_opportunity", None, "2027-01-01")],
+    ("kind", "start_date", "deadline_date", "decision", "registration_url", "expected"),
+    [
+        ("event", "2026-12-15", None, "human_approved", None, True),
+        ("ongoing_opportunity", None, "2027-01-01", "auto_candidate", None, True),
+        ("ongoing_opportunity", None, None, "human_approved", "https://forms.gle/testApplication", True),
+        ("ongoing_opportunity", None, None, "auto_candidate", "https://forms.gle/testApplication", False),
+    ],
 )
-def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypatch, kind, start_date, deadline_date):
+def test_verified_organizer_can_enter_candidate(
+    tmp_path, monkeypatch, kind, start_date, deadline_date, decision, registration_url, expected
+):
     archive = tmp_path / "state.tar.gz"
     with open_tar(archive, "w:gz"):
         pass
@@ -25,11 +32,12 @@ def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypa
         "kind": kind,
         "start_date": start_date,
         "deadline_date": deadline_date,
+        "registration_url": registration_url,
         "verified_at": "2026-12-03T22:00:00Z",
     }
     provenance = {
         "opportunity_id": opportunity["opportunity_id"],
-        "eligibility": {"decision": "human_approved"},
+        "eligibility": {"decision": decision},
     }
     monkeypatch.setattr(
         prepare_instagram_review, "_current_opportunities",
@@ -51,6 +59,9 @@ def test_current_reviewed_instagram_activity_enters_candidate(tmp_path, monkeypa
         "https://github.com/owner/repo/actions/runs/1", datetime(2026, 12, 4, tzinfo=timezone.utc),
     )
 
+    if not expected:
+        assert changes == records == evidence["sources"] == []
+        return
     assert [change["change"] for change in changes] == ["added"]
     assert bundle["opportunities"] == [opportunity]
     assert bundle["organizers"] == [organizer]

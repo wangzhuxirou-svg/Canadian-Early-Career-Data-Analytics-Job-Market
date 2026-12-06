@@ -656,20 +656,34 @@ def validate_package(
     return bundle
 
 
-def _current_opportunities(data_dir: Path, organizers: list[dict]) -> tuple[list[dict], list[dict]]:
+def _publishable_instagram_drafts(data_dir: Path):
     from src.opportunities.review import effective_publishable_opportunity
+    from src.opportunities.extract import split_exchange_deadline_draft, split_timed_schedule_draft
+
+    for draft_path in sorted((data_dir / "drafts").glob("*.json")):
+        draft = _read_json(draft_path)
+        candidate = effective_publishable_opportunity(draft, data_dir)
+        if candidate is not None:
+            yield candidate
+            continue
+        parent = draft["opportunity"]
+        raw_path = data_dir / f"{parent['source_post_id']}.json"
+        override_path = data_dir / "review_overrides" / f"{parent['opportunity_id']}.json"
+        if not raw_path.is_file() or override_path.is_file() or draft.get("exclusion_reason"):
+            continue
+        raw = _read_json(raw_path)
+        for session in split_timed_schedule_draft(draft, raw) or split_exchange_deadline_draft(draft, raw):
+            candidate = effective_publishable_opportunity(session, data_dir)
+            if candidate is not None:
+                yield candidate
+
+
+def _current_opportunities(data_dir: Path, organizers: list[dict]) -> tuple[list[dict], list[dict]]:
     from src.opportunities.drafts import has_usable_evidence
 
     organizer_by_id = {item["organizer_id"]: item for item in organizers}
     approved, collection_rows = [], []
-    drafts_dir = data_dir / "drafts"
-    if not drafts_dir.exists():
-        return approved, collection_rows
-    for draft_path in sorted(drafts_dir.glob("*.json")):
-        draft = _read_json(draft_path)
-        candidate = effective_publishable_opportunity(draft, data_dir)
-        if candidate is None:
-            continue
+    for candidate in _publishable_instagram_drafts(data_dir):
         # Shared v1 bundle uses approved for release eligibility, not proof of a
         # human review. Preserve the actual decision in dataset provenance.
         opportunity = {**candidate["opportunity"], "review_status": "approved", "change_pending": False}
