@@ -133,7 +133,7 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
         reasons.append("missing_title")
     required_date = "start_date" if opportunity["kind"] == "event" else "deadline_date"
     if not opportunity.get(required_date):
-        (reasons if opportunity["kind"] == "ongoing_opportunity" else warnings).append(f"missing_{required_date}")
+        reasons.append(f"missing_{required_date}")
     if opportunity["kind"] == "event" and not opportunity.get("location") and opportunity.get("format") != "online":
         warnings.append("missing_location_or_online_format")
     # The official source post is an acceptable entry point for link-in-bio;
@@ -143,7 +143,7 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     url = opportunity.get("registration_url")
     if url and (urlparse(url).scheme not in {"https", "http"} or not urlparse(url).hostname):
         reasons.append("unsafe_registration_url")
-    if RELATIVE_DATE.search(text) and not opportunity.get("deadline_date"):
+    if RELATIVE_DATE.search(text) and not opportunity.get(required_date):
         reasons.append("relative_date_needs_confirmation")
     if any("year_from_post" in item["rule_id"] for item in draft["evidence"]):
         warnings.append("year_anchored_to_publication")

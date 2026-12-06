@@ -36,6 +36,15 @@ def test_missing_caption_is_only_a_bounded_image_ocr_fallback():
     assert opportunity_relevance(None, False) == "exclude"
 
 
+def test_relevance_preserves_a_dated_next_session_and_an_image_based_program():
+    assert opportunity_relevance(
+        "Thank you to those who attended the bootcamp. Get ready for our next session!\n"
+        "Date: Monday, Nov. 30, 2026",
+        False,
+    ) == "collect"
+    assert opportunity_relevance("Get connected with our Connection Clubs! Link in bio!", True) == "inspect_image"
+
+
 def test_draft_date_filter_skips_expired_events_and_deadlines():
     assert _draft_is_expired(
         {"opportunity": {"kind": "event", "start_date": "2026-10-19"}},

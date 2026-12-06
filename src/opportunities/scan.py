@@ -19,12 +19,15 @@ ACTION_TERMS = (
     "volunteering", "join our team", "join the team", "become a",
     "join us for", "join us at", "come join us for", "rsvp",
     "reserve your spot", "save your spot", "tickets available",
+    "sign-ups are now open", "sign-ups are open",
+    "bring your questions",
 )
 EVENT_TERMS = (
     "workshop", "bootcamp", "competition", "hackathon", "datathon", "seminar",
     "talk", "panel", "lecture", "summit", "networking", "career", "conference",
     "general meeting", "sports day", "mentorship", "ambassador", "research",
-    "volunteer", "event", "session", "program",
+    "volunteer", "event", "session", "program", "review seminar",
+    "lab tour", "graduate school expo", "grad school expo", "game night",
 )
 PROMOTION_TERMS = (
     "discount", "off at", "% off", "promo code", "special offer",
@@ -76,10 +79,10 @@ def _normalize_text(text: str) -> str:
 def opportunity_relevance(caption: str | None, has_image: bool) -> str:
     """Return collect, exclude, or inspect_image without guessing missing text."""
     normalized = _normalize_text(caption or "")
-    from src.opportunities.content import exclusion_reason
+    from src.opportunities.content import DATED_FOLLOWUP, exclusion_reason
     if exclusion_reason(caption):
         return "exclude"
-    has_action = bool(normalized and any(term in normalized for term in ACTION_TERMS))
+    has_action = bool(DATED_FOLLOWUP.search(caption or "") or any(term in normalized for term in ACTION_TERMS))
     if normalized and any(term in normalized for term in RETROSPECTIVE_TERMS) and not has_action:
         return "exclude"
     if normalized and any(term in normalized for term in PROMOTION_TERMS) and not has_action:
@@ -94,7 +97,10 @@ def opportunity_relevance(caption: str | None, has_image: bool) -> str:
     )
     if has_event_signal and has_upcoming_signal:
         return "inspect_image" if has_image else "collect"
-    if has_image and (not normalized or has_upcoming_signal or NAMED_INVITATION.search(caption or "")):
+    if has_image and (
+        not normalized or has_upcoming_signal or NAMED_INVITATION.search(caption or "")
+        or ("link in bio" in normalized and re.search(r"\b(?:clubs?|programme?s?|sessions?)\b", normalized))
+    ):
         return "inspect_image"
     return "exclude"
 
