@@ -1,0 +1,17 @@
+{
+  "DgoN2G3HWCo": {
+    "content_hash": "84db9883afe9e249b59d82276f60278268fcb6df01218b09292f52f04934dc1e",
+    "sessions": [
+      ["STAB57", "2026-12-07", "7 PM–9 PM", "online", "Zoom", 2],
+      ["CSCB36", "2026-12-07", "7 PM–9 PM", "online", "Zoom", 2],
+      ["CSCA67", "2026-12-09", "4 PM–7 PM", "in_person", "IA-B1050, Sam Ibrahim Building", 2],
+      ["MATB24", "2026-12-11", "5 PM–7 PM", "online", "Zoom", 3],
+      ["CSCA08", "2026-12-12", "7 PM–10 PM", "online", "Zoom", 3],
+      ["STAC67", "2026-12-12", "7 PM–9 PM", "online", "Zoom", 3],
+      ["STAB52", "2026-12-14", "2 PM–4 PM", "online", "Zoom", 4],
+      ["MATB43", "2026-12-18", "3 PM–5 PM", "online", "Zoom", 4],
+      ["MATA31", "2026-12-19", "3 PM–5 PM", "in_person", null, 4],
+      ["MATB44", "2026-12-20", "3 PM–5 PM", "online", "Zoom", 4]
+    ]
+  }
+}
