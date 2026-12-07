@@ -230,6 +230,7 @@ def _date_candidates(parts: list[dict], field_name: str, labels: tuple[str, ...]
 
 COURSE_SESSION_LINE = re.compile(r"^[^\w\n]*(?P<course>[A-Z]{3}[A-Z0-9]\d{2})\s*:\s*(?P<schedule>.+)$")
 COURSE_SESSION_HEADING = re.compile(r"^[^\w\n]*(?P<course>[A-Z]{3}[A-Z0-9]\d{2})\s*[-–—]\s+\S")
+COURSE_PIPE_SESSION = re.compile(r"^[^|]*?\b(?P<course>[A-Z]{3}[A-Z0-9]\d{2})\b[^|]*\|\s*(?P<schedule>.+)$")
 DATE_FIRST_SESSION = re.compile(r"^[^\w\n]*(?P<date>[^|]+?)\s*\|\s*(?P<clock>.+?)\s*:\s+(?P<title>\S.*)$")
 
 
@@ -237,7 +238,7 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
     """Expand explicitly named and timed sessions from the original caption."""
     caption = raw.get("caption_raw") or ""
     parent = draft["opportunity"]
-    is_review = re.search(r"\b(?:exam review|review sessions?|review seminars?)\b", caption, re.I)
+    is_review = re.search(r"\b(?:exam review|study sessions?|review sessions?|review seminars?)\b", caption, re.I)
     is_workshop = re.search(r"\b(?:upcoming|following) workshops\b", caption, re.I)
     is_series = re.search(r"\b(?:week|schedule|programme|program)\b", caption, re.I)
     if (parent["kind"] != "event" or parent.get("start_date") or parent.get("deadline_date")
@@ -246,7 +247,7 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
     sessions = []
     lines = [line.strip() for line in caption.splitlines() if line.strip()]
     for index, line in enumerate(lines):
-        match = COURSE_SESSION_LINE.match(line) if is_review else None
+        match = (COURSE_SESSION_LINE.match(line) or COURSE_PIPE_SESSION.match(line)) if is_review else None
         heading = COURSE_SESSION_HEADING.match(line) if is_review else None
         date_first = DATE_FIRST_SESSION.match(line) if is_series else None
         next_line_is_date = index + 1 < len(lines) and re.match(r"^(?:📅|📆|Date:)", lines[index + 1], re.I)
@@ -303,6 +304,39 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
                          "missing_fields": [field for field in draft["missing_fields"] if field != "start_date"]})
     distinct = {item["opportunity"]["opportunity_id"] for item in sessions}
     return sessions if len(sessions) > 1 and len(distinct) == len(sessions) else []
+
+
+def verified_poster_sessions(draft: dict, raw: dict) -> list[dict]:
+    """Read visually checked rows only while their source snapshot is unchanged."""
+    path = ROOT / "resources" / "verified_instagram_poster_schedules.json"
+    verified = json.loads(path.read_text(encoding="utf-8")).get(raw.get("source_post_id"))
+    if not verified or raw.get("content_hash") != verified["content_hash"]:
+        return []
+    parent = draft["opportunity"]
+    sessions = []
+    for course, day, clock, format_, location, position in verified["sessions"]:
+        start, end = clock_range(clock, day)
+        key = hashlib.sha256(f"{parent['opportunity_id']}:{course}".encode()).hexdigest()[:20]
+        opportunity = {
+            **parent, "opportunity_id": f"club_session_{key}", "title": f"{course} Final Exam Review",
+            "start_date": day, "end_date": day, "start_at": start, "end_at": end,
+            "date_precision": "datetime", "start_precision": "datetime", "end_precision": "datetime",
+            "format": format_, "location": location, "registration_url": None,
+            "start_date_text": day, "end_date_text": clock,
+        }
+        fields = ("title", "start_date", "end_date", "start_at", "end_at", "location", "format")
+        evidence = [item for item in draft["evidence"] if item["field"] not in (*fields, "registration_url")]
+        for field in fields:
+            if opportunity[field] is not None:
+                evidence.append({
+                    "field": field, "candidate_value": opportunity[field],
+                    "evidence_text": course if field == "title" else f"{course} {day} {clock}",
+                    "source_part": "caption" if field == "title" else "image_ocr",
+                    "media_position": None if field == "title" else position, "rule_id": "event.verified_poster",
+                })
+        sessions.append({**draft, "opportunity": opportunity, "evidence": evidence,
+                         "conflicts": [], "missing_fields": []})
+    return sessions
 
 
 def split_exchange_deadline_draft(draft: dict, raw: dict) -> list[dict]:

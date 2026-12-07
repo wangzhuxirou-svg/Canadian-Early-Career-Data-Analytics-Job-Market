@@ -241,13 +241,21 @@ def validate_bundle(
     if any(item["organizer_id"] not in organizer_ids for item in bundle["opportunities"]):
         raise BundleValidationError("An opportunity references an unknown organizer.")
 
-    source_post_ids = [
-        post_id
-        for item in bundle["opportunities"]
-        for post_id in item["source_post_ids"]
-    ]
-    if len(source_post_ids) != len(set(source_post_ids)):
-        raise BundleValidationError("A source post is assigned to multiple opportunities.")
+    assigned_posts = {}
+    assigned_titles = {}
+    for item in bundle["opportunities"]:
+        for post_id in item["source_post_ids"]:
+            previous = assigned_posts.setdefault(post_id, item)
+            if previous is not item and not (
+                previous["opportunity_id"].startswith("club_session_")
+                and item["opportunity_id"].startswith("club_session_")
+                and item["source_post_ids"] == previous["source_post_ids"] == [post_id]
+                and item["source_url"] == previous["source_url"]
+                and item["organizer_id"] == previous["organizer_id"]
+                and item["title"].casefold() not in assigned_titles[post_id]
+            ):
+                raise BundleValidationError("A source post is assigned to multiple opportunities.")
+            assigned_titles.setdefault(post_id, set()).add(item["title"].casefold())
     for opportunity in bundle["opportunities"]:
         if opportunity["review_status"] != "approved" or opportunity["change_pending"]:
             raise BundleValidationError(
@@ -658,7 +666,7 @@ def validate_package(
 
 def _publishable_instagram_drafts(data_dir: Path):
     from src.opportunities.review import effective_publishable_opportunity
-    from src.opportunities.extract import split_exchange_deadline_draft, split_timed_schedule_draft
+    from src.opportunities.extract import split_exchange_deadline_draft, split_timed_schedule_draft, verified_poster_sessions
 
     for draft_path in sorted((data_dir / "drafts").glob("*.json")):
         draft = _read_json(draft_path)
@@ -672,7 +680,8 @@ def _publishable_instagram_drafts(data_dir: Path):
         if not raw_path.is_file() or override_path.is_file() or draft.get("exclusion_reason"):
             continue
         raw = _read_json(raw_path)
-        for session in split_timed_schedule_draft(draft, raw) or split_exchange_deadline_draft(draft, raw):
+        for session in (verified_poster_sessions(draft, raw) or split_timed_schedule_draft(draft, raw)
+                        or split_exchange_deadline_draft(draft, raw)):
             candidate = effective_publishable_opportunity(session, data_dir)
             if candidate is not None:
                 yield candidate
