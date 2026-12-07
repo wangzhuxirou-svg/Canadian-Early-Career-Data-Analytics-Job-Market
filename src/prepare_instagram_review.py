@@ -12,11 +12,13 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from src.approve_release_candidate import approve_archive
 from src.export_bundle import (
     D7_CHECKSUM_FILES,
+    ONGOING_REVIEW_AGE,
     CONTRACTS_DIR,
     RELEASE_ATTESTATION,
     RELEASE_EVIDENCE,
     _current_opportunities,
     _provenance,
+    _parse_timestamp,
     _public_source_url,
     _validate_release_evidence,
     _write_package_files,
@@ -170,13 +172,21 @@ def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, 
     records = read_json(baseline / "dataset_provenance.json")["datasets"]["opportunities"]["records"]
     changes = merge_instagram_activities(bundle, records, evidence, instagram_state,
                                         output / "instagram", review_ref, now)
-    expired = {
-        row["opportunity_id"]: row for row in bundle["opportunities"]
-        if row["source_url"].startswith("https://www.instagram.com/p/") and expiration_reason(row, now)
-    }
+    expired = {}
+    for row in bundle["opportunities"]:
+        if not row["source_url"].startswith("https://www.instagram.com/p/"):
+            continue
+        reason = expiration_reason(row, now)
+        if not reason and row["kind"] == "ongoing_opportunity":
+            verified = _parse_timestamp(row["verified_at"], "opportunity.verified_at")
+            if now - verified > ONGOING_REVIEW_AGE:
+                reason = "verification_expired"
+        if reason:
+            expired[row["opportunity_id"]] = (row, reason)
     changes.extend({"change": "expired", "source_url": row["source_url"],
-                    "before": {"title": row["title"], "start_date": row["start_date"]}, "after": None}
-                   for row in expired.values())
+                    "before": {"title": row["title"], "start_date": row["start_date"]}, "after": None,
+                    "reason": reason}
+                   for row, reason in expired.values())
     report = {"version": version, "baseline_version": pin["datasetVersion"],
               "instagram_activity_changes": changes}
     if not changes:
