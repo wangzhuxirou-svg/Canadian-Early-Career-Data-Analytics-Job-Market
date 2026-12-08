@@ -7,6 +7,10 @@ on:
         description: Call JSearch after the offline checks pass
         type: boolean
         default: false
+      candidate_only:
+        description: Rebuild the release candidate from the latest saved complete collection without calling JSearch
+        type: boolean
+        default: false
       probe_failed:
         description: Diagnose one failed query with at most one API attempt
         type: boolean
@@ -32,6 +36,11 @@ jobs:
       sha: ${{ steps.release_candidate.outputs.sha }}
       baseline: ${{ steps.release_candidate.outputs.baseline }}
     steps:
+      - name: Validate manual collection mode
+        if: inputs.candidate_only && (inputs.collect || inputs.probe_failed)
+        run: |
+          echo '::error::candidate_only must be used by itself.'
+          exit 1
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -128,8 +137,9 @@ jobs:
 
       - name: Prepare exact release candidate for review
         id: release_candidate
-        if: vars.JSEARCH_ONE_CLICK_RELEASE == 'true' && (github.event_name == 'schedule' || inputs.collect) && !inputs.probe_failed
+        if: vars.JSEARCH_ONE_CLICK_RELEASE == 'true' && (github.event_name == 'schedule' || inputs.collect || inputs.candidate_only) && !inputs.probe_failed
         env:
+          CANDIDATE_ONLY: ${{ inputs.candidate_only }}
           RELEASE_READ_ID: ${{ secrets.RELEASE_R2_READ_ACCESS_KEY_ID }}
           RELEASE_READ_SECRET: ${{ secrets.RELEASE_R2_READ_SECRET_ACCESS_KEY }}
           RELEASE_ENDPOINT: ${{ vars.RELEASE_R2_ENDPOINT }}
@@ -144,9 +154,17 @@ jobs:
           : "${RELEASE_READ_ID:?Missing read-only release bucket credential}"
           : "${RELEASE_READ_SECRET:?Missing read-only release bucket credential}"
           [[ "$RELEASE_ENDPOINT" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
-          curl -fsS --max-time 20 -A 'UTSC-Market-Review/1.0' https://utsc-career-navigator.3601167166.workers.dev/deployment.json > "$RUNNER_TEMP/live.json"
-          curl -fsS --max-time 20 https://api.github.com/repos/glh5835/UTSC/contents/web/deployment/production-release.json?ref=release/production |
-            jq -er .content | base64 --decode > "$RUNNER_TEMP/pin.json"
+          if [[ "$CANDIDATE_ONLY" == true ]]; then
+            aws s3 cp "s3://$BUCKET/state/history.tar.gz" "$RUNNER_TEMP/history.tar.gz" --only-show-errors
+            tar -xzf "$RUNNER_TEMP/history.tar.gz"
+          fi
+
+          curl -fsS --retry 3 --max-time 20 -A 'UTSC-Market-Review/1.0' \
+            https://utsc-career-navigator.3601167166.workers.dev/deployment.json > "$RUNNER_TEMP/live.json" ||
+            { echo '::error::Could not read live production deployment metadata.'; exit 1; }
+          curl -fsS --retry 3 --max-time 20 \
+            https://raw.githubusercontent.com/glh5835/UTSC/refs/heads/release/production/web/deployment/production-release.json > "$RUNNER_TEMP/pin.json" ||
+            { echo '::error::Could not read the production branch release pin.'; exit 1; }
           jq -e --slurpfile pin "$RUNNER_TEMP/pin.json" '
             .target == "production" and .datasetVersion == $pin[0].datasetVersion and
             .inventorySha256 == $pin[0].inventorySha256 and .bundleSha256 == $pin[0].bundleSha256
@@ -156,7 +174,10 @@ jobs:
           AWS_ACCESS_KEY_ID="$RELEASE_READ_ID" AWS_SECRET_ACCESS_KEY="$RELEASE_READ_SECRET" AWS_ENDPOINT_URL="$RELEASE_ENDPOINT" \
             aws s3 cp "s3://$RELEASE_BUCKET/$key" "$RUNNER_TEMP/baseline.zip" --only-show-errors
           checkpoint=$(find data/history -maxdepth 1 -name 'jsearch_active_*.json' -print | sort | tail -n 1)
-          run_id=$(jq -er 'select(.status == "complete") | .run_id' "$checkpoint")
+          if [[ -z "$checkpoint" ]] || ! run_id=$(jq -er 'select(.status == "complete") | .run_id' "$checkpoint"); then
+            echo '::error::The latest saved JSearch checkpoint is missing or incomplete.'
+            exit 1
+          fi
           version="2.0.$(date -u +%Y%m%d%H%M%S)"
           python -m src.prepare_market_review "$RUNNER_TEMP/baseline.zip" "$RUNNER_TEMP/pin.json" data/history "$run_id" "$version" "$RUNNER_TEMP/review-ready"
           report="$RUNNER_TEMP/review-ready/review.json"
