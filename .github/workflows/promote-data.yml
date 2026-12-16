@@ -99,8 +99,9 @@ jobs:
           [[ "$production_commit" =~ ^[a-f0-9]{40}$ ]]
           printf '%s\n' "$production_commit" > "$RUNNER_TEMP/production-commit.txt"
           gh api "repos/$WEBSITE/contents/web/deployment/production-release.json?ref=$production_commit" --jq .content | base64 --decode > "$RUNNER_TEMP/current-pin.json"
-          if [[ -n "$PRODUCTION_BASE" ]]; then
-            jq -e --arg sha "$PRODUCTION_BASE" '.archiveSha256 == $sha' "$RUNNER_TEMP/current-pin.json" >/dev/null
+          if [[ -n "$PRODUCTION_BASE" ]] && ! jq -e --arg sha "$PRODUCTION_BASE" '.archiveSha256 == $sha' "$RUNNER_TEMP/current-pin.json" >/dev/null; then
+            echo '::error::Production changed after this candidate was built. Review a replacement candidate based on the current production release.'
+            exit 1
           fi
           python -m src.prepare_cloudflare_release "$RUNNER_TEMP/signed" "$RUNNER_TEMP/current-pin.json" "$RUNNER_TEMP/release"
       - name: Upload immutable approved ZIP

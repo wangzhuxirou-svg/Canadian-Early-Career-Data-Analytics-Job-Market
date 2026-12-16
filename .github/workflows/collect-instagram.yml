@@ -1,5 +1,5 @@
 name: Collect Instagram activity candidates
-run-name: ${{ inputs.recover_automatically && 'Automatic Instagram collection recovery' || 'Collect Instagram activity candidates' }}
+run-name: ${{ inputs.rebuild_from_run != '' && format('Rebuild Instagram candidate from run {0}', inputs.rebuild_from_run) || inputs.recover_automatically && 'Automatic Instagram collection recovery' || 'Collect Instagram activity candidates' }}
 
 on:
   workflow_dispatch:
@@ -28,6 +28,10 @@ on:
         description: Label a full collection recovery dispatched by the checker
         type: boolean
         default: false
+      rebuild_from_run:
+        description: Original run ID for an automatic candidate-only rebuild
+        type: string
+        default: ''
   schedule:
     # 20:17 EST / 21:17 EDT, after the 20:00 Toronto collection slot year-round.
     - cron: '17 1 * * *'
@@ -100,7 +104,7 @@ jobs:
       baseline: ${{ steps.release_candidate.outputs.baseline }}
     steps:
       - name: Validate manual collection mode
-        if: (inputs.full_collect && (inputs.collect || inputs.candidate_only)) || (inputs.recover_automatically && !inputs.full_collect) || (inputs.reviewed_csv_sha != '' && (!inputs.candidate_only || inputs.collect))
+        if: (inputs.full_collect && (inputs.collect || inputs.candidate_only)) || (inputs.recover_automatically && !inputs.full_collect) || (inputs.reviewed_csv_sha != '' && (!inputs.candidate_only || inputs.collect)) || (inputs.rebuild_from_run != '' && (!inputs.candidate_only || inputs.collect || inputs.reviewed_csv_sha != ''))
         run: |
           echo '::error::Choose one collection mode. A reviewed CSV requires candidate_only.'
           exit 1
@@ -300,9 +304,33 @@ jobs:
           jq -r '"## Instagram release candidate \(.version)\n\n- Live baseline \(.baseline_version)\n- Added \([.instagram_activity_changes[] | select(.change == "added")] | length)\n- Updated \([.instagram_activity_changes[] | select(.change == "updated")] | length)\n- Expired \([.instagram_activity_changes[] | select(.change == "expired")] | length)\n\nReview activity facts and source usage in the private review-ready/\(.sha256).json report before approving data-release. This run preserves the live market data."' "$report" >> "$GITHUB_STEP_SUMMARY"
           printf 'version=%s\nsha=%s\nbaseline=%s\n' "$version" "$sha" "$(jq -er .archiveSha256 "$RUNNER_TEMP/pin.json")" >> "$GITHUB_OUTPUT"
 
-  release_reviewed_candidate:
+  check_production_baseline:
     needs: collect
     if: needs.collect.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      current: ${{ steps.baseline.outputs.current }}
+    steps:
+      - name: Check reviewed baseline before requesting approval
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_BASE: ${{ needs.collect.outputs.baseline }}
+        run: |
+          set -euo pipefail
+          current_base=$(gh api 'repos/glh5835/UTSC/contents/web/deployment/production-release.json?ref=release/production' \
+            -H 'Accept: application/vnd.github.raw+json' | jq -er '.archiveSha256 | select(test("^[a-f0-9]{64}$"))')
+          if [[ "$current_base" == "$REVIEWED_BASE" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'current=false' >> "$GITHUB_OUTPUT"
+            echo 'Production changed after this candidate was built. Approval was skipped for the old candidate.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  release_reviewed_candidate:
+    needs: [collect, check_production_baseline]
+    if: needs.check_production_baseline.outputs.current == 'true'
     uses: ./.github/workflows/promote-data.yml
     with:
       version: ${{ needs.collect.outputs.version }}
@@ -310,3 +338,50 @@ jobs:
       production_base: ${{ needs.collect.outputs.baseline }}
       approve_instagram_batch: true
     secrets: inherit
+
+  rebuild_stale_candidate:
+    needs: [collect, check_production_baseline, release_reviewed_candidate]
+    if: >-
+      ${{ !cancelled() && needs.check_production_baseline.result == 'success' &&
+          (needs.check_production_baseline.outputs.current == 'false' || needs.release_reviewed_candidate.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Rebuild once when the production baseline changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_BASE: ${{ needs.collect.outputs.baseline }}
+          REBUILT_FROM: ${{ inputs.rebuild_from_run }}
+        run: |
+          set -euo pipefail
+          pin_path='repos/glh5835/UTSC/contents/web/deployment/production-release.json?ref=release/production'
+          pin=$(gh api "$pin_path" -H 'Accept: application/vnd.github.raw+json')
+          current_base=$(jq -er '.archiveSha256 | select(test("^[a-f0-9]{64}$"))' <<< "$pin")
+          if [[ "$current_base" == "$REVIEWED_BASE" ]]; then
+            exit 0
+          fi
+          if [[ -n "$REBUILT_FROM" || "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            echo '::error::Production changed again. Run Collect Instagram activity candidates with candidate_only to rebuild against the new baseline.'
+            exit 1
+          fi
+
+          # Wait for the production website to serve the version pinned on the production branch.
+          for attempt in {1..12}; do
+            pin=$(gh api "$pin_path" -H 'Accept: application/vnd.github.raw+json')
+            if live=$(curl -fsS --max-time 12 https://utsc-career-navigator.3601167166.workers.dev/deployment.json) &&
+              jq -e --argjson pin "$pin" '.target == "production" and .datasetVersion == $pin.datasetVersion and
+                .inventorySha256 == $pin.inventorySha256 and .bundleSha256 == $pin.bundleSha256' <<< "$live" >/dev/null; then
+              payload=$(jq -n --arg ref "$GITHUB_REF_NAME" --arg run "$GITHUB_RUN_ID" \
+                '{ref: $ref, inputs: {candidate_only: "true", rebuild_from_run: $run}}')
+              response=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+                "repos/$GITHUB_REPOSITORY/actions/workflows/collect-instagram.yml/dispatches" --input - <<< "$payload")
+              url=$(jq -er '.html_url' <<< "$response")
+              printf 'Production changed. [Review the replacement run](%s) once its new candidate is ready.\n' "$url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if (( attempt < 12 )); then sleep 20; fi
+          done
+          echo '::error::The production website has not caught up with the production branch. Rebuild with candidate_only after deployment completes.'
+          exit 1
