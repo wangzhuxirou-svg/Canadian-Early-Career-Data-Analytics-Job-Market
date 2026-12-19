@@ -38,3 +38,26 @@ def test_batch_approval_is_limited_to_the_reviewed_instagram_records(tmp_path, m
         "batch_approval": {"archive_sha256": digest, "approval_ref": ref},
     }
     assert checksummed == [tmp_path]
+
+
+@pytest.mark.parametrize("batch", [True, False])
+def test_expired_candidate_signals_rebuild_only_for_instagram_batch(monkeypatch, batch):
+    import sys
+    from src.export_bundle import ExpiredOpportunityError
+
+    args = ["approve_release_candidate", "candidate.zip", "digest", "2.0.1", "signed"]
+    if batch:
+        args.append("--approve-instagram-batch")
+    monkeypatch.setattr(sys, "argv", args)
+
+    def expired(*args, **kwargs):
+        raise ExpiredOpportunityError("expired_deadline")
+
+    monkeypatch.setattr(release, "approve_archive", expired)
+    if batch:
+        with pytest.raises(SystemExit) as error:
+            release.main()
+        assert error.value.code == 42
+    else:
+        with pytest.raises(ExpiredOpportunityError):
+            release.main()

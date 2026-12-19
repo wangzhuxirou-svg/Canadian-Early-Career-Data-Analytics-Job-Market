@@ -2,6 +2,9 @@ name: Promote approved data
 
 on:
   workflow_call:
+    outputs:
+      expired_candidate:
+        value: ${{ jobs.promote.outputs.expired_candidate }}
     inputs:
       version:
         required: true
@@ -43,6 +46,8 @@ jobs:
   promote:
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
+    outputs:
+      expired_candidate: ${{ steps.prepare.outputs.expired_candidate }}
     environment: data-release
     timeout-minutes: 30
     steps:
@@ -54,6 +59,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - name: Validate and prepare approved package
+        id: prepare
         env:
           SHA: ${{ inputs.archive_sha256 }}
           ALREADY_SIGNED: ${{ inputs.already_signed }}
@@ -91,9 +97,19 @@ jobs:
               approved_at=$(GH_TOKEN="$RUN_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
                 jq -er '[.jobs[] | select(.name == "release_reviewed_candidate / promote") | .started_at | select(. != null)] | min')
             fi
-            python -m src.approve_release_candidate "$RUNNER_TEMP/input.zip" "$SHA" "$VERSION" "$RUNNER_TEMP/signed" \
+            if python -m src.approve_release_candidate "$RUNNER_TEMP/input.zip" "$SHA" "$VERSION" "$RUNNER_TEMP/signed" \
               --reviewer "$reviewer" --approved-at "$approved_at" \
-              --approval-ref "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "${approval_args[@]}"
+              --approval-ref "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "${approval_args[@]}"; then
+              :
+            else
+              status=$?
+              if [[ "$APPROVE_INSTAGRAM_BATCH" == true && "$status" == 42 ]]; then
+                echo 'expired_candidate=true' >> "$GITHUB_OUTPUT"
+                echo 'An opportunity expired while awaiting approval. A fresh candidate is required.' >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+              exit "$status"
+            fi
           fi
           production_commit=$(gh api "repos/$WEBSITE/git/ref/heads/release/production" --jq .object.sha)
           [[ "$production_commit" =~ ^[a-f0-9]{40}$ ]]
@@ -103,8 +119,19 @@ jobs:
             echo '::error::Production changed after this candidate was built. Review a replacement candidate based on the current production release.'
             exit 1
           fi
-          python -m src.prepare_cloudflare_release "$RUNNER_TEMP/signed" "$RUNNER_TEMP/current-pin.json" "$RUNNER_TEMP/release"
+          if python -m src.prepare_cloudflare_release "$RUNNER_TEMP/signed" "$RUNNER_TEMP/current-pin.json" "$RUNNER_TEMP/release"; then
+            :
+          else
+            status=$?
+            if [[ "$APPROVE_INSTAGRAM_BATCH" == true && "$status" == 42 ]]; then
+              echo 'expired_candidate=true' >> "$GITHUB_OUTPUT"
+              echo 'An opportunity expired during release preparation. A fresh candidate is required.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            exit "$status"
+          fi
       - name: Upload immutable approved ZIP
+        if: steps.prepare.outputs.expired_candidate != 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.RELEASE_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_R2_SECRET_ACCESS_KEY }}
@@ -121,6 +148,7 @@ jobs:
             cmp "$release/release.zip" "$RUNNER_TEMP/existing.zip"
           fi
       - name: Save approved handoff and open staging PR for review
+        if: steps.prepare.outputs.expired_candidate != 'true'
         env:
           GH_TOKEN: ${{ secrets.WEBSITE_RELEASE_TOKEN }}
           AWS_ACCESS_KEY_ID: ${{ secrets.RELEASE_R2_ACCESS_KEY_ID }}
