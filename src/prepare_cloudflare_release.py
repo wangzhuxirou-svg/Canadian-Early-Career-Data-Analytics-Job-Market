@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from src.export_bundle import validate_package
+from src.export_bundle import ExpiredOpportunityError, validate_package
 
 
 def prepare_release(package: Path, current_pin: Path, output: Path) -> dict:
@@ -59,7 +59,11 @@ def main() -> None:
     parser.add_argument("current_pin", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    prepare_release(args.package, args.current_pin, args.output)
+    try:
+        prepare_release(args.package, args.current_pin, args.output)
+    except ExpiredOpportunityError as error:
+        print(error)
+        raise SystemExit(42) from error
 
 
 if __name__ == "__main__":

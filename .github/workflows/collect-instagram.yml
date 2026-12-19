@@ -343,27 +343,28 @@ jobs:
     needs: [collect, check_production_baseline, release_reviewed_candidate]
     if: >-
       ${{ !cancelled() && needs.check_production_baseline.result == 'success' &&
-          (needs.check_production_baseline.outputs.current == 'false' || needs.release_reviewed_candidate.result == 'failure') }}
+          (needs.check_production_baseline.outputs.current == 'false' || needs.release_reviewed_candidate.result == 'failure' || needs.release_reviewed_candidate.outputs.expired_candidate == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: write
     steps:
-      - name: Rebuild once when the production baseline changed
+      - name: Rebuild once when the candidate is stale
         env:
           GH_TOKEN: ${{ github.token }}
           REVIEWED_BASE: ${{ needs.collect.outputs.baseline }}
+          EXPIRED_CANDIDATE: ${{ needs.release_reviewed_candidate.outputs.expired_candidate }}
           REBUILT_FROM: ${{ inputs.rebuild_from_run }}
         run: |
           set -euo pipefail
           pin_path='repos/glh5835/UTSC/contents/web/deployment/production-release.json?ref=release/production'
           pin=$(gh api "$pin_path" -H 'Accept: application/vnd.github.raw+json')
           current_base=$(jq -er '.archiveSha256 | select(test("^[a-f0-9]{64}$"))' <<< "$pin")
-          if [[ "$current_base" == "$REVIEWED_BASE" ]]; then
+          if [[ "$current_base" == "$REVIEWED_BASE" && "$EXPIRED_CANDIDATE" != true ]]; then
             exit 0
           fi
           if [[ -n "$REBUILT_FROM" || "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
-            echo '::error::Production changed again. Run Collect Instagram activity candidates with candidate_only to rebuild against the new baseline.'
+            echo '::error::Candidate became stale again. Run Collect Instagram activity candidates with candidate_only to rebuild against the new baseline.'
             exit 1
           fi
 
@@ -378,7 +379,7 @@ jobs:
               response=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
                 "repos/$GITHUB_REPOSITORY/actions/workflows/collect-instagram.yml/dispatches" --input - <<< "$payload")
               url=$(jq -er '.html_url' <<< "$response")
-              printf 'Production changed. [Review the replacement run](%s) once its new candidate is ready.\n' "$url" >> "$GITHUB_STEP_SUMMARY"
+              printf 'Candidate became stale. [Review the replacement run](%s) once its new candidate is ready.\n' "$url" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             if (( attempt < 12 )); then sleep 20; fi

@@ -55,6 +55,10 @@ class BundleValidationError(ValueError):
     """Raised when a package is malformed or fails the publication gate."""
 
 
+class ExpiredOpportunityError(BundleValidationError):
+    """Raised when a publication candidate contains an expired opportunity."""
+
+
 def _read_json(path: Path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -638,7 +642,7 @@ def validate_package(
         for opportunity in bundle["opportunities"]:
             expired = expiration_reason(opportunity, now)
             if expired:
-                raise BundleValidationError(
+                raise ExpiredOpportunityError(
                     f"Opportunity {opportunity['opportunity_id']} contains an expired date: {expired}."
                 )
             if production:

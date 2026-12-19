@@ -10,6 +10,7 @@ from zipfile import ZipFile
 
 from src.export_bundle import (
     D7_CHECKSUM_FILES,
+    ExpiredOpportunityError,
     RELEASE_ATTESTATION,
     RELEASE_EVIDENCE,
     _candidate_digest,
@@ -105,10 +106,16 @@ def main():
     parser.add_argument("--approved-at")
     parser.add_argument("--approval-ref")
     args = parser.parse_args()
-    approve_archive(args.archive, args.digest, args.version, args.output,
-                    already_signed=args.already_signed, reviewer=args.reviewer,
-                    approved_at=args.approved_at, approval_ref=args.approval_ref,
-                    approve_instagram_batch=args.approve_instagram_batch)
+    try:
+        approve_archive(args.archive, args.digest, args.version, args.output,
+                        already_signed=args.already_signed, reviewer=args.reviewer,
+                        approved_at=args.approved_at, approval_ref=args.approval_ref,
+                        approve_instagram_batch=args.approve_instagram_batch)
+    except ExpiredOpportunityError as error:
+        if not args.approve_instagram_batch:
+            raise
+        print(error)
+        raise SystemExit(42) from error
 
 
 if __name__ == "__main__":
