@@ -1,135 +1,155 @@
 # Canadian Early-Career Data & Analytics Job Market
 
-## Project Overview
+**Python · pandas · JSearch API · JSON Schema · pytest**
 
-This project builds a reproducible data pipeline for analyzing early-career data and analytics job postings in Canada.
-Postings are collected through the OpenWebNinja JSearch API, audited, cleaned, deduplicated, classified, and analyzed
-using Python and pandas.
+Which skills do employers mention in Canadian internships, co-ops and entry-level data roles?
+This project turns overlapping job searches into a deduplicated dataset for comparing eight role families across Canadian markets.
 
-The analysis focuses on internship and co-op, new graduate, and entry-level postings across data analyst,
-business analyst, BI analyst, data scientist, data engineer, product analyst, operations analyst, and
-financial/risk analyst roles. Financial and risk postings share the `financial_risk_analyst` family and retain
-`financial_analysis` or `risk_analysis` as a subtype. It explores role composition, technical skill mentions and
-combinations, fields of study listed in postings, experience statements, and geographic differences.
+[Analysis notebook](notebooks/03_data_analysis.ipynb) · [Pipeline](src/pipeline.py) · [Validation tests](tests/test_market_export.py) · [Quick start](#quick-start)
 
-**Status:** Data collection, processing, and initial exploratory analysis are complete. Manual classification validation
-is pending.
+## Results from seven archived batches
 
-## Research Questions
+| September–October 2026 | Count | What changed |
+|---|---:|---|
+| Search results | 1,308 | Combined seven [archived batches](data/raw/) |
+| Unique job IDs | 1,165 | Counted repeated IDs once |
+| Eligible postings | 419 | Applied role, career level, location and posting date filters |
+| Analyzable descriptions | 316 | Required usable text with at least 500 characters |
 
-1. Which technical skills are most frequently mentioned in the collected postings?
-2. How do skill mentions differ across role families?
-3. Which pairs and groups of three technical skills most commonly co-occur?
-4. Which fields of study are explicitly listed, including fields beyond computer science, mathematics, and statistics?
-5. How often do postings state numeric experience requirements, and what values does the extraction method capture?
-6. How do posting volumes and role composition differ between the Toronto GTA and Montreal Metro?
+**Why the denominator matters.** AWS appeared in 59 of 316 usable descriptions (**18.7%**).
+Dividing by all 419 postings would give 14.1% and implicitly treat 103 missing or unusable descriptions as negative matches.
+The [statistics code](src/market_export.py) keeps those postings in job counts and excludes them from skill rates.
+The 18.7% estimate describes the usable subset. Employers with shorter descriptions may differ from the rest.
 
+These counts come from an offline replay of the seven Git-tracked batches dated September 11 through October 26, 2026.
+The [replay guide](docs/data_market_package.md#reproducible-offline-build) reads every local batch, so additional files will change the results.
 
-## Key Findings
+## Engineering decisions
 
-The findings below describe the archived 180-posting pre-D1 sample. The fixed replay after D1 now produces 169
-analysis candidates under the expanded and revised classifier; the historic figures and charts have not yet been
-regenerated for the revised classification.
+| Problem | Implementation | Evidence |
+|---|---|---|
+| The same vacancy appears in several searches | Track first and last observations by source and job ID. Replaying a batch preserves the original timestamps. | [History](src/history.py) · [Replay tests](tests/test_market_export.py) |
+| A title can match several roles or signal seniority | Route ambiguous records to a review queue and retain classification evidence. | [Feature extraction](src/feature_engineering.py) · [Manual spot-check](docs/data_role_review.md) |
+| A failed export could overwrite a valid dataset | Stage history and snapshots, validate the package against its schema, then publish. | [Pipeline failure tests](tests/test_pipeline.py) |
+| Downstream consumers need consistent fields | Export structured job and skill records without raw descriptions or internal extraction fields. | [Data contracts](contracts/) · [Package design](docs/data_market_package.md) |
 
-- **Core technical skills:** Python was detected in 84 postings (46.7%) and
-  SQL in 70 postings (38.9%). They formed the most common two-skill
-  combination, co-occurring in 54 postings (30.0%).
+## Earlier analysis
 
-- **Role-specific skill patterns:** Python and SQL appeared across several
-  role families, while BI tools such as Power BI and Tableau were more
-  concentrated in analyst-oriented roles. Cloud-platform mentions were more
-  common among data engineering and data science postings.
+<details>
+<summary>September pilot · 180 postings · skill combinations and regional charts</summary>
 
-- **Skill combinations:** Python, SQL, and Power BI formed the most common
-  three-skill combination, appearing in 21 postings (11.7%). However, no
-  single technical-skill bundle appeared in a majority of postings,
-  suggesting that employers combine a common analytical foundation with
-  role-specific tools.
+**Python and SQL were the most common skill pair.** They appeared together in 54 of 180 postings.
+Power BI was the most frequent third skill alongside that pair.
 
-- **Accepted fields of study:** Computer science was the most frequently
-  accepted major among postings that explicitly stated academic fields,
-  followed by engineering and data science. Statistics, mathematics,
-  business, and other quantitative disciplines were also accepted, indicating
-  that employers often consider multiple educational backgrounds rather than
-  requiring one specific major.
+| Skill or combination | Postings | Share of sample |
+|---|---:|---:|
+| Python | 84 | 46.7% |
+| SQL | 70 | 38.9% |
+| Python + SQL | 54 | 30.0% |
+| Python + SQL + Power BI | 21 | 11.7% |
 
-- **Experience requirements:** Only 29 of 180 postings (16.1%) explicitly stated a
-  numeric experience requirement. Because this information was sparsely
-  reported, the available values should be treated as a description of the
-  observed postings rather than a general estimate of early-career experience
-  requirements.
+> [!NOTE]
+> The pilot charts and percentages in this section use the **original 180-posting sample**. Replaying the same four batches
+> with the revised role classifier (D1) yielded **169 candidates**. The charts retain the original classifications.
+> [Baseline inputs](docs/data_baseline.md) · [Classification review](docs/data_role_review.md)
 
-- **Geographic differences:** Data engineering roles accounted for 17 of 59
-  Toronto GTA postings (28.8%), compared with 2 of 22 Montreal Metro postings
-  (9.1%). The Toronto sample therefore appeared more engineering-oriented,
-  although the regional comparison is based on relatively small samples.
+![Top 15 technical skills in the September sample, led by Python and SQL](outputs/figures/top_15_most_frequently_mentioned_technical_skills_Sept.png)
 
-Overall, the sample suggests that Python and SQL provide the broadest
-technical foundation for early-career data roles, while candidates may need
-to add role-specific tools such as Power BI, Tableau, cloud platforms, or
-machine-learning libraries depending on their target role family.
+### How did roles and regions differ?
 
+- **By role** — Power BI and Tableau appeared more often in analyst roles. Cloud platforms appeared more often in data engineering and data science.
+- **By region** — Data engineering accounted for 17 of 59 Toronto GTA postings (28.8%) and 2 of 22 Montreal Metro postings (9.1%). The small regional samples limit broader comparisons.
 
-![top_15_most_frequently_mentioned_technical_skills_Sept.png](outputs/figures/top_15_most_frequently_mentioned_technical_skills_Sept.png)
+<details>
+<summary>Compare skills by role and role mix by region</summary>
 
+![Technical skill mentions across role families](outputs/figures/technical_skills_mentioned_by_role_family_Sept.png)
 
-![technical_skills_mentioned_by_role_family_Sept.png](outputs/figures/technical_skills_mentioned_by_role_family_Sept.png)
+![Role composition in Toronto GTA and Montreal Metro](outputs/figures/role_composition_by_market_area_Sept.png)
 
-![Role composition in the Toronto GTA and Montreal Metro samples](outputs/figures/role_composition_by_market_area_Sept.png)
+</details>
 
-## Data Source and Scope
+### What qualifications did employers mention?
 
-| Measure                          | Current snapshot                                               |
-|----------------------------------|----------------------------------------------------------------|
-| Source                           | OpenWebNinja JSearch API                                       |
-| Geographic scope                 | Canada                                                         |
-| Primary markets                  | Toronto GTA, Montreal Metro, and Other Canada                  |
-| Archived collection period       | September 11–20, 2026 (UTC; collection timestamps)             |
-| Archived raw data                | 643 rows across 4 JSONL batches; 500 unique job IDs            |
-| Cleaned and deduplicated records | 492                                                            |
-| Analyzed sample (pre-D1 baseline) | 180 postings                                                  |
-| Fixed replay after D1            | 169 analysis candidates                                         |
-| Posting date range               | August 12–September 16, 2026 (UTC; job publication timestamps) |
+Computer science was the most frequently listed [field of study](outputs/figures/distribution_of_accepted_majors_Sept.png), followed by engineering and data science.
+Only **29 postings (16.1%)** specified a numeric experience threshold. A missing value leaves the employer’s expectations unknown.
 
-Collection timestamps (`collected_at_utc`) and job publication timestamps (`job_posted_at_datetime_utc`) refer to
-different events. Search queries are configured for Canada and combine role-related terms with internship, new graduate,
-or entry-level terms. Duplicate records are consolidated by job ID.
+</details>
 
-The classifier now covers eight core role families and three core career levels. The fixed D0 replay preserves the
-same four tracked raw batches; its post-D1 analysis count changes because of the revised role rules. The analysis sample
-excludes records outside Canada, invalid locations, invalid or future posting dates, postings older than 35 days at
-collection, and titles flagged with seniority keywords. Cross-class and senior titles are routed for review, not
-included in the formal analysis sample. See [`docs/data_role_review.md`](docs/data_role_review.md) for the real-record
-spot-check and underrepresented-class caveats.
+## Explore the data
 
-Market-area city mappings are maintained in [`config/settings.py`](config/settings.py): Toronto GTA includes Toronto,
-Mississauga, and Markham; Montreal Metro includes Montreal, Montreal-Ouest, Greater Montreal, and Mont-Royal.
+| Goal | Start here | What you’ll find |
+|---|---|---|
+| Analyze eligible postings | [Analysis sample](data/processed/analysis_jobs.jsonl) | One JSON object per retained posting |
+| Inspect the full classification | [Featured jobs](data/processed/featured_jobs.jsonl) | Skills, education, seniority and location flags before sample selection |
+| Audit cleaning | [Raw batches](data/raw/) → [Cleaned jobs](data/processed/cleaned_jobs.jsonl) | Source records and deduplicated postings |
+| Investigate exceptions | [Review queue](data/processed/review_queue.jsonl) · [Cleaning issues](data/issues/data_issues.jsonl) | Ambiguous labels and data quality problems |
+| Check query coverage | [Search history](data/processed/search_history.jsonl) | Searches behind the collected sample |
 
+The files in `data/processed/` reflect the latest saved run and can differ from the cumulative seven-batch replay.
+For a guided walkthrough, open the Jupyter notebooks in order.
 
-## Pipeline Architecture
+1. [Audit the raw batches](notebooks/01_raw_audit.ipynb)
+2. [Check cleaning and feature extraction](notebooks/02_cleaning_feature_audit.ipynb)
+3. [Analyze roles, skills and regions](notebooks/03_data_analysis.ipynb)
 
-The workflow combines an automated processing pipeline with notebook-based audits and exploratory analysis.
-`src/pipeline.py` orchestrates data collection and processing; the notebooks are run separately.
+## Quick start
 
-1. **Extraction:** Sends the configured role and career-level queries to JSearch, adds source/query/collection
-   metadata, and saves timestamped JSONL batches. The default is one page for each of 24 role-level combinations;
-   monthly request accounting, retries, and checkpoints are documented in
-   [`docs/data_collection.md`](docs/data_collection.md).
-2. **Cleaning:** Standardizes text and timestamps, records missing-ID, invalid-employment-type, and invalid-location
-   issues, deduplicates by job ID, normalizes locations, and flags posting age.
-3. **Feature engineering:** Classifies role and career level, extracts qualification features, and builds a review
-   queue.
-4. **Validation:** Checks engineered fields and values, calculates feature coverage, and logs review-label warnings.
-5. **Notebook audits and analysis:** `notebooks/01_raw_audit.ipynb` examines raw batches;
-   `notebooks/02_cleaning_feature_audit.ipynb` audits cleaning and engineered features;
-   `notebooks/03_data_analysis.ipynb` explores role volumes, skill mentions, fields of study, experience statements, and
-   regional role composition.
+From the repository root, install dependencies. The baseline used Python 3.14.0.
 
-The formal sample is generated from featured records using the role, career-level, country, location, seniority, and
-posting-date filters described above. Completed runs update a cumulative JSearch history and create immutable snapshots
-under `data/history/`; changes in query coverage alone are not evidence of market growth.
+```powershell
+python -m pip install -r requirements.txt
+```
 
-## Feature Engineering
+### Count postings by role and market
+
+Run this Python snippet in a notebook or interpreter from the project root. It reads the saved sample without an API key or file changes.
+
+```python
+import pandas as pd
+
+jobs = pd.read_json("data/processed/analysis_jobs.jsonl", lines=True)
+print(pd.crosstab(jobs["classified_role_family"], jobs["market_area"], margins=True))
+```
+
+### Reproduce the analysis
+
+For the **seven-batch results**, use the [offline market build](docs/data_market_package.md#reproducible-offline-build) in a clean checkout. Inspect `reference_statistics.json` in the generated package.
+
+For the **September pilot**, use the four original files.
+
+Follow the [offline replay instructions](docs/data_baseline.md#reproducible-checks) to process the four fixed batches in a temporary directory.
+Posting age is measured at collection time, so replaying the archive later preserves the original age reference.
+
+Run the automated checks with `python -m pytest -q`.
+
+### Collect fresh postings
+
+Create a local `.env` file with your [OpenWebNinja](https://www.openwebninja.com/) key as `JSEARCH_API_KEY=your_api_key`.
+Review the [request budget, retries and checkpoints](docs/data_collection.md) before starting.
+
+```powershell
+python -m src.pipeline
+```
+
+This command uses API requests, updates the latest processed and issue files, and archives run outputs under `data/runs/`.
+Run the notebooks separately to refresh the analysis.
+
+## Methodology
+
+The [pipeline](src/pipeline.py) collects search results, deduplicates by `job_id`, extracts features, validates records and selects the analysis sample.
+
+**Selection rules.** Eligible Canadian postings must match a core career level and role family.
+The pipeline excludes invalid locations, senior titles, invalid or future publication dates, and postings older than 35 days at collection.
+
+**Role coverage.** The revised classifier covers data, business, BI, product, operations and financial/risk analysts, plus data scientists and data engineers.
+Financial and risk analysis share a role family and retain separate subtypes.
+
+**Market boundaries.** [City mappings](config/settings.py) group Toronto, Mississauga and Markham into Toronto GTA.
+Montreal Metro includes Montreal, Montreal-Ouest, Greater Montreal and Mont-Royal.
+
+<details>
+<summary>Field dictionary and extraction rules</summary>
 
 | Feature                   | Description                                                                                              |
 |---------------------------|----------------------------------------------------------------------------------------------------------|
@@ -143,159 +163,24 @@ under `data/history/`; changes in query coverage alone are not evidence of marke
 | `stated_experience_years` | One numeric value extracted from the posting text                                                        |
 | `market_area`             | Toronto GTA, Montreal Metro, or Other Canada, based on normalized location                               |
 
-Extraction uses configured keyword dictionaries and regular expressions; it does not distinguish required skills from
-preferred or incidental mentions. Career-level classification checks the title first and uses the description only if no
-title match is found. Seniority terms in the title override a career-level match and assign `potential_senior` for
-review; a “junior” title and a five-year experience statement can therefore coexist without being reconciled by the
-classifier.
+Career-level rules check the title first, then the description if needed. A senior title overrides other matches.
+A junior title can coexist with a five-year experience statement.
 
-Experience extraction stores one value rather than an interval: for a range such as “2–3 years,” it captures the upper
-bound (3) as strictest detected threshold; for “3+ years,” it captures 3. If multiple numeric experience statements are found, it keeps the largest
-captured value. A recognized no-experience statement takes precedence and is stored as 0. The rule does not distinguish required experience from preferred experience,
-alternative qualification paths, or experience requirements attached to different skills.
+Experience extraction keeps the highest value found. “2–3 years” and “3+ years” both yield 3.
+An explicit, recognized no-experience statement takes priority and yields 0.
 
-## Data Quality and Validation
+</details>
 
-The pipeline removes records without job IDs, deduplicates retained records by job ID, normalizes locations, and records
-selected cleaning issues in `data/issues/data_issues.jsonl`. Feature validation raises errors for missing required
-feature columns, duplicate IDs, invalid role or career-level categories, invalid list-valued features, and non-numeric
-or negative experience values. Allowed but ambiguous labels generate warnings and are included in the review queue.
-Manual validation is pending.
+### Interpretation limits
 
-Coverage metrics describe the share of records with non-empty extracted features. Passing automated checks confirms
-expected structure and values; it does not measure classification accuracy.
+- Search queries and API coverage shape the sample. Changes in query coverage can change posting counts even when hiring is stable.
+- Keyword matches can include preferred or incidental skills. Listed majors alone cannot establish eligibility.
+- [Automated validation](src/validate.py) checks structure, duplicate IDs, categories and feature values. A [manual spot-check](docs/data_role_review.md) is available. A stratified accuracy assessment remains pending.
 
-## Repository Structure
+## Data packages
 
-```text
-.
-├── config/
-│   └── settings.py
-├── data/
-│   ├── raw/                 # Archived JSONL collection batches
-│   ├── processed/           # Latest pipeline-generated outputs
-│   ├── issues/              # Latest pipeline-generated cleaning issues
-│   └── runs/                # Timestamped snapshots of each pipeline run
-├── notebooks/
-│   ├── 01_raw_audit.ipynb
-│   ├── 02_cleaning_feature_audit.ipynb
-│   └── 03_data_analysis.ipynb
-├── outputs/
-│   ├── figures/
-│   └── logs/
-├── src/
-│   ├── clean.py
-│   ├── extract.py
-│   ├── feature_engineering.py
-│   ├── pipeline.py
-│   ├── review.py
-│   └── validate.py
-├── tests/
-│   ├── test_clean.py
-│   ├── test_feature_engineering.py
-│   └── test_validate.py
-├── .env.example
-└── requirements.txt
-```
-
-The pipeline updates the latest cleaned, featured, analysis, review-queue, search-history, and issue JSONL files under
-`data/processed/` and `data/issues/`. It also saves a timestamped copy of each run under `data/runs/`, with processed
-files in `processed/` and cleaning issues in `issues/`. Raw collection batches are saved separately under `data/raw/`.
-
-## How to Run
-
-Tested with Python 3.14.0. From the project root, install dependencies:
-
-```powershell
-python -m pip install -r requirements.txt
-```
-
-To collect fresh data, obtain an API key for the [OpenWebNinja JSearch API](https://www.openwebninja.com/) and add it to
-a `.env` file in the project root:
-
-```text
-JSEARCH_API_KEY=your_api_key
-```
-
-Then run the pipeline:
-
-```powershell
-python -m src.pipeline
-```
-
-Archived raw batches are included, so the processing pipeline can also run offline without an API key. This example
-reads the four in-scope JSONL files and passes the job dictionaries to the same pipeline function:
-
-```python
-import json
-from pathlib import Path
-
-from src.pipeline import run_pipeline
-
-raw_files = [
-    Path("data/raw/jobs_20260911_071658.jsonl"),
-    Path("data/raw/jobs_20260920_005742.jsonl"),
-    Path("data/raw/jobs_20260920_011920.jsonl"),
-    Path("data/raw/jobs_20260920_012618.jsonl"),
-]
-jobs = [
-    json.loads(line)
-    for path in raw_files
-    for line in path.read_text(encoding="utf-8").splitlines()
-    if line.strip()
-]
-
-outputs = run_pipeline(jobs, save_raw_batch=False)
-print(outputs["analysis_jobs"])
-```
-
-This offline run updates the latest processed output files and creates a timestamped archive without creating another
-raw batch. The four input paths pin the
-archived snapshot used for the dataset counts above, so later API batches are not silently added on reruns. The
-posting-age filter uses each record's original `collected_at_utc`, not the offline rerun date, so the same input
-snapshot retains the same age reference. If the archived raw files are unavailable in a checkout, collect data through
-the API before running the pipeline. The analysis notebooks are available in `notebooks/`; a Jupyter environment is
-needed to execute them.
-
-## Testing
-
-Run the project tests from the repository root:
-
-```powershell
-python -m pytest
-```
-
-Tests cover cleaning, feature engineering, and validation in `tests/`.
-
-## Limitations
-
-Search results depend on the configured queries, API coverage, collection date, and deduplication and filtering rules;
-this dataset is not a census of Canadian vacancies. Keyword and regular-expression extraction may miss relevant language
-and cannot reliably distinguish required skills from preferred or incidental mentions. A missing extracted skill or
-experience value is not evidence that an employer has no such requirement.
-
-Fields of study are detected in education-related text. Not detecting a field—or seeing wording such as “related
-field”—does not establish whether an employer accepts or rejects that major. Experience extraction is descriptive and
-does not reconcile numeric experience statements with title-based career-level labels.
-
-Posting volumes and role composition do not measure applicant counts or job-seeker competition. Regional comparisons use
-normalized market-area labels and should be interpreted cautiously, particularly where the sample is small.
-
-## Future Improvements
-
-- Manually review a stratified sample of the analysis dataset across role families and career levels to assess
-  classification precision, and inspect the review queue separately to diagnose ambiguous cases.
-- Improve context-aware extraction to distinguish required, preferred, and incidental skill mentions.
-- Review conflicting early-career title and experience signals, and retain traceable reasons for analysis inclusion or
-  exclusion.
-- Expand and rebalance regional collection coverage, then report sample sizes alongside regional comparisons.
-- Record reproducible dataset snapshots and analysis outputs for each collection run.
-
-## Technologies
-
-- Python 3.14.0
-- pandas and NumPy for data processing
-- Requests and python-dotenv for API access and local configuration
-- Matplotlib and Seaborn for visualizations
-- Jupyter notebooks for audits and exploratory analysis
-- pytest for automated tests
+| Task | Guide |
+|---|---|
+| Export market data for downstream use | [Market package](docs/data_market_package.md) |
+| Review courses and learning materials | [Learning resources](docs/learning_resources_review.md) |
+| Build and validate a bundle with market data, opportunities and reference catalogs | [Offline package operations](docs/data_operations.md) |
