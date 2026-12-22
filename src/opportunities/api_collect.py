@@ -27,6 +27,7 @@ DEFAULT_LOOKBACK_DAYS = 30
 DEFAULT_MAX_POSTS = 30
 MAX_MEDIA_BYTES = 20 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
+OCR_PIPELINE_VERSION = "qr_v1"
 POST_FIELDS = "id,caption,timestamp,permalink,media_type"
 MEDIA_FIELDS = "media_url,children.limit(25){media_type,media_url}"
 RATE_LIMIT_CODES = {4, 17, 32, 613, 80002}
@@ -256,7 +257,7 @@ class InstagramApiCollector:
                 coverage_issues.add("incomplete_source")
                 continue
             version = track_source(DATA_DIR, post, revision)
-            if not reusable:
+            if not reusable or observed.get("ocr_pipeline_version") != OCR_PIPELINE_VERSION:
                 candidates.append((post, path, version, receipt, row.get("id")))
             elif observed.get("ocr_status") in {"empty", "low_confidence"}:
                 issue = "ocr_" + observed["ocr_status"]
@@ -280,7 +281,7 @@ class InstagramApiCollector:
                     coverage_issues.add("ocr_failed")
             process_local_post(DATA_DIR, post, version=version)
             if post["collection_status"] == "complete" and "ocr_failed_this_run" not in version.get("processing_issues", []):
-                atomic_json(receipt, {"graph_id": graph_id, "content_hash": post["content_hash"], "ocr_status": status})
+                atomic_json(receipt, {"graph_id": graph_id, "content_hash": post["content_hash"], "ocr_status": status, "ocr_pipeline_version": OCR_PIPELINE_VERSION})
         if self.post_id and not matched_target:
             return {"status": "partial", "coverage_status": "partial", "discovered_count": len(feed["data"]),
                     "collected_count": 0, "error": "Requested post was absent from the returned API page."}

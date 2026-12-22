@@ -20,6 +20,7 @@ VIDEO_WARNING = "Video content is metadata-only; video downloading is not implem
 VIDEO_URL_MISSING = "Meta did not return a video media URL."
 VIDEO_GAP_WARNINGS = {VIDEO_WARNING, VIDEO_URL_MISSING}
 REASON_LABELS = {
+    "qr_registration_url_needs_confirmation": "二维码报名网址尚需人工核对",
     "video_text_needs_confirmation": "视频画面文字尚未确认",
     "internal_club_meeting": "社团内部成员会议，不属于公开学习或参加机会",
     "current_human_approval": "当前版本已经人工批准",
@@ -146,6 +147,8 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     # never fabricate a direct registration URL.
     if not opportunity.get("registration_url") and not re.search(r"link in (?:our |the )?bio|link is in (?:our |the )?bio|(?:submit|send|email)[^.!?\n]{0,100}\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:scan|use) (?:the )?QR(?: code)?|RSVP in (?:the |our )?poll|join (?:the |our )?Discord server|drop[ -]?ins? (?:are )?(?:welcome|allowed)|no registration (?:is )?required|registration is not required|no booking required|walk[ -]?ins?", text, re.I):
         warnings.append("unclear_participation_route")
+    if any(item["field"] == "registration_url" and item["rule_id"] == "registration_url.decoded_qr" for item in draft["evidence"]):
+        reasons.append("qr_registration_url_needs_confirmation")
     url = opportunity.get("registration_url")
     if url and (urlparse(url).scheme not in {"https", "http"} or not urlparse(url).hostname):
         reasons.append("unsafe_registration_url")

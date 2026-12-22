@@ -24,7 +24,7 @@ ACTION_TERMS = (
     "stop by our booth", "submission deadline", "call for student-created", "drop by our booth", "no registration required", "registration is not required", "interest form is now open", "waitlist opens", "tickets are live", "secure your spot", "join the international student centre", "join us to",
 )
 EVENT_TERMS = (
-    "workshop", "bootcamp", "competition", "hackathon", "datathon", "seminar",
+    "workshop", "exam review", "bootcamp", "competition", "hackathon", "datathon", "seminar",
     "talk", "panel", "lecture", "summit", "networking", "career", "conference",
     "general meeting", "sports day", "mentorship", "ambassador", "research",
     "volunteer", "event", "session", "program", "review seminar",
@@ -57,7 +57,7 @@ UPCOMING_TERMS = (
     "is coming", "coming soon", "upcoming", "will be held", "will take place",
     "taking place", "is here", "is back", "back this", "returns", "this fall",
     "this winter", "this spring", "program begins", "starts soon", "coming to",
-    "invite you to", "invites you to",
+    "invite you to", "invites you to", "tomorrow", "today",
 )
 RETROSPECTIVE_TERMS = (
     *EXCLUSION_TERMS,
@@ -72,7 +72,7 @@ RETROSPECTIVE_TERMS = (
 DATE_SIGNAL = re.compile(
     r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
     r"jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|"
-    r"dec(?:ember)?)\s+\d{1,2}\b|\b20\d{2}-\d{2}-\d{2}\b",
+    r"dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?\b|\b20\d{2}-\d{2}-\d{2}\b",
     re.IGNORECASE,
 )
 
@@ -104,7 +104,7 @@ def opportunity_relevance(caption: str | None, has_image: bool) -> str:
         any(term in normalized for term in UPCOMING_TERMS)
         or DATE_SIGNAL.search(normalized) is not None or re.search(r"\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\s+20\d{2}\b", normalized) is not None
     )
-    if has_event_signal and has_upcoming_signal:
+    if has_event_signal and (has_upcoming_signal or has_image and re.search(r"\b(?:date|when)\s*:", normalized) and re.search(r"\b(?:time|location|venue|where)\s*:", normalized)):
         return "inspect_image" if has_image else "collect"
     if has_image and (
         not normalized or has_upcoming_signal or NAMED_INVITATION.search(caption or "")

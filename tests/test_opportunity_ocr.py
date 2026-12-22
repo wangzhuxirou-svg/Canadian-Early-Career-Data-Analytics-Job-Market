@@ -207,3 +207,86 @@ def test_actual_video_sampling_includes_first_and_last_frames(tmp_path):
     assert len(frames) == 12
     assert frames[0][0] == 0 and frames[-1][0] == 3.75
     assert np.asarray(frames[-1][1]).mean() > np.asarray(frames[0][1]).mean()
+
+
+def test_qr_code_is_decoded_without_opening_url():
+    cv2 = pytest.importorskip("cv2")
+    from src.opportunities.ocr import _decoded_qr_urls
+    qr = cv2.QRCodeEncoder_create().encode("https://example.org/register")
+    qr = cv2.copyMakeBorder(qr, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)
+    qr = cv2.resize(qr, None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST)
+    assert _decoded_qr_urls(Image.fromarray(qr)) == ["https://example.org/register"]
+
+
+def test_qr_evidence_requires_action_and_human_confirmation(tmp_path):
+    from src.opportunities.extract import build_draft
+    from tests.test_opportunity_extract import _raw_post, _validate_draft
+
+    raw = _raw_post("Research Workshop\nNovember 27, 2026\nRegister with the QR code")
+    raw["media"] = [{"type": "image", "position": 1, "download_status": "downloaded", "sha256": "b"*64}]
+    (tmp_path / "qr.json").write_text(json.dumps({"image_hash": "b"*64, "status": "low_confidence",
+        "text": "unclear", "qr_urls": ["https://example.org/register"]}), encoding="utf-8")
+    draft = build_draft(raw, tmp_path)
+    _validate_draft(draft)
+    assert draft["opportunity"]["registration_url"] == "https://example.org/register"
+    assert any(e["field"] == "registration_url" and e["rule_id"] == "registration_url.decoded_qr" and e["source_part"] == "image_ocr" for e in draft["evidence"])
+    raw["caption_raw"] = "Research Workshop\nNovember 27, 2026"
+    assert build_draft(raw, tmp_path)["opportunity"]["registration_url"] is None
+    raw["caption_raw"] = "Research Workshop\nNovember 27, 2026\nRegister: https://example.org/official"
+    assert build_draft(raw, tmp_path)["opportunity"]["registration_url"] == "https://example.org/official"
+
+
+def test_reading_order_rejoins_nearby_cells_without_mixing_columns():
+    from src.opportunities.ocr import _reading_order_text
+    from src.opportunities.ocr_quality import normalize_date_spacing
+
+    def box(text, x, y):
+        return {"text": text, "polygon": [{"x": xx, "y": yy} for xx, yy in
+                 ((x,y),(x+50,y),(x+50,y+20),(x,y+20))]}
+    boxes = [box("26", 70, 60), box("September", 10, 60), box("accepting applications", 10, 25),
+             box("different column", 300, 60)]
+    text = _reading_order_text(boxes)
+    assert text == "accepting applications\nSeptember 26\ndifferent column"
+    assert normalize_date_spacing("8.00-9.30 PM ET") == "8:00-9:30 PM ET"
+    assert normalize_date_spacing("FRIDAY, DEC: 4TH") == "FRIDAY, DEC 4TH"
+
+
+def test_club_tabling_caption_with_ordinal_date_is_collected():
+    from src.opportunities.scan import opportunity_relevance
+    assert opportunity_relevance("Come check out our Frosh Club Tabling! September 6th", True) == "inspect_image"
+
+
+def test_ambiguous_labelled_event_date_is_never_guessed():
+    from src.opportunities.ocr_quality import critical_date_row, date_signature
+    assert critical_date_row("Date: March HI")
+    assert critical_date_row("March Sth")
+    assert date_signature("Date: March HI") is None
+    assert critical_date_row("Date: March 11")
+    assert date_signature("Date: March 11") == ("MAR", 11)
+
+
+def test_explicit_relative_when_label_does_not_guess_malformed_date(tmp_path):
+    from src.opportunities.extract import build_draft
+    from tests.test_opportunity_extract import _raw_post
+    raw = _raw_post("IDSSA Office Hours\nWhen: This Friday; November 2Oth from 2-5 PM\nWhere: HL414")
+    raw["posted_at"] = "2026-11-19T16:00:00Z"
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["start_date"] == "2026-11-20"
+    assert any(e["field"] == "start_date" and "relative_to_posted_at" in e["rule_id"] for e in draft["evidence"])
+
+
+def test_clock_after_month_is_not_mistaken_for_calendar_day(tmp_path):
+    from src.opportunities.extract import build_draft
+    from tests.test_opportunity_extract import _raw_post
+    raw = _raw_post("DIY Keychain Workshop\nNovember 11:30 AM-2:30 PM")
+    raw["media"] = [{"type": "image", "position": 1, "download_status": "downloaded", "sha256": "b"*64}]
+    (tmp_path / "poster.json").write_text(json.dumps({"image_hash": "b"*64, "status": "success",
+        "text": "WEDNESDAY, NOVEMBER 4"}), encoding="utf-8")
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["start_date"] == "2026-11-04"
+
+
+
+def test_map_reminder_with_relative_date_is_collected():
+    from src.opportunities.scan import opportunity_relevance
+    assert opportunity_relevance("Find us here! Use this map to find your way to our DIY Keychain Workshop! Tomorrow | 11:30 AM–2:30 PM", True) == "inspect_image"
