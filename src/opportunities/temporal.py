@@ -88,6 +88,9 @@ def relative_deadline(text: str, posted_at: str | None):
         weekday = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday").index(match.group(1).lower())
         delta = (weekday - anchor.weekday()) % 7 or 7
         return (anchor + timedelta(days=delta)).isoformat()
+    weeks = re.search(r"\b(?:in (?:exactly )?|)(\d+) weeks? (?:left|remaining)\b|\bin (?:exactly )?(\d+) weeks?\b", text, re.I)
+    if weeks:
+        return (anchor + timedelta(weeks=int(weeks[1] or weeks[2]))).isoformat()
     match = re.search(r"\b(\d+) days? left\b", text, re.I)
     if match:
         return (anchor + timedelta(days=int(match.group(1)))).isoformat()

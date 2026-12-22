@@ -97,7 +97,10 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     # caption is missing. Non-actionable text remains excluded, not incomplete.
     meeting_heading = re.search(r"\b(?:(?:annual|yearly)\s+)?general\s+meeting\b", " ".join(text.split()), re.I)
     if opportunity_relevance(text, False) == "exclude" and not meeting_heading:
-        decision.update(decision="excluded", reasons=["no_actionable_opportunity"])
+        if any(media.get("type") == "video" for media in raw.get("media", [])) and opportunity_relevance(raw.get("caption_raw"), True) == "inspect_image":
+            reasons.append("video_text_needs_confirmation")
+        else:
+            decision.update(decision="excluded", reasons=["no_actionable_opportunity"])
         return decision
     from src.opportunities.temporal import expiration_reason
     expired = expiration_reason(opportunity, now)
@@ -210,7 +213,7 @@ def process_local_post(data_dir: Path, raw: dict, now=None, revision=None, versi
     draft = build_draft(raw, data_dir / "ocr")
     if draft is None:
         draft = _excluded_draft(raw, "no_actionable_opportunity")
-        if not (raw.get("caption_raw") or "").strip():
+        if not (raw.get("caption_raw") or "").strip() or (any(item.get("type") == "video" for item in raw.get("media", [])) and opportunity_relevance(raw.get("caption_raw"), True) == "inspect_image"):
             draft["exclusion_reason"] = None
             draft["opportunity"]["title"] = "Unclassified post (needs evidence)"
     store_draft(data_dir, raw, draft, version)

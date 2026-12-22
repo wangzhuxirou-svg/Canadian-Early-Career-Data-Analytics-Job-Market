@@ -192,7 +192,7 @@ class InstagramApiCollector:
             if not isinstance(caption, str):
                 caption = None
             has_image = row.get("media_type") in {"IMAGE", "CAROUSEL_ALBUM"}
-            relevance = opportunity_relevance(caption, has_image)
+            relevance = opportunity_relevance(caption, has_image or row.get("media_type") == "VIDEO")
             inventory.append({
                 "source_post_id": post_id, "source_url": permalink, "posted_at": posted_at.isoformat(),
                 "caption": caption, "media_type": row.get("media_type"), "relevance": relevance,

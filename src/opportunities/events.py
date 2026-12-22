@@ -79,9 +79,10 @@ def identity_keys(draft: dict, raw: dict) -> set[str]:
     text += " " + " ".join(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tag) for tag in re.findall(r"#([A-Za-z][A-Za-z0-9]+)", text))
     acronyms = [(name, year) for name, year in re.findall(r"\b([A-Z]{3,12})\s*(20\d{2})\b", text)
                 if name not in {"UTSC", "UOFT", "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER", "SUMMER", "WINTER", "FALL", "SPRING"}]
-    if acronyms:
-        return {f"named:{name.casefold()}:{year}" for name, year in acronyms}
-    keys = set()
+    keys = {f"named:{name.casefold()}:{year}" for name, year in acronyms}
+    for match in re.finditer(r"\b(?:DevFest Toronto(?: 20\d{2})?|InnovAIte(?: 20\d{2})?|Invitationals|Specialist Summit|Network with Confidence|(?:Quant & )?Finance Pathways)\b", text, re.I):
+        name = re.sub(r"\s+20\d{2}$", "", match.group(0).casefold())
+        keys.add("named:" + name.replace("quant & ", ""))
     title = draft["opportunity"]["title"].casefold()
     if draft["opportunity"].get("start_date") and len(title.split()) >= 3:
         keys.add("exact-title:" + title)
@@ -115,7 +116,14 @@ def compatible(group, item):
     for previous, prior_raw in group:
         prior = previous["opportunity"]
         if prior["organizer_id"] != opportunity["organizer_id"]:
-            return False
+            # Only identical dated titles with matching venues qualify across organizers.
+            if not (prior.get("start_date") and prior["start_date"] == opportunity.get("start_date")
+                    and prior["title"].casefold().strip() == opportunity["title"].casefold().strip()
+                    and prior.get("location") and prior["location"].casefold().strip() == (opportunity.get("location") or "").casefold().strip()):
+                return False
+        if any(re.search(r"\b(?:group commute|commute rsvp|commute together)\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw)):
+            if not all(re.search(r"\b(?:group commute|commute together)\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw)):
+                return False
         if prior["kind"] != opportunity["kind"]:
             if not ((prior["kind"] == "event" and event_speaker_call(draft, raw)) or
                     (opportunity["kind"] == "event" and event_speaker_call(previous, prior_raw))):

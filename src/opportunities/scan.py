@@ -21,7 +21,7 @@ ACTION_TERMS = (
     "reserve your spot", "save your spot", "tickets available",
     "sign-ups are now open", "sign-ups are open",
     "bring your questions", "applications are due", "submit abstracts", "submit your abstract", "book your appointment", "no booking required", "stop by every",
-    "no registration required", "registration is not required", "join the international student centre", "join us to",
+    "no registration required", "registration is not required", "interest form is now open", "waitlist opens", "tickets are live", "secure your spot", "join the international student centre", "join us to",
 )
 EVENT_TERMS = (
     "workshop", "bootcamp", "competition", "hackathon", "datathon", "seminar",
@@ -32,7 +32,7 @@ EVENT_TERMS = (
     "information session", "industry spotlight", "industry exploration", "job shadowing",
     "academic advising", "career advising", "career circle", "connection clubs", "office hours", "student support",
     "scholarship", "professional connections", "poster presentations", "work term presentations", "pursuing further education", "resource roulette", "experience fair", "schools fair", "learning abroad fair", "learningabroadfair",
-    "employer tabling", "webinar", "symposium", "repair café", "repair cafe", "shopping trip", "craft", "paint & sip",
+    "employer tabling", "webinar", "symposium", "repair café", "repair cafe", "shopping trip", "craft", "paint & sip", "social", "headshot", "photoshoot", "speaker", "devfest", "office tour", "q&a session", "interest form", "waitlist",
 )
 PROMOTION_TERMS = (
     "discount", "off at", "% off", "promo code", "special offer",
@@ -98,7 +98,7 @@ def opportunity_relevance(caption: str | None, has_image: bool) -> str:
     has_event_signal = any(term in normalized for term in EVENT_TERMS)
     has_upcoming_signal = (
         any(term in normalized for term in UPCOMING_TERMS)
-        or DATE_SIGNAL.search(normalized) is not None
+        or DATE_SIGNAL.search(normalized) is not None or re.search(r"\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\s+20\d{2}\b", normalized) is not None
     )
     if has_event_signal and has_upcoming_signal:
         return "inspect_image" if has_image else "collect"

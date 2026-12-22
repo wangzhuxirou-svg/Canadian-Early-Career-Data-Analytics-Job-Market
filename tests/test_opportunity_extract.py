@@ -483,3 +483,53 @@ def test_management_carousel_splits_named_poster_rows(tmp_path):
     assert all(item["source_part"] == "image_ocr" for draft in sessions for item in draft["evidence"] if item["field"] == "title")
     for item in sessions:
         _validate_draft(item)
+
+
+def test_da_vinci_continuous_dates_and_early_bird(tmp_path):
+    raw = _raw_post("Da Vinci Competition 2027, a 36-hour hybrid case competition.\n"
+                    "January 15–17, 2027\nDay 1: Competition Launch\nDay 2: Virtual Competition\n"
+                    "Day 3: In-Person Presentations & Awards\nEarly Bird: $15/team until December 21\nGrab your tickets now!")
+    raw["posted_at"] = "2026-12-12T15:00:00Z"
+    draft = build_draft(raw, tmp_path)
+    opportunity = draft["opportunity"]
+    assert opportunity["start_date"] == "2027-01-15"
+    assert opportunity["end_date"] == "2027-01-17"
+    assert opportunity["deadline_date"] is None
+    assert expiration_reason(opportunity, datetime(2027, 1, 16, 12, tzinfo=timezone.utc)) is None
+    _validate_draft(draft)
+
+
+def test_early_bird_registration_is_not_final_deadline(tmp_path):
+    raw = _raw_post("Register for Invitationals by December 18th to catch the early bird price.\n"
+                    "January 9th, 2027\n10AM–3PM\nLocation: Sam Ibrahim Building")
+    raw["posted_at"] = "2026-12-14T15:00:00Z"
+    opportunity = build_draft(raw, tmp_path)["opportunity"]
+    assert opportunity["start_date"] == "2027-01-09"
+    assert opportunity["deadline_date"] is None
+
+
+def test_devfest_day_month_date(tmp_path):
+    raw = _raw_post("Meet our DevFest Toronto 2026 speaker.\nSunday, 15 November 2026\nLocation: Northeastern University, Toronto")
+    assert build_draft(raw, tmp_path)["opportunity"]["start_date"] == "2026-11-15"
+
+
+def test_interest_form_is_ongoing_without_invented_deadline(tmp_path):
+    raw = _raw_post("Microsoft x UTSC AI Case Competition Interest Form is NOW OPEN!\nComing Winter 2027.\nFill out the interest form through the link in bio!")
+    opportunity = build_draft(raw, tmp_path)["opportunity"]
+    assert opportunity["kind"] == "ongoing_opportunity"
+    assert opportunity["deadline_date"] is None
+
+
+def test_specialist_summit_two_shifts(tmp_path):
+    raw = _raw_post("Specialist Summit\nWednesday, Nov 11\nShift 1: 5-6 PM | Shift 2: 6-7 PM\nLocation: IC Atrium\nSign up link in bio!")
+    opportunity = build_draft(raw, tmp_path)["opportunity"]
+    assert opportunity["start_at"] == "2026-11-11T22:00:00Z"
+    assert opportunity["end_at"] == "2026-11-12T00:00:00Z"
+    assert "Shift 2" in opportunity["time_commitment"]
+
+
+def test_volunteer_recruitment_uses_deadline(tmp_path):
+    raw = _raw_post("VOLUNTEERS NEEDED — ACCOUNTING ORIENTATION\nLooking for volunteers.\nOctober 27, 2026\nDeadline: Oct 7, 2026\nSign up through the link in our bio!")
+    opportunity = build_draft(raw, tmp_path)["opportunity"]
+    assert opportunity["kind"] == "ongoing_opportunity"
+    assert opportunity["deadline_date"] == "2026-10-07"

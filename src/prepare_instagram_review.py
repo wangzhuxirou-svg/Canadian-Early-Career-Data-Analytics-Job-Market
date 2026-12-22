@@ -98,7 +98,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         reviewed_open_enrollment = (
             incoming["kind"] == "ongoing_opportunity"
             and record["eligibility"]["decision"] == "human_approved"
-            and (_public_source_url(incoming.get("registration_url") or "") or reviewed_walk_in_support)
+            and (_public_source_url(incoming.get("registration_url") or "") or reviewed_walk_in_support or re.search(r"\b(?:apply|sign[ -]?up|interest form|waitlist|registration)\b", caption, re.I) and re.search(r"\blink in (?:our |the )?bio\b", caption, re.I))
         )
         if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment):
             continue
