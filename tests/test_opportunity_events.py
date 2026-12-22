@@ -445,3 +445,13 @@ def test_yes_challenge_uses_poster_deadline_and_caption_registration(tmp_path):
     item = review.effective_publishable_opportunity(draft, tmp_path, now)["opportunity"]
     assert item["kind"] == "ongoing_opportunity" and item["deadline_date"] == "2027-01-05"
     assert item["registration_url"] == "https://uoft.me/yes-challenge"
+
+
+def test_joint_mix_and_mingle_merges_across_accounts(tmp_path):
+    from src.opportunities.events import compatible
+    a = raw("mix1", "Join our Mix N’ Mingle, hosted by EPSA, FSSA and CSU!\nNovember 24\n5-7 PM\n📍 EV Atrium", organizer="myepsa")
+    b = raw("mix2", "Mix & Mingle! Hosted by FSSA and EPSA.\n📍 Where: EV Atrium 📅 When: November 24 | 5-7 PM", organizer="csuforu")
+    first, second = build_draft(a, tmp_path), build_draft(b, tmp_path)
+    assert compatible([(first, a)], (second, b))
+    c = raw("mix3", "Mix & Mingle!\nNovember 24\n8-9 PM\nLocation: EV Atrium", organizer="csuforu")
+    assert not compatible([(first, a)], (build_draft(c, tmp_path), c))

@@ -21,17 +21,18 @@ ACTION_TERMS = (
     "reserve your spot", "save your spot", "tickets available",
     "sign-ups are now open", "sign-ups are open",
     "bring your questions", "applications are due", "submit abstracts", "submit your abstract", "book your appointment", "no booking required", "stop by every",
-    "no registration required", "registration is not required",
+    "stop by our booth", "submission deadline", "call for student-created", "drop by our booth", "no registration required", "registration is not required", "interest form is now open", "waitlist opens", "tickets are live", "secure your spot", "join the international student centre", "join us to",
 )
 EVENT_TERMS = (
-    "workshop", "bootcamp", "competition", "hackathon", "datathon", "seminar",
+    "workshop", "exam review", "bootcamp", "competition", "hackathon", "datathon", "seminar",
     "talk", "panel", "lecture", "summit", "networking", "career", "conference",
     "general meeting", "sports day", "mentorship", "ambassador", "research",
     "volunteer", "event", "session", "program", "review seminar",
     "lab tour", "graduate school expo", "grad school expo", "game night",
     "information session", "industry spotlight", "industry exploration", "job shadowing",
     "academic advising", "career advising", "career circle", "connection clubs", "office hours", "student support",
-    "scholarship", "professional connections", "poster presentations", "work term presentations", "pursuing further education", "resource roulette",
+    "scholarship", "professional connections", "poster presentations", "work term presentations", "pursuing further education", "resource roulette", "experience fair", "schools fair", "learning abroad fair", "learningabroadfair",
+    "club tabling", "cultural fair", "music festival", "goodie bag", "study supplies", "review materials", "practice questions", "request a recording", "de-stressor", "destressor", "town hall", "reflection room", "day in the life", "keychain", "mix & mingle", "mix n’ mingle", "mix n' mingle", "campus group fair", "club fair", "student organization fair", "volunteer fair", "fundraiser", "donation drive", "launch party", "employer tabling", "webinar", "symposium", "repair café", "repair cafe", "shopping trip", "craft", "paint & sip", "social", "headshot", "photoshoot", "speaker", "devfest", "office tour", "q&a session", "interest form", "waitlist",
 )
 PROMOTION_TERMS = (
     "discount", "off at", "% off", "promo code", "special offer",
@@ -56,7 +57,7 @@ UPCOMING_TERMS = (
     "is coming", "coming soon", "upcoming", "will be held", "will take place",
     "taking place", "is here", "is back", "back this", "returns", "this fall",
     "this winter", "this spring", "program begins", "starts soon", "coming to",
-    "invite you to", "invites you to",
+    "invite you to", "invites you to", "tomorrow", "today",
 )
 RETROSPECTIVE_TERMS = (
     *EXCLUSION_TERMS,
@@ -71,7 +72,7 @@ RETROSPECTIVE_TERMS = (
 DATE_SIGNAL = re.compile(
     r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
     r"jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|"
-    r"dec(?:ember)?)\s+\d{1,2}\b|\b20\d{2}-\d{2}-\d{2}\b",
+    r"dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?\b|\b20\d{2}-\d{2}-\d{2}\b",
     re.IGNORECASE,
 )
 
@@ -91,15 +92,19 @@ def opportunity_relevance(caption: str | None, has_image: bool) -> str:
         return "exclude"
     if normalized and any(term in normalized for term in PROMOTION_TERMS) and not has_action:
         return "exclude"
+    if re.search(r"\b(?:come to|visit|stop by|drop by) (?:the|our) [^.!?]{0,45}\bbooth\b", normalized):
+        return "inspect_image" if has_image else "collect"
+    if re.search(r"\b(?:review materials|practice questions|recordings?)\b", normalized) and re.search(r"\b(?:available|access|request|download)\b", normalized) and re.search(r"\b(?:discord|link in (?:our |the )?bio)\b", normalized):
+        return "collect"
     if has_action or ("link in bio" in normalized and DATE_SIGNAL.search(normalized)
                       and NAMED_INVITATION.search(caption or "")):
         return "collect"
     has_event_signal = any(term in normalized for term in EVENT_TERMS)
     has_upcoming_signal = (
         any(term in normalized for term in UPCOMING_TERMS)
-        or DATE_SIGNAL.search(normalized) is not None
+        or DATE_SIGNAL.search(normalized) is not None or re.search(r"\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\s+20\d{2}\b", normalized) is not None
     )
-    if has_event_signal and has_upcoming_signal:
+    if has_event_signal and (has_upcoming_signal or has_image and re.search(r"\b(?:date|when)\s*:", normalized) and re.search(r"\b(?:time|location|venue|where)\s*:", normalized)):
         return "inspect_image" if has_image else "collect"
     if has_image and (
         not normalized or has_upcoming_signal or NAMED_INVITATION.search(caption or "")

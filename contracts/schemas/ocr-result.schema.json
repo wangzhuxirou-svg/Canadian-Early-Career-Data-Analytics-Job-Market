@@ -14,6 +14,22 @@
     "processed_at": { "$ref": "https://utsc.example/contracts/v1/common.schema.json#/$defs/utcDateTime" },
     "status": { "type": "string", "enum": ["success", "empty", "low_confidence", "corrupt", "failed"] },
     "text": { "type": ["string", "null"] },
+    "qr_urls": {"type": "array", "uniqueItems": true, "items": {"type": "string", "format": "uri"}},
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["timestamp_seconds", "cache_key", "status", "text"],
+        "properties": {
+          "timestamp_seconds": { "type": "number", "minimum": 0 },
+          "cache_key": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["success", "empty", "low_confidence", "corrupt", "failed"] },
+          "text": { "type": ["string", "null"] },
+          "qr_urls": {"type": "array", "uniqueItems": true, "items": {"type": "string", "format": "uri"}}
+        }
+      }
+    },
     "boxes": {
       "type": "array",
       "items": {

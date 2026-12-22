@@ -80,7 +80,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
     changes = []
     changed_ids = set()
     dates = ("start_at", "start_date", "end_at", "end_date", "deadline_at", "deadline_date", "timezone")
-    facts = ("title", "organizer_id", "location", "format", "registration_url", *dates)
+    facts = ("title", "organizer_id", "location", "format", "registration_url", "time_commitment", "ccr_status", *dates)
     for incoming in eligible:
         key = incoming["opportunity_id"]
         record = by_id[key]
@@ -98,12 +98,19 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         reviewed_open_enrollment = (
             incoming["kind"] == "ongoing_opportunity"
             and record["eligibility"]["decision"] == "human_approved"
-            and (_public_source_url(incoming.get("registration_url") or "") or reviewed_walk_in_support)
+            and (_public_source_url(incoming.get("registration_url") or "") or reviewed_walk_in_support or (re.search(r"\b(?:review materials|practice questions|recordings?)\b", caption, re.I) and re.search(r"\b(?:discord server|request a recording)\b", caption, re.I)) or re.search(r"\b(?:apply|sign[ -]?up|interest form|waitlist|registration)\b", caption, re.I) and re.search(r"\blink in (?:our |the )?bio\b", caption, re.I))
         )
         if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment):
             continue
+        if incoming["kind"] == "ongoing_opportunity" and now - _parse_timestamp(incoming["verified_at"], "opportunity.verified_at") > ONGOING_REVIEW_AGE:
+            continue
+        # Only a current, reviewed factual weekly schedule may survive the public text projection.
+        if not (reviewed_open_enrollment and reviewed_walk_in_support and re.fullmatch(
+            r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)s \d{1,2}(?::\d{2})?\s*[ap]\.?m\.? – \d{1,2}(?::\d{2})?\s*[ap]\.?m\.?",
+            incoming.get("time_commitment") or "", re.I)):
+            incoming["time_commitment"] = None
         url = incoming["source_url"]
-        if not url.startswith("https://www.instagram.com/p/") or not _public_source_url(url):
+        if not url.startswith(("https://www.instagram.com/p/", "https://www.instagram.com/reel/", "https://www.instagram.com/tv/")) or not _public_source_url(url):
             continue
         if incoming.get("registration_url") and not _public_source_url(incoming["registration_url"]):
             continue
@@ -115,13 +122,14 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         if any(other_id != key and (
             ((row["source_url"] == url or set(row["source_post_ids"]) & set(incoming["source_post_ids"]))
              and not (row["source_url"] == url and other_id.startswith("club_session_")
-                      and key.startswith("club_session_") and row["title"] != incoming["title"]))
+                      and key.startswith("club_session_") and (row["title"] != incoming["title"] or row.get("start_date") != incoming.get("start_date")))
+             and not (row["source_url"] == url and row["kind"] != incoming["kind"] and (key.startswith("club_session_") or other_id.startswith("club_session_"))))
             or (row["organizer_id"] == incoming["organizer_id"]
                 and row["title"].strip().casefold() == incoming["title"].strip().casefold()
                 and _activity_date(row) == opportunity_date)
         ) for other_id, row in existing.items()):
             continue
-        for field in ("description", "responsibilities", "time_commitment", "eligibility_note",
+        for field in ("description", "responsibilities", "eligibility_note",
                       "start_date_text", "end_date_text", "deadline_date_text"):
             incoming[field] = None
         if not organizers.get(organizer_id, {}).get("last_verified_at"):
@@ -186,7 +194,7 @@ def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, 
         now = datetime.now(timezone.utc)
     expired = {}
     for row in bundle["opportunities"]:
-        if not row["source_url"].startswith("https://www.instagram.com/p/"):
+        if not row["source_url"].startswith(("https://www.instagram.com/p/", "https://www.instagram.com/reel/", "https://www.instagram.com/tv/")):
             continue
         reason = expiration_reason(row, now)
         if not reason and row["kind"] == "ongoing_opportunity":

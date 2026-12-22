@@ -129,7 +129,10 @@ def _load_reviewable_drafts(include_auto: bool = False) -> list[dict]:
             if not source_is_current(DATA_DIR, opportunity):
                 continue
             triage_path = DATA_DIR / "triage" / path.name
-            if triage_path.exists():
+            from src.opportunities.extract import opportunity_variants
+            raw_path = DATA_DIR / f"{opportunity['source_post_id']}.json"
+            sessions = opportunity_variants(draft, _load_json(raw_path), DATA_DIR / "ocr") if raw_path.exists() else []
+            if triage_path.exists() and not sessions:
                 from src.opportunities.triage import assess
                 raw_path = DATA_DIR / f"{opportunity['source_post_id']}.json"
                 if not raw_path.exists():
@@ -145,7 +148,16 @@ def _load_reviewable_drafts(include_auto: bool = False) -> list[dict]:
                     and ledger.get("review_status") in {"approved", "rejected"}
                 ):
                     continue
-            drafts.append(draft)
+            if sessions:
+                from src.opportunities.temporal import expiration_reason
+                for session in sessions:
+                    item = session["opportunity"]
+                    session_ledger = OVERRIDES_DIR / f"{item['opportunity_id']}.json"
+                    if expiration_reason(item) or (session_ledger.exists() and _load_json(session_ledger).get("content_revision") == item["content_revision"] and _load_json(session_ledger).get("review_status") in {"approved", "rejected"}):
+                        continue
+                    drafts.append(session)
+            else:
+                drafts.append(draft)
     return drafts
 
 
@@ -247,7 +259,7 @@ def _preview_html(drafts: list[dict], output_dir: Path) -> str:
             origin = (
                 "Caption"
                 if item["source_part"] == "caption"
-                else f"Image {media_position}"
+                else f"Video {media_position}" if item["source_part"] == "video_ocr" else f"Image {media_position}"
             )
             evidence_rows.append(
                 "<li><strong>{}</strong> — {} <small>({})</small></li>".format(

@@ -16,8 +16,9 @@ from PIL import Image
 from src.opportunities.collect import DATA_DIR, parse_post_url, save_post_snapshot
 from src.opportunities.drafts import atomic_json, track_source
 from src.opportunities.runner import AccountCollectorUnavailable, run_account_checks
-from src.opportunities.scan import opportunity_relevance
-from src.opportunities.triage import VIDEO_WARNING, process_local_post, reprocess
+from src.opportunities.scan import opportunity_relevance, PROMOTION_TERMS, RETROSPECTIVE_TERMS
+from src.opportunities.content import exclusion_reason
+from src.opportunities.triage import VIDEO_GAP_WARNINGS, VIDEO_URL_MISSING, process_local_post, reprocess
 
 ROOT = DATA_DIR.parents[1]
 OCR_PYTHON = ROOT / ".venv-ocr" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -25,6 +26,8 @@ OCR_MODEL_DIR = ROOT / ".local" / "easyocr-models"
 DEFAULT_LOOKBACK_DAYS = 30
 DEFAULT_MAX_POSTS = 30
 MAX_MEDIA_BYTES = 20 * 1024 * 1024
+MAX_VIDEO_BYTES = 50 * 1024 * 1024
+OCR_PIPELINE_VERSION = "qr_v1"
 POST_FIELDS = "id,caption,timestamp,permalink,media_type"
 MEDIA_FIELDS = "media_url,children.limit(25){media_type,media_url}"
 RATE_LIMIT_CODES = {4, 17, 32, 613, 80002}
@@ -37,9 +40,9 @@ class MetaRequestError(RuntimeError):
         self.rate_limited = code in RATE_LIMIT_CODES or status == 429
 
 
-def _download_image(url, position, session):
+def _download_media(url, position, session, kind):
     record = {
-        "position": position, "type": "image", "source_url": None, "local_path": None,
+        "position": position, "type": kind, "source_url": None, "local_path": None,
         "sha256": None, "width": None, "height": None, "download_status": "failed",
     }
     parsed = urlparse(url or "")
@@ -50,18 +53,22 @@ def _download_image(url, position, session):
         return record
     try:
         with session.get(url, timeout=(5, 20), stream=True, allow_redirects=False) as response:
-            if response.status_code != 200 or not response.headers.get("Content-Type", "").lower().startswith("image/"):
+            if response.status_code != 200 or not response.headers.get("Content-Type", "").lower().startswith(kind + "/"):
                 return record
             content = bytearray()
             for chunk in response.iter_content(65536):
                 content.extend(chunk)
-                if len(content) > MAX_MEDIA_BYTES:
+                if len(content) > (MAX_VIDEO_BYTES if kind == "video" else MAX_MEDIA_BYTES):
                     return record
-        with Image.open(BytesIO(content)) as image:
-            width, height = image.size
-            image.verify()
+        if not content:
+            return record
+        width = height = None
+        if kind == "image":
+            with Image.open(BytesIO(content)) as image:
+                width, height = image.size
+                image.verify()
         digest = hashlib.sha256(content).hexdigest()
-        path = DATA_DIR / "media" / digest
+        path = DATA_DIR / "media" / (digest + ".mp4" if kind == "video" else digest)
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             path.write_bytes(content)
@@ -70,6 +77,14 @@ def _download_image(url, position, session):
     except (requests.RequestException, OSError, ValueError, Image.DecompressionBombError):
         pass
     return record
+
+
+def _download_image(url, position, session):
+    return _download_media(url, position, session, "image")
+
+
+def _download_video(url, position, session):
+    return _download_media(url, position, session, "video")
 
 
 class InstagramApiCollector:
@@ -126,12 +141,7 @@ class InstagramApiCollector:
 
     def _media(self, row):
         kind = row.get("media_type")
-        if kind == "VIDEO":
-            return [{
-                "position": 1, "type": "video", "source_url": None, "local_path": None,
-                "sha256": None, "width": None, "height": None, "download_status": "metadata_only",
-            }], [VIDEO_WARNING]
-        if kind == "IMAGE":
+        if kind in {"IMAGE", "VIDEO"}:
             media_rows = [row]
         elif kind == "CAROUSEL_ALBUM":
             children = row.get("children") or {}
@@ -145,15 +155,18 @@ class InstagramApiCollector:
         media = []
         for position, child in enumerate(media_rows, 1):
             if child.get("media_type") == "VIDEO":
-                media.append({
-                    "position": position, "type": "video", "source_url": None, "local_path": None,
-                    "sha256": None, "width": None, "height": None, "download_status": "metadata_only",
-                })
+                if child.get("media_url"):
+                    media.append(_download_video(child["media_url"], position, self.session))
+                else:
+                    media.append({
+                        "position": position, "type": "video", "source_url": None, "local_path": None,
+                        "sha256": None, "width": None, "height": None, "download_status": "metadata_only",
+                    })
             else:
                 media.append(_download_image(child.get("media_url"), position, self.session))
-        errors = [VIDEO_WARNING] if any(item["type"] == "video" for item in media) else []
+        errors = [VIDEO_URL_MISSING] if any(item["download_status"] == "metadata_only" for item in media) else []
         if any(item["download_status"] == "failed" for item in media):
-            errors.append("One or more API images could not be downloaded or decoded.")
+            errors.append("One or more API media files could not be downloaded or decoded.")
         return media, errors
 
     def _collect(self, account):
@@ -192,7 +205,9 @@ class InstagramApiCollector:
             if not isinstance(caption, str):
                 caption = None
             has_image = row.get("media_type") in {"IMAGE", "CAROUSEL_ALBUM"}
-            relevance = opportunity_relevance(caption, has_image)
+            relevance = opportunity_relevance(caption, has_image or row.get("media_type") == "VIDEO")
+            if row.get("media_type") in {"VIDEO", "CAROUSEL_ALBUM"} and relevance == "exclude" and not exclusion_reason(caption) and not any(term in (caption or "").casefold() for term in (*PROMOTION_TERMS, *RETROSPECTIVE_TERMS)):
+                relevance = "inspect_image"
             inventory.append({
                 "source_post_id": post_id, "source_url": permalink, "posted_at": posted_at.isoformat(),
                 "caption": caption, "media_type": row.get("media_type"), "relevance": relevance,
@@ -217,7 +232,7 @@ class InstagramApiCollector:
             if reusable:
                 post = {**current, "last_seen_at": stamp, "last_fetched_at": stamp}
             else:
-                if has_image:
+                if has_image or row.get("media_type") == "VIDEO":
                     if details is None:
                         detail = self._graph(f"{selector}{{media.limit({self.max_posts}){{id,{MEDIA_FIELDS}}}}}")
                         details = {item.get("id"): item for item in detail.get("media", {}).get("data", [])}
@@ -242,14 +257,14 @@ class InstagramApiCollector:
                 coverage_issues.add("incomplete_source")
                 continue
             version = track_source(DATA_DIR, post, revision)
-            if not reusable:
+            if not reusable or observed.get("ocr_pipeline_version") != OCR_PIPELINE_VERSION:
                 candidates.append((post, path, version, receipt, row.get("id")))
             elif observed.get("ocr_status") in {"empty", "low_confidence"}:
                 issue = "ocr_" + observed["ocr_status"]
                 if issue not in version.get("processing_issues", []):
                     version["processing_issues"] = [issue]
                     process_local_post(DATA_DIR, post, version=version)
-            if post["caption_status"] == "unavailable" or any(error != VIDEO_WARNING for error in post["errors"]):
+            if post["caption_status"] == "unavailable" or any(error not in VIDEO_GAP_WARNINGS for error in post["errors"]):
                 coverage_issues.add("incomplete_source")
         paths = {path for post, path, *_ in candidates if any(item["download_status"] == "downloaded" for item in post["media"])}
         ocr = _run_local_ocr(sorted(paths)) if paths else {}
@@ -266,7 +281,7 @@ class InstagramApiCollector:
                     coverage_issues.add("ocr_failed")
             process_local_post(DATA_DIR, post, version=version)
             if post["collection_status"] == "complete" and "ocr_failed_this_run" not in version.get("processing_issues", []):
-                atomic_json(receipt, {"graph_id": graph_id, "content_hash": post["content_hash"], "ocr_status": status})
+                atomic_json(receipt, {"graph_id": graph_id, "content_hash": post["content_hash"], "ocr_status": status, "ocr_pipeline_version": OCR_PIPELINE_VERSION})
         if self.post_id and not matched_target:
             return {"status": "partial", "coverage_status": "partial", "discovered_count": len(feed["data"]),
                     "collected_count": 0, "error": "Requested post was absent from the returned API page."}

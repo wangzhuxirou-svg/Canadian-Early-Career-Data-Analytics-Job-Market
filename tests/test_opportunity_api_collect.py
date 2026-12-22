@@ -55,7 +55,11 @@ def test_api_reuses_unchanged_poster_and_stops_at_usage_threshold(monkeypatch, t
 
     monkeypatch.setattr(api_collect, "_download_image", download)
     monkeypatch.setattr(api_collect, "process_local_post", process)
-    monkeypatch.setattr(api_collect, "_run_local_ocr", lambda paths: {str(path): {"status": ocr_status} for path in paths})
+    ocr_runs = []
+    def run_ocr(paths):
+        ocr_runs.append(paths)
+        return {str(path): {"status": ocr_status} for path in paths}
+    monkeypatch.setattr(api_collect, "_run_local_ocr", run_ocr)
     monkeypatch.setattr(api_collect, "reprocess", lambda _: {"counts": {}})
     state = OpportunityState(tmp_path / "state.sqlite3")
     collector = api_collect.InstagramApiCollector(state, SimpleNamespace(get=get), 30, 12)
@@ -66,7 +70,32 @@ def test_api_reuses_unchanged_poster_and_stops_at_usage_threshold(monkeypatch, t
     assert len(calls) == 3 and len(poster_downloads) == 1
     version = json.loads((data_dir / "draft_versions" / "workshop.json").read_text())
     assert version["processing_issues"] == ([] if ocr_status == "complete" else [f"ocr_{ocr_status}"])
+    receipt = data_dir / "api-observations" / "workshop.json"
+    old = json.loads(receipt.read_text())
+    old.pop("ocr_pipeline_version")
+    atomic_json(receipt, old)
+    assert run_account_checks(collector, [account], state=state)["status"] == "complete"
+    assert len(calls) == 4 and len(poster_downloads) == 1 and len(ocr_runs) == 2
+    assert json.loads(receipt.read_text())["ocr_pipeline_version"] == api_collect.OCR_PIPELINE_VERSION
     collector.usage = 80
     stopped = run_account_checks(collector, [account, account], state=state)
     assert stopped["results"][0]["status"] == "blocked"
-    assert len(stopped["results"]) == 1 and len(calls) == 3
+    assert len(stopped["results"]) == 1 and len(calls) == 4
+
+
+def test_video_media_download_and_carousel(monkeypatch):
+    collector = object.__new__(api_collect.InstagramApiCollector)
+    collector.session = object()
+    calls = []
+    def download(url, position, session):
+        calls.append((url, position))
+        return {"type": "video", "download_status": "downloaded"}
+    monkeypatch.setattr(api_collect, "_download_video", download)
+    row = {"media_type": "VIDEO", "media_url": "https://test.cdninstagram.com/clip"}
+    media, errors = collector._media(row)
+    assert media[0]["download_status"] == "downloaded"
+    assert not errors
+    media, errors = collector._media({"media_type": "CAROUSEL_ALBUM", "children": {"data": [row, {"media_type": "VIDEO"}]}})
+    assert calls == [(row["media_url"], 1), (row["media_url"], 1)]
+    assert media[1]["download_status"] == "metadata_only"
+    assert errors == [api_collect.VIDEO_URL_MISSING]

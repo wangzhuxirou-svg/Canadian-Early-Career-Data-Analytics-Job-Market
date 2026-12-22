@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -79,11 +80,16 @@ def identity_keys(draft: dict, raw: dict) -> set[str]:
     text += " " + " ".join(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tag) for tag in re.findall(r"#([A-Za-z][A-Za-z0-9]+)", text))
     acronyms = [(name, year) for name, year in re.findall(r"\b([A-Z]{3,12})\s*(20\d{2})\b", text)
                 if name not in {"UTSC", "UOFT", "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER", "SUMMER", "WINTER", "FALL", "SPRING"}]
-    if acronyms:
-        return {f"named:{name.casefold()}:{year}" for name, year in acronyms}
-    keys = set()
-    title = draft["opportunity"]["title"].casefold()
-    if draft["opportunity"].get("start_date") and len(title.split()) >= 3:
+    keys = {f"named:{name.casefold()}:{year}" for name, year in acronyms}
+    for match in re.finditer(r"\b(?:DevFest Toronto(?: 20\d{2})?|InnovAIte(?: 20\d{2})?|Invitationals|Specialist Summit|Network with Confidence|(?:Quant & )?Finance Pathways)\b", text, re.I):
+        name = re.sub(r"\s+20\d{2}$", "", match.group(0).casefold())
+        keys.add("named:" + name.replace("quant & ", ""))
+    title = "".join(c for c in unicodedata.normalize("NFKD", draft["opportunity"]["title"].casefold()) if not unicodedata.combining(c))
+    title = re.sub(r"\bcoasters\b", "coaster", title)
+    title = re.sub(r"\bmix (?:&|n[’']?|and) mingle\b", "mix and mingle", title)
+    title = re.sub(r"\b(?:diy keychain|keychain making) workshop\b", "keychain workshop", title)
+    title = re.sub(r"\buniversity & beyond(?: conference)?\b", "university and beyond conference", title)
+    if draft["opportunity"].get("start_date") and (len(title.split()) >= 3 or title == "cafe destresso" or title == "volunteer fair"):
         keys.add("exact-title:" + title)
     for match in re.finditer(r"\b([A-Z]{2,8})[’']?s\b.{0,25}\bmentorship program\b", text, re.I):
         keys.add("named:" + match.group(1).lower() + " mentorship program")
@@ -109,13 +115,24 @@ def event_speaker_call(draft, raw):
         raw.get("caption_raw") or "", re.I))
 
 
+def _normalized_location(value):
+    return re.sub(r"\b([a-z]{2,3})[ -]*(\d{2,4}[a-z]?)\b", r"\1\2", value.casefold().strip()).removesuffix(", utsc")
+
+
 def compatible(group, item):
     draft, raw = item
     opportunity = draft["opportunity"]
     for previous, prior_raw in group:
         prior = previous["opportunity"]
         if prior["organizer_id"] != opportunity["organizer_id"]:
-            return False
+            # Only identical dated titles with matching venues qualify across organizers.
+            if not (prior.get("start_date") and prior["start_date"] == opportunity.get("start_date")
+                    and any(key.startswith("exact-title:") for key in identity_keys(previous, prior_raw) & identity_keys(draft, raw))
+                    and prior.get("location") and _normalized_location(prior["location"]) == _normalized_location(opportunity.get("location") or "")):
+                return False
+        if any(re.search(r"\b(?:group commute|commute rsvp|commute together)\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw)):
+            if not all(re.search(r"\b(?:group commute|commute together)\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw)):
+                return False
         if prior["kind"] != opportunity["kind"]:
             if not ((prior["kind"] == "event" and event_speaker_call(draft, raw)) or
                     (opportunity["kind"] == "event" and event_speaker_call(previous, prior_raw))):
@@ -127,6 +144,10 @@ def compatible(group, item):
                 return False
         if prior.get("start_date") and opportunity.get("start_date") and prior["start_date"] != opportunity["start_date"]:
             return False
+        if (prior.get("start_at") and prior.get("end_at") and opportunity.get("start_at") and opportunity.get("end_at")
+                and (prior["end_at"] <= opportunity["start_at"] or opportunity["end_at"] <= prior["start_at"])
+                and not re.search(r"\b(?:updated time|correction|rescheduled)\b", raw.get("caption_raw") or "", re.I)):
+            return False
         if not identity_keys(previous, prior_raw) & identity_keys(draft, raw):
             return False
         years = lambda text: set(re.findall(r"\b20\d{2}\b", text or ""))
@@ -136,7 +157,12 @@ def compatible(group, item):
         # Preserve separate recurring sessions even when a common series name matches.
         session = lambda text: set(re.findall(r"\b(?:week|session|part|day)\s*(\d+)\b", text or "", re.I))
         a, b = session(prior_raw.get("caption_raw")), session(raw.get("caption_raw"))
-        if a and b and a != b:
+        fair_exhibitors = (prior.get("start_date") and prior["start_date"] == opportunity.get("start_date")
+                           and all(re.search(r"\bget experience fair\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw))
+                           and any(re.search(r"\bmeet the exhibitors\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw)))
+        speaker_intros = (prior.get("start_date") and prior["start_date"] == opportunity.get("start_date")
+                          and all(re.search(r"\b(?:guest speakers|meet the speakers|club introduction)\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw)))
+        if a and b and a != b and not (fair_exhibitors or speaker_intros):
             return False
         if a != b and (a or b) and not (prior.get("start_date") and prior["start_date"] == opportunity.get("start_date")):
             return False
@@ -224,6 +250,8 @@ def consolidate(data_dir: Path, drafts: list[tuple[dict, dict]]):
 
 
 def display_draft(data_dir: Path, draft: dict) -> dict:
+    if draft["opportunity"]["opportunity_id"].startswith("club_session_"):
+        return draft
     path = data_dir / "event_groups" / f"{draft['opportunity']['source_post_id']}.json"
     if path.exists():
         group = json.loads(path.read_text(encoding="utf-8"))

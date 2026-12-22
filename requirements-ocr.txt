@@ -1,1 +1,2 @@
 easyocr
+opencv-python-headless

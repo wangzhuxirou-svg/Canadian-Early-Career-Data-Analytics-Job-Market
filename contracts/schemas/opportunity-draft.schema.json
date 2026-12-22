@@ -33,7 +33,7 @@
             ]
           },
           "evidence_text": { "type": "string", "minLength": 1 },
-          "source_part": { "type": "string", "enum": ["caption", "image_ocr"] },
+          "source_part": { "type": "string", "enum": ["caption", "image_ocr", "video_ocr"] },
           "media_position": { "type": ["integer", "null"], "minimum": 1 },
           "rule_id": { "type": "string", "minLength": 1 }
         }

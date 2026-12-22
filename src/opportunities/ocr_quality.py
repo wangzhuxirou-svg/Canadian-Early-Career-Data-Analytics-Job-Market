@@ -14,9 +14,11 @@ def normalize_date_spacing(text: str) -> str:
     """Repair spacing/punctuation only, never substitute guessed digit/letter glyphs."""
     text = re.sub(r"\bBY(?=" + MONTH + r"\d)", "BY ", text, flags=re.I)
     text = re.sub(r"\b(" + MONTH + r")(?=\d)", r"\1 ", text, flags=re.I)
+    text = re.sub(r"\b(" + MONTH + r")\s*[:;]\s*(?=\d{1,2}\b|\d{1,2}(?:ST|ND|RD|TH)\b)", r"\1 ", text, flags=re.I)
     text = re.sub(r"(\d(?:ST|ND|RD|TH))(?=AT(?:\d|\b))", r"\1 ", text, flags=re.I)
     text = re.sub(r"(?<=\d)(?=AT\d)", " ", text, flags=re.I)
     text = re.sub(r"\bAT(?=\d)", "AT ", text, flags=re.I)
+    text = re.sub(r"(?<![\d.])(\d{1,2})\.(\d{2})(?=\s*(?:[AP]M\b|[-–—]\s*\d{1,2}(?:[.:]\d{2})?\s*[AP]M\b))",r"\1:\2",text,flags=re.I)
     def clock(match):
         digits, meridiem = match.group(1), match.group(2)
         hour, minute = int(digits[:-2]), int(digits[-2:])
@@ -37,7 +39,13 @@ def critical_row(text):
 
 
 def critical_date_row(text):
-    return critical_row(text) and bool(re.search(MONTH + r"\s*\d", normalize_date_spacing(text), re.I))
+    normalized = normalize_date_spacing(text)
+    labeled = re.search(r"\b(?:date|deadline|when)\s*:", normalized, re.I)
+    date_like = re.search(MONTH + r"\s*(?:\d|[ILHOZSB]{1,2}(?:ST|ND|RD|TH)\b)", normalized, re.I)
+    labeled_ambiguous = labeled and re.search(MONTH + r"\s+[0-9ILHOZSB]{1,3}\b", normalized, re.I)
+    ambiguous_ordinal = re.search(MONTH + r"\s+[0-9ILHOZSB]{1,2}(?:ST|ND|RD|TH)\b", normalized, re.I)
+    return bool(((critical_row(text) or labeled) and (date_like or labeled_ambiguous))
+                or (ambiguous_ordinal and date_signature(normalized) is None))
 
 
 def _bounds(box):
@@ -129,9 +137,14 @@ def _recover_date_line(image, box, reader):
     day, day_confidence = read_word(words[month_index + 1], "0123456789")
     if not re.fullmatch(r"\d{1,2}", day) or not 1 <= int(day) <= 31 or day_confidence < 0.85:
         return None
-    text = f"BY {month} {int(day)}"
+    original = box["text"]
+    if critical_row(original):
+        prefix = "BY "
+    else:
+        prefix = "DATE: "
+    text = f"{prefix}{month} {int(day)}"
     confidence = min(month_confidence, day_confidence)
-    if month_index + 2 < len(words) and re.search(r"[AP]M[.!]?$", box["text"].strip(), re.I):
+    if prefix == "BY " and month_index + 2 < len(words) and re.search(r"[AP]M[.!]?$", box["text"].strip(), re.I):
         clock, clock_confidence = read_word(words[-1], "0123456789APM:")
         clock = normalize_date_spacing(clock)
         if re.fullmatch(r"(?:1[0-2]|[1-9])(?::[0-5]\d)?[AP]M", clock, re.I) and clock_confidence >= 0.85:

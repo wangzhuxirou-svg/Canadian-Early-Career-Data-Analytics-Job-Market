@@ -17,7 +17,11 @@ POLICY_VERSION = "opportunity_triage_v2"
 ZONE = ZoneInfo("America/Toronto")
 RELATIVE_DATE = re.compile(r"\b(?:next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|weekend)|today|tonight|tomorrow|this (?:week|weekend)|\d+\s+(?:days?|hours?) left)\b", re.I)
 VIDEO_WARNING = "Video content is metadata-only; video downloading is not implemented."
+VIDEO_URL_MISSING = "Meta did not return a video media URL."
+VIDEO_GAP_WARNINGS = {VIDEO_WARNING, VIDEO_URL_MISSING}
 REASON_LABELS = {
+    "qr_registration_url_needs_confirmation": "二维码报名网址尚需人工核对",
+    "video_text_needs_confirmation": "视频画面文字尚未确认",
     "internal_club_meeting": "社团内部成员会议，不属于公开学习或参加机会",
     "current_human_approval": "当前版本已经人工批准",
     "human_rejected": "当前版本已被人工排除",
@@ -97,7 +101,10 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     # caption is missing. Non-actionable text remains excluded, not incomplete.
     meeting_heading = re.search(r"\b(?:(?:annual|yearly)\s+)?general\s+meeting\b", " ".join(text.split()), re.I)
     if opportunity_relevance(text, False) == "exclude" and not meeting_heading:
-        decision.update(decision="excluded", reasons=["no_actionable_opportunity"])
+        if any(media.get("type") == "video" for media in raw.get("media", [])) and not any(part["source_part"] == "video_ocr" for part in _source_parts(raw, data_dir / "ocr")):
+            reasons.append("video_text_needs_confirmation")
+        else:
+            decision.update(decision="excluded", reasons=["no_actionable_opportunity"])
         return decision
     from src.opportunities.temporal import expiration_reason
     expired = expiration_reason(opportunity, now)
@@ -138,8 +145,10 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
         warnings.append("missing_location_or_online_format")
     # The official source post is an acceptable entry point for link-in-bio;
     # never fabricate a direct registration URL.
-    if not opportunity.get("registration_url") and not re.search(r"link in (?:our |the )?bio|drop[ -]?ins? (?:are )?(?:welcome|allowed)|no registration (?:is )?required|registration is not required|no booking required|walk[ -]?ins?", text, re.I):
+    if not opportunity.get("registration_url") and not re.search(r"link in (?:our |the )?bio|link is in (?:our |the )?bio|(?:submit|send|email)[^.!?\n]{0,100}\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:scan|use) (?:the )?QR(?: code)?|RSVP in (?:the |our )?poll|join (?:the |our )?Discord server|drop[ -]?ins? (?:are )?(?:welcome|allowed)|no registration (?:is )?required|registration is not required|no booking required|walk[ -]?ins?", text, re.I):
         warnings.append("unclear_participation_route")
+    if any(item["field"] == "registration_url" and item["rule_id"] == "registration_url.decoded_qr" for item in draft["evidence"]):
+        reasons.append("qr_registration_url_needs_confirmation")
     url = opportunity.get("registration_url")
     if url and (urlparse(url).scheme not in {"https", "http"} or not urlparse(url).hostname):
         reasons.append("unsafe_registration_url")
@@ -160,20 +169,21 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
         reasons.append("caption_unavailable")
     caption_skills = {skill for item in draft["evidence"] if item["field"] == "skill_ids"
                       and item["source_part"] == "caption" for skill in item["candidate_value"]}
+    if opportunity.get("ccr_status") != "not_stated" and not any(item["field"] == "ccr_status" and item["source_part"] == "caption" for item in draft["evidence"]):
+        warnings.append("ccr_needs_caption_confirmation")
     if set(opportunity["skill_ids"]) - caption_skills:
         warnings.append("skills_need_caption_confirmation")
     errors = raw.get("errors", [])
     video_only_gap = bool(raw.get("media")) and all(item.get("type") == "video" for item in raw["media"])
-    if raw.get("collection_status") != "complete" and not (video_only_gap and errors and all(error == VIDEO_WARNING for error in errors)):
+    if raw.get("collection_status") != "complete" and not (video_only_gap and errors and all(error in VIDEO_GAP_WARNINGS for error in errors)):
         warnings.append("unresolved_collection_gap")
     for media in raw.get("media", []):
-        if media.get("type") != "image":
+        if media.get("type") not in {"image", "video"}:
             continue
         results = [json.loads(path.read_text(encoding="utf-8")) for path in (data_dir / "ocr").glob("*.json")]
         matching = [result for result in results if result.get("image_hash") == media.get("sha256")]
         if media.get("download_status") != "downloaded" or not matching or max(matching, key=lambda result: result.get("processed_at", "")).get("status") != "success":
-            warnings.append("unresolved_image_text")
-            break
+            warnings.append("video_text_needs_confirmation" if media.get("type") == "video" else "unresolved_image_text")
     try:
         fetched = max(datetime.fromisoformat(source["last_fetched_at"].replace("Z", "+00:00")) for source in sources)
         if now - fetched > timedelta(days=3) or fetched - now > timedelta(minutes=5):
@@ -210,7 +220,9 @@ def process_local_post(data_dir: Path, raw: dict, now=None, revision=None, versi
     draft = build_draft(raw, data_dir / "ocr")
     if draft is None:
         draft = _excluded_draft(raw, "no_actionable_opportunity")
-        if not (raw.get("caption_raw") or "").strip():
+        has_video = any(item.get("type") == "video" for item in raw.get("media", []))
+        video_text = any(part["source_part"] == "video_ocr" for part in _source_parts(raw, data_dir / "ocr"))
+        if not (raw.get("caption_raw") or "").strip() or (has_video and not video_text):
             draft["exclusion_reason"] = None
             draft["opportunity"]["title"] = "Unclassified post (needs evidence)"
     store_draft(data_dir, raw, draft, version)
@@ -302,6 +314,8 @@ def reprocess(data_dir: Path = DATA_DIR, now=None) -> dict:
 def candidate_projection(draft: dict) -> dict:
     """Optional OCR-only tags must not turn into asserted recommendation skills."""
     opportunity = {**draft["opportunity"], "change_pending": False}
+    if opportunity.get("ccr_status") != "not_stated" and not any(item["field"] == "ccr_status" and item["source_part"] == "caption" for item in draft["evidence"]):
+        opportunity["ccr_status"] = "not_stated"
     for field in ("skill_ids", "activity_type_ids", "topic_ids"):
         supported = set()
         for item in draft["evidence"]:
