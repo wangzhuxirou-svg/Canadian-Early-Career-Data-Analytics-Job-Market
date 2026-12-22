@@ -31,7 +31,7 @@ EVENT_TERMS = (
     "lab tour", "graduate school expo", "grad school expo", "game night",
     "information session", "industry spotlight", "industry exploration", "job shadowing",
     "academic advising", "career advising", "career circle", "office hours", "student support",
-    "scholarship", "professional connections", "pursuing further education", "resource roulette",
+    "scholarship", "professional connections", "poster presentations", "work term presentations", "pursuing further education", "resource roulette",
 )
 PROMOTION_TERMS = (
     "discount", "off at", "% off", "promo code", "special offer",

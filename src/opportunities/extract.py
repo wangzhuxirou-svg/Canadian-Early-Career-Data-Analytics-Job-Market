@@ -75,7 +75,7 @@ OPPORTUNITY_TERMS = (
     "information session", "industry spotlight", "industry exploration", "career exploration",
     "job shadowing", "academic advising", "career advising", "career circle", "office hours",
     "student support", "study skills support", "career support", "scholarship", "professional connections",
-    "pursuing further education", "networking opportunity", "in the field", "resource roulette",
+    "poster presentations", "work term presentations", "pursuing further education", "networking opportunity", "in the field", "resource roulette",
 )
 MEETING_TITLE_PATTERN = re.compile(
     r"\b(?:(?:yearly|annual)\s+)?general\s+meeting\b|\b(?:EDI\s+)?Town\s+Hall(?:\s+meeting)?\b",
@@ -243,6 +243,7 @@ def _date_candidates(parts: list[dict], field_name: str, labels: tuple[str, ...]
 COURSE_SESSION_LINE = re.compile(r"^[^\w\n]*(?P<course>[A-Z]{3}[A-Z0-9]\d{2})\s*:\s*(?P<schedule>.+)$")
 COURSE_SESSION_HEADING = re.compile(r"^[^\w\n]*(?P<course>[A-Z]{3}[A-Z0-9]\d{2})\s*[-–—]\s+\S")
 COURSE_PIPE_SESSION = re.compile(r"^[^|]*?\b(?P<course>[A-Z]{3}[A-Z0-9]\d{2})\b[^|]*\|\s*(?P<schedule>.+)$")
+DATE_NAMED_SESSION = re.compile(r"^[^\w\n]*(?P<date>[^:]+):\s*(?P<title>[^\n]+)$")
 DATE_FIRST_SESSION = re.compile(r"^[^\w\n]*(?P<date>[^|]+?)\s*\|\s*(?P<clock>.+?)\s*:\s+(?P<title>\S.*)$")
 
 
@@ -252,7 +253,7 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
     parent = draft["opportunity"]
     is_review = re.search(r"\b(?:exam review|study sessions?|review sessions?|review seminars?)\b", caption, re.I)
     is_workshop = re.search(r"\b(?:upcoming|following) workshops\b", caption, re.I)
-    is_series = re.search(r"\b(?:week|schedule|programme|program)\b", caption, re.I)
+    is_series = re.search(r"\b(?:week|schedule|programme|program|poster presentations|session dates)\b", caption, re.I)
     if (parent["kind"] != "event" or parent.get("start_date") or parent.get("deadline_date")
             or not (is_review or is_workshop or is_series)):
         return []
@@ -262,6 +263,7 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
         match = (COURSE_SESSION_LINE.match(line) or COURSE_PIPE_SESSION.match(line)) if is_review else None
         heading = COURSE_SESSION_HEADING.match(line) if is_review else None
         date_first = DATE_FIRST_SESSION.match(line) if is_series else None
+        date_named = DATE_NAMED_SESSION.match(line) if is_series and re.search(r"\bposter presentations\b", caption, re.I) else None
         next_line_is_date = index + 1 < len(lines) and re.match(r"^(?:📅|📆|Date:)", lines[index + 1], re.I)
         if match or heading:
             course = (match or heading)["course"]
@@ -274,6 +276,9 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
                 return []
         elif date_first and (DATE_PATTERN.fullmatch(date_first["date"]) or SHORT_DATE_PATTERN.fullmatch(date_first["date"])):
             title, date_line, clock_line = date_first["title"], date_first["date"], date_first["clock"]
+        elif date_named and (DATE_PATTERN.fullmatch(date_named["date"]) or SHORT_DATE_PATTERN.fullmatch(date_named["date"])):
+            title = f"Work Term Poster Presentations — {date_named['title']}"
+            date_line = clock_line = date_named["date"]
         elif is_workshop and next_line_is_date:
             title = re.sub(r"^[^\w]+", "", line)
             if not 3 <= len(title.split()) <= 9 or re.search(r"[.!?]$|\b(?:register|apply|sign up|deadline)\b", title, re.I):
@@ -290,10 +295,10 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
             times = clock_range(clock_line, day)
         except ValueError:
             return []
-        all_day = bool(date_first and re.fullmatch(r"all[ -]day", clock_line, re.I))
+        all_day = bool(date_named or (date_first and re.fullmatch(r"all[ -]day", clock_line, re.I)))
         if not times and not all_day:
             return []
-        label = course if match or heading else title.casefold()
+        label = course if match or heading else f"{title.casefold()}:{day}" if date_named else title.casefold()
         key = hashlib.sha256(f"{parent['opportunity_id']}:{label}".encode()).hexdigest()[:20]
         opportunity = {
             **parent, "opportunity_id": f"club_session_{key}", "title": title,
@@ -302,7 +307,7 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
             "date_precision": "date" if all_day else "datetime",
             "start_precision": "date" if all_day else "datetime",
             "end_precision": "date" if all_day else "datetime",
-            "start_date_text": date_line, "end_date_text": clock_line,
+            "start_date_text": date_line, "end_date_text": date_line if date_named else clock_line,
         }
         fields = ("title", "start_date", "end_date", "start_at", "end_at")
         evidence = [item for item in draft["evidence"] if item["field"] not in fields]

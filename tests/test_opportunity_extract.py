@@ -393,3 +393,13 @@ def test_student_support_and_career_activity_examples(tmp_path):
         assert draft["opportunity"]["start_date"] == start, caption
         assert draft["opportunity"]["deadline_date"] == deadline, caption
         _validate_draft(draft)
+
+
+def test_work_term_poster_presentations_keep_repeated_topics_and_dates(tmp_path):
+    raw = _raw_post("Join our Virtual Work Term Poster Presentations.\nDates:\n• Jan 7: Physical Science\n• Jan 13: Physical Science\n• Jan 18: Molecular Biology\nMeeting links in Compass Calendar")
+    raw["posted_at"] = "2026-12-12T12:00:00Z"
+    sessions = split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
+    assert [item["opportunity"]["start_date"] for item in sessions] == ["2027-01-07", "2027-01-13", "2027-01-18"]
+    assert len({item["opportunity"]["opportunity_id"] for item in sessions}) == 3
+    for item in sessions:
+        _validate_draft(item)
