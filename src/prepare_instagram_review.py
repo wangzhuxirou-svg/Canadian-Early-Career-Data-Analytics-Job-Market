@@ -167,11 +167,16 @@ def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, 
     if manifest["dataset_version"] != pin["datasetVersion"]:
         raise ValueError("Baseline version differs from the production pin")
 
+    live_clock = now is None
     now = now or datetime.now(timezone.utc)
     evidence = read_json(baseline / RELEASE_EVIDENCE)
     records = read_json(baseline / "dataset_provenance.json")["datasets"]["opportunities"]["records"]
     changes = merge_instagram_activities(bundle, records, evidence, instagram_state,
                                         output / "instagram", review_ref, now)
+    # Reprocessing creates fresh verification evidence. Stamp the package after
+    # that work and recheck expiry against the actual completion time.
+    if live_clock:
+        now = datetime.now(timezone.utc)
     expired = {}
     for row in bundle["opportunities"]:
         if not row["source_url"].startswith("https://www.instagram.com/p/"):

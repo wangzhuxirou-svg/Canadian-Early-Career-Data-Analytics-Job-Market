@@ -403,3 +403,12 @@ def test_work_term_poster_presentations_keep_repeated_topics_and_dates(tmp_path)
     assert len({item["opportunity"]["opportunity_id"] for item in sessions}) == 3
     for item in sessions:
         _validate_draft(item)
+
+
+def test_connection_club_cohorts_preserve_start_and_end_dates(tmp_path):
+    raw = _raw_post("Sign up for our 4-week Connection Clubs.\nConnection Club Offerings:\nJanuary (Thursdays, Jan 7 - Jan 28 from 1-2pm)\nFebruary (Wednesdays, Feb 3 - Mar 3 from 3-4pm, excluding Feb 17)\nMarch (Mondays, Mar 8 - Mar 29 from 1-2pm)")
+    raw["posted_at"] = "2026-12-01T12:00:00Z"
+    sessions = split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
+    assert [(item["opportunity"]["start_date"], item["opportunity"]["end_date"]) for item in sessions] == [("2027-01-07", "2027-01-28"), ("2027-02-03", "2027-03-03"), ("2027-03-08", "2027-03-29")]
+    for item in sessions:
+        _validate_draft(item)
