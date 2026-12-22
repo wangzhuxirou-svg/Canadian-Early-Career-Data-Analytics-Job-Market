@@ -73,7 +73,7 @@ OPPORTUNITY_TERMS = (
     "review session", "exam review", "networking", "sign up", "sign-up",
     "lab tour", "graduate school expo", "grad school expo", "game night", "rsvp", "bring your questions",
     "information session", "industry spotlight", "industry exploration", "career exploration",
-    "job shadowing", "academic advising", "career advising", "career circle", "office hours",
+    "job shadowing", "academic advising", "career advising", "career circle", "connection clubs", "office hours",
     "student support", "study skills support", "career support", "scholarship", "professional connections",
     "poster presentations", "work term presentations", "pursuing further education", "networking opportunity", "in the field", "resource roulette",
 )
@@ -253,11 +253,38 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
     parent = draft["opportunity"]
     is_review = re.search(r"\b(?:exam review|study sessions?|review sessions?|review seminars?)\b", caption, re.I)
     is_workshop = re.search(r"\b(?:upcoming|following) workshops\b", caption, re.I)
-    is_series = re.search(r"\b(?:week|schedule|programme|program|poster presentations|session dates)\b", caption, re.I)
+    is_series = re.search(r"\b(?:week|schedule|programme|program|poster presentations|session dates|connection club offerings)\b", caption, re.I)
     if (parent["kind"] != "event" or parent.get("start_date") or parent.get("deadline_date")
             or not (is_review or is_workshop or is_series)):
         return []
     sessions = []
+    if re.search(r"\bconnection club offerings\s*:", caption, re.I):
+        for line in caption.splitlines():
+            match = re.match(r"^\s*(January|February|March|April|May|June|July|August|September|October|November|December)\s*\((.+)\)\s*$", line, re.I)
+            if not match:
+                continue
+            part = {"text": match[2], "source_part": "caption", "media_position": None}
+            dates = _date_candidates([part], "start", (), raw.get("posted_at"))
+            if len(dates) < 2:
+                return []
+            start, end = dates[0][0], dates[1][0]
+            if end <= start:
+                return []
+            title = f"Connection Club — {match[1]}"
+            key = hashlib.sha256(f"{parent['opportunity_id']}:{start}".encode()).hexdigest()[:20]
+            opportunity = {**parent, "opportunity_id": f"club_session_{key}", "title": title,
+                           "start_date": start, "end_date": end, "start_at": None, "end_at": None,
+                           "date_precision": "date", "start_precision": "date", "end_precision": "date",
+                           "start_date_text": line.strip(), "end_date_text": line.strip()}
+            fields = ("title", "start_date", "end_date", "start_at", "end_at")
+            evidence = [item for item in draft["evidence"] if item["field"] not in fields]
+            evidence.extend({"field": field, "candidate_value": opportunity[field], "evidence_text": line.strip(),
+                             "source_part": "caption", "media_position": None, "rule_id": "event.cohort_schedule"}
+                            for field in fields if opportunity[field] is not None)
+            sessions.append({**draft, "opportunity": opportunity, "evidence": evidence,
+                             "conflicts": [item for item in draft["conflicts"] if item != "Multiple distinct event dates were found; start date left unset."],
+                             "missing_fields": [field for field in draft["missing_fields"] if field != "start_date"]})
+        return sessions if len(sessions) > 1 else []
     lines = [line.strip() for line in caption.splitlines() if line.strip()]
     for index, line in enumerate(lines):
         match = (COURSE_SESSION_LINE.match(line) or COURSE_PIPE_SESSION.match(line)) if is_review else None
