@@ -39,7 +39,7 @@ PROMOTION_TERMS = (
 )
 MONTH_DAY_PATTERN = re.compile(
     r"\b(?P<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
-    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
+    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|"
     r"nov(?:ember)?|dec(?:ember)?)\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?"
     r"(?:,?\s+(?P<year>20\d{2}))?\b",
     re.IGNORECASE,
@@ -48,7 +48,7 @@ DAY_MONTH_PATTERN = re.compile(
     r"\b(?P<day>\d{1,2})(?:st|nd|rd|th)?[ \t]*"
     r"(?:\r?\n[ \t]*[^\r\n]*){1,2}\r?\n[ \t]*\b"
     r"(?P<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
-    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
+    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|"
     r"nov(?:ember)?|dec(?:ember)?)\b(?:,?\s+(?P<year>20\d{2}))?",
     re.IGNORECASE,
 )
@@ -70,7 +70,7 @@ RETROSPECTIVE_TERMS = (
 )
 DATE_SIGNAL = re.compile(
     r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
-    r"jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|"
+    r"jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|"
     r"dec(?:ember)?)\s+\d{1,2}\b|\b20\d{2}-\d{2}-\d{2}\b",
     re.IGNORECASE,
 )

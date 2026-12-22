@@ -42,14 +42,14 @@ TOPIC_RULES = {
 SKILL_CATALOG = {**TECHNICAL_SKILLS_KEYWORDS, **SOFT_SKILL_KEYWORDS}
 DATE_PATTERN = re.compile(
     r"\b(?:"
-    r"(?P<month>Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+    r"(?P<month>Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
     r"\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?[,]?\s+(?P<year>20\d{2})"
     r"|(?P<iso_year>20\d{2})-(?P<iso_month>\d{2})-(?P<iso_day>\d{2})"
     r")\b",
     re.IGNORECASE,
 )
 SHORT_DATE_PATTERN = re.compile(
-    r"\b(?P<month>Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?\b", re.I
+    r"\b(?P<month>Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?\b", re.I
 )
 URL_PATTERN = re.compile(r"(?:https?://|(?<![\w@./])uoft\.me/)[^\s<>\"')\]]+", re.IGNORECASE)
 REGISTRATION_REQUEST_PATTERN = re.compile(
@@ -155,7 +155,7 @@ def _date_candidates(parts: list[dict], field_name: str, labels: tuple[str, ...]
         if part["source_part"] == "image_ocr":
             from src.opportunities.ocr_quality import normalize_date_spacing
             date_text = normalize_date_spacing(date_text)
-            date_text = re.sub(r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*\n\s*(\d{1,2})\b", r"\1 \2", date_text, flags=re.I)
+            date_text = re.sub(r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*\n\s*(\d{1,2})\b", r"\1 \2", date_text, flags=re.I)
         lines = date_text.splitlines()
         for index, line in enumerate(lines):
             lowered = line.casefold()
@@ -258,6 +258,25 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
             or not (is_review or is_workshop or is_series)):
         return []
     sessions = []
+    # A named sequential series is one enrolment spanning its stated sessions.
+    series = re.search(r"\bSession dates\s*:\s*([^\n]+)", caption, re.I)
+    if series and re.search(r"\b(?:interactive series|part series|part interactive series)\b", caption, re.I):
+        part = {"text": series[1], "source_part": "caption", "media_position": None}
+        dates = _date_candidates([part], "start", (), raw.get("posted_at"))
+        if len(dates) >= 2 and [item[0] for item in dates] == sorted(item[0] for item in dates):
+            start, end = dates[0][0], dates[-1][0]
+            opportunity = {**parent, "start_date": start, "end_date": end,
+                           "start_at": None, "end_at": None, "date_precision": "date",
+                           "start_precision": "date", "end_precision": "date",
+                           "start_date_text": series[0], "end_date_text": series[0]}
+            fields = ("start_date", "end_date", "start_at", "end_at")
+            evidence = [item for item in draft["evidence"] if item["field"] not in fields]
+            evidence.extend({"field": field, "candidate_value": opportunity[field], "evidence_text": series[0],
+                             "source_part": "caption", "media_position": None, "rule_id": "event.series_schedule"}
+                            for field in ("start_date", "end_date"))
+            return [{**draft, "opportunity": opportunity, "evidence": evidence,
+                     "conflicts": [item for item in draft["conflicts"] if item != "Multiple distinct event dates were found; start date left unset."],
+                     "missing_fields": [field for field in draft["missing_fields"] if field != "start_date"]}]
     if re.search(r"\bconnection club offerings\s*:", caption, re.I):
         for line in caption.splitlines():
             match = re.match(r"^\s*(January|February|March|April|May|June|July|August|September|October|November|December)\s*\((.+)\)\s*$", line, re.I)
@@ -655,7 +674,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     if funding_call:
         is_ongoing = True
         caption = raw_post.get("caption_raw") or ""
-        program = re.search(r"\b(?:20\d{2}\s+)?[A-Z]{2,10}\s+Challenge\b", caption)
+        program = re.search(r"\b(?:20\d{2}\s+)?[A-Z]{2,10}\s+(?i:challenge)\b", caption)
         if program:
             title = title_evidence_text = program.group(0)
             title_part = next(part for part in parts if part["source_part"] == "caption")
