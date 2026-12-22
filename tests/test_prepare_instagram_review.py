@@ -77,3 +77,46 @@ def test_verified_organizer_can_enter_candidate(
         "usage_ref": "https://github.com/owner/repo/actions/runs/1",
     }
     assert activity_evidence["source_url"] == source_url
+
+
+def test_candidate_build_timestamp_follows_reprocessing(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from zipfile import ZipFile
+
+    module = prepare_instagram_review
+    baseline = tmp_path / "baseline.zip"
+    names = module.D7_CHECKSUM_FILES | {module.RELEASE_ATTESTATION, module.RELEASE_EVIDENCE, "SHA256SUMS.txt"}
+    with ZipFile(baseline, "w") as archive:
+        for name in names:
+            archive.writestr(name, "{}")
+    pin = tmp_path / "pin.json"
+    pin.write_text(json.dumps({"archiveSha256": sha256(baseline.read_bytes()).hexdigest(), "datasetVersion": "old"}), encoding="utf-8")
+    bundle = {"manifest": {"dataset_version": "old"}, "opportunities": []}
+    monkeypatch.setattr(module, "validate_package", lambda _: bundle)
+    evidence = {"sources": []}
+    original_read = module.read_json
+    def read(path):
+        if path.name == module.RELEASE_EVIDENCE:
+            return evidence
+        if path.name == "dataset_provenance.json":
+            return {"datasets": {"opportunities": {"records": []}}}
+        return original_read(path)
+    monkeypatch.setattr(module, "read_json", read)
+    ticks = iter([datetime(2026, 12, 22, 14, 0, 0, tzinfo=timezone.utc), datetime(2026, 12, 22, 14, 1, 0, tzinfo=timezone.utc)])
+    class Clock:
+        @staticmethod
+        def now(_):
+            return next(ticks)
+    monkeypatch.setattr(module, "datetime", Clock)
+    def merge(*args):
+        evidence["sources"].append({"dataset": "organizers", "checked_at": "2026-12-22T14:00:30Z"})
+        return [{"change": "added"}]
+    monkeypatch.setattr(module, "merge_instagram_activities", merge)
+    monkeypatch.setattr(module, "_provenance", lambda *_: {})
+    def validate(bundle, evidence, *_args, **_kwargs):
+        assert bundle["manifest"]["generated_at"] == "2026-12-22T14:01:00Z"
+        assert evidence["sources"][0]["checked_at"] < bundle["manifest"]["generated_at"]
+        raise RuntimeError("verified clock")
+    monkeypatch.setattr(module, "_validate_release_evidence", validate)
+    with pytest.raises(RuntimeError, match="verified clock"):
+        module.prepare_candidate(baseline, pin, None, "new", tmp_path / "output", "https://example.com/review")
