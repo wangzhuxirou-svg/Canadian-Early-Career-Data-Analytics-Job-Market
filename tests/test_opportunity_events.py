@@ -397,3 +397,51 @@ def test_group_checks_exact_clock_against_date_in_source_timezone(tmp_path, inst
     assert merged["opportunity"]["start_date"] == "2026-11-20"
     assert merged["opportunity"]["start_at"] == expected
     assert bool(merged["conflicts"]) == (expected is None)
+
+
+def test_education_panelist_posts_merge_into_one_expired_event(tmp_path):
+    posts = [raw(f"panelist_{i}", f"Pursuing Further Education: The Black Experience. Hear from {name} on October 1, 2026. Registration is not required.", posted="2026-09-25T12:00:00Z") for i, name in enumerate(("Mark Dennis", "Tala Lumbu", "Zakee Sabree"))]
+    save(tmp_path, *posts)
+    result = reprocess(tmp_path, NOW)
+    assert result["counts"] == {"excluded": 1, "merged_duplicate": 2}
+
+
+def test_career_circle_series_uses_final_session_for_expiry(tmp_path):
+    from src.opportunities.extract import split_timed_schedule_draft
+    from src.opportunities.temporal import expiration_reason
+    post = raw("career_circle", "Career Circle is a 3-part interactive series. Sessions begin Sept 29. Session dates: Sept 29 | Oct 20 | Nov 24. Link in bio to register!", posted="2026-09-20T12:00:00Z")
+    save(tmp_path, post)
+    reprocess(tmp_path, NOW)
+    draft = json.loads((tmp_path / "drafts/career_circle.json").read_text())
+    result = split_timed_schedule_draft(draft, post)
+    assert len(result) == 1
+    item = result[0]["opportunity"]
+    assert (item["start_date"], item["end_date"]) == ("2026-09-29", "2026-11-24")
+    assert expiration_reason(item, NOW) is None
+    assert expiration_reason(item, datetime(2026, 12, 22, tzinfo=timezone.utc)) == "expired_end"
+
+
+def test_cbc_preparation_sessions_do_not_replace_main_event(tmp_path):
+    post = raw("cbc", "Ever wondered what it's like behind the scenes at CBC?\nJoin us for In The Field with CBC on February 3! You'll tour CBC's Toronto Head Office, meet professionals and build your network.\nTo take part, you must attend one preparation session beforehand:\nWednesday, January 13 | 2:00 p.m. | IA4180\nMonday, January 18 | 2:00 p.m. | Virtual\nSpots are limited, so register through the link in bio!", posted="2026-12-10T12:00:00Z")
+    now = datetime(2026, 12, 22, 12, tzinfo=timezone.utc)
+    post.update(first_seen_at="2026-12-22T11:00:00Z", last_seen_at="2026-12-22T11:00:00Z", last_fetched_at="2026-12-22T11:00:00Z")
+    save(tmp_path, post)
+    assert process_local_post(tmp_path, post, now)["decision"] == "auto_candidate"
+    draft = json.loads((tmp_path / "drafts/cbc.json").read_text())
+    item = review.effective_publishable_opportunity(draft, tmp_path, now)["opportunity"]
+    assert item["start_date"] == "2027-02-03"
+    assert item["start_at"] is None
+
+
+def test_yes_challenge_uses_poster_deadline_and_caption_registration(tmp_path):
+    post = raw("yes", "Are you a U of T student with a passion for entrepreneurship? The YES challenge is a scholarship opportunity open to all U of T student entrepreneurs. Learn more about the YES challenge at uoft.me/yes-challenge.", posted="2026-12-09T12:00:00Z")
+    post["media"] = [{"position": 1, "type": "image", "source_url": "https://cdn.example/yes.jpg", "local_path": "yes.jpg", "sha256": "d" * 64, "width": 100, "height": 100, "download_status": "downloaded"}]
+    atomic_json(tmp_path / "ocr/yes.json", {"image_hash": "d" * 64, "text": "Young Entrepreneur Scholarship (YES) Challenge\nApply by Jan 5", "status": "success"})
+    now = datetime(2026, 12, 22, 12, tzinfo=timezone.utc)
+    post.update(first_seen_at="2026-12-22T11:00:00Z", last_seen_at="2026-12-22T11:00:00Z", last_fetched_at="2026-12-22T11:00:00Z")
+    save(tmp_path, post)
+    assert process_local_post(tmp_path, post, now)["decision"] == "auto_candidate"
+    draft = json.loads((tmp_path / "drafts/yes.json").read_text())
+    item = review.effective_publishable_opportunity(draft, tmp_path, now)["opportunity"]
+    assert item["kind"] == "ongoing_opportunity" and item["deadline_date"] == "2027-01-05"
+    assert item["registration_url"] == "https://uoft.me/yes-challenge"

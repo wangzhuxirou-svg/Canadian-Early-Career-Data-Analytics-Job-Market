@@ -138,7 +138,7 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
         warnings.append("missing_location_or_online_format")
     # The official source post is an acceptable entry point for link-in-bio;
     # never fabricate a direct registration URL.
-    if not opportunity.get("registration_url") and not re.search(r"link in (?:our |the )?bio|drop[ -]?ins? (?:are )?(?:welcome|allowed)|no registration (?:is )?required|walk[ -]?ins?", text, re.I):
+    if not opportunity.get("registration_url") and not re.search(r"link in (?:our |the )?bio|drop[ -]?ins? (?:are )?(?:welcome|allowed)|no registration (?:is )?required|registration is not required|no booking required|walk[ -]?ins?", text, re.I):
         warnings.append("unclear_participation_route")
     url = opportunity.get("registration_url")
     if url and (urlparse(url).scheme not in {"https", "http"} or not urlparse(url).hostname):

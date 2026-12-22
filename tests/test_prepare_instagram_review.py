@@ -8,26 +8,36 @@ from src import prepare_instagram_review
 
 
 @pytest.mark.parametrize(
-    ("kind", "start_date", "deadline_date", "decision", "registration_url", "expected"),
+    ("kind", "start_date", "deadline_date", "decision", "registration_url", "caption", "expected"),
     [
-        ("event", "2026-12-15", None, "human_approved", None, True),
-        ("ongoing_opportunity", None, "2027-01-01", "auto_candidate", None, True),
-        ("ongoing_opportunity", None, None, "human_approved", "https://forms.gle/testApplication", True),
-        ("ongoing_opportunity", None, None, "auto_candidate", "https://forms.gle/testApplication", False),
+        ("event", "2026-12-15", None, "human_approved", None, "", True),
+        ("ongoing_opportunity", None, "2027-01-01", "auto_candidate", None, "", True),
+        ("ongoing_opportunity", None, None, "human_approved", "https://forms.gle/testApplication", "", True),
+        ("ongoing_opportunity", None, None, "auto_candidate", "https://forms.gle/testApplication", "", False),
+        ("ongoing_opportunity", None, None, "human_approved", None, "Academic Advising for Black Students. No booking required.", True),
+        ("ongoing_opportunity", None, None, "auto_candidate", None, "Academic Advising for Black Students. No booking required.", False),
     ],
 )
 def test_verified_organizer_can_enter_candidate(
-    tmp_path, monkeypatch, kind, start_date, deadline_date, decision, registration_url, expected
+    tmp_path, monkeypatch, kind, start_date, deadline_date, decision, registration_url, caption, expected
 ):
     archive = tmp_path / "state.tar.gz"
-    with open_tar(archive, "w:gz"):
-        pass
+    with open_tar(archive, "w:gz") as state:
+        if caption:
+            from io import BytesIO
+            from tarfile import TarInfo
+            content = json.dumps({"caption_raw": caption}).encode()
+            member = TarInfo("data/opportunities/reviewed_activity.json")
+            member.size = len(content)
+            state.addfile(member, BytesIO(content))
+    monkeypatch.setattr("src.opportunities.triage.reprocess", lambda *_: None)
     source_url = "https://www.instagram.com/p/reviewed_activity/"
     opportunity = {
         "opportunity_id": "instagram-reviewed",
         "organizer_id": "ds3_utsc",
         "source_url": source_url,
         "source_post_ids": ["reviewed_activity"],
+        "source_post_id": "reviewed_activity",
         "title": "Data workshop",
         "kind": kind,
         "start_date": start_date,

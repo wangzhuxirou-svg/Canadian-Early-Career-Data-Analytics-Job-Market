@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -88,10 +89,16 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         organizer_id = incoming["organizer_id"]
         organizer = eligible_organizers.get(organizer_id)
         opportunity_date = _activity_date(incoming)
+        raw_path = data_dir / f"{incoming.get('source_post_id', '')}.json"
+        caption = read_json(raw_path).get("caption_raw") or "" if raw_path.is_file() else ""
+        reviewed_walk_in_support = bool(
+            re.search(r"\b(?:academic(?: & career)? advising|career advising|student support|office hours)\b", caption, re.I)
+            and re.search(r"\b(?:no booking required|no registration (?:is )?required|registration is not required|drop[ -]?ins? (?:are )?welcome)\b", caption, re.I)
+        )
         reviewed_open_enrollment = (
             incoming["kind"] == "ongoing_opportunity"
             and record["eligibility"]["decision"] == "human_approved"
-            and _public_source_url(incoming.get("registration_url") or "")
+            and (_public_source_url(incoming.get("registration_url") or "") or reviewed_walk_in_support)
         )
         if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment):
             continue
