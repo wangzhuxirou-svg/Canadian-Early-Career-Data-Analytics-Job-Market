@@ -129,9 +129,9 @@ def _load_reviewable_drafts(include_auto: bool = False) -> list[dict]:
             if not source_is_current(DATA_DIR, opportunity):
                 continue
             triage_path = DATA_DIR / "triage" / path.name
-            from src.opportunities.extract import split_poster_schedule_draft
+            from src.opportunities.extract import opportunity_variants
             raw_path = DATA_DIR / f"{opportunity['source_post_id']}.json"
-            sessions = split_poster_schedule_draft(draft, _load_json(raw_path), DATA_DIR / "ocr") if raw_path.exists() else []
+            sessions = opportunity_variants(draft, _load_json(raw_path), DATA_DIR / "ocr") if raw_path.exists() else []
             if triage_path.exists() and not sessions:
                 from src.opportunities.triage import assess
                 raw_path = DATA_DIR / f"{opportunity['source_post_id']}.json"

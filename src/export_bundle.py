@@ -670,7 +670,7 @@ def validate_package(
 
 def _publishable_instagram_drafts(data_dir: Path):
     from src.opportunities.review import effective_publishable_opportunity
-    from src.opportunities.extract import split_exchange_deadline_draft, split_timed_schedule_draft, split_poster_schedule_draft, verified_poster_sessions
+    from src.opportunities.extract import opportunity_variants
 
     for draft_path in sorted((data_dir / "drafts").glob("*.json")):
         draft = _read_json(draft_path)
@@ -680,8 +680,7 @@ def _publishable_instagram_drafts(data_dir: Path):
         sessions = []
         if raw_path.is_file() and not override_path.is_file() and not draft.get("exclusion_reason"):
             raw = _read_json(raw_path)
-            sessions = (verified_poster_sessions(draft, raw) or split_timed_schedule_draft(draft, raw)
-                        or split_poster_schedule_draft(draft, raw, data_dir / "ocr") or split_exchange_deadline_draft(draft, raw))
+            sessions = opportunity_variants(draft, raw, data_dir / "ocr")
         for session in sessions or [draft]:
             candidate = effective_publishable_opportunity(session, data_dir)
             if candidate is not None:

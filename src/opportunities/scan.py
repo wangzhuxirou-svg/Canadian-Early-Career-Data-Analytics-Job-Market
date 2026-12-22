@@ -21,7 +21,7 @@ ACTION_TERMS = (
     "reserve your spot", "save your spot", "tickets available",
     "sign-ups are now open", "sign-ups are open",
     "bring your questions", "applications are due", "submit abstracts", "submit your abstract", "book your appointment", "no booking required", "stop by every",
-    "stop by our booth", "drop by our booth", "no registration required", "registration is not required", "interest form is now open", "waitlist opens", "tickets are live", "secure your spot", "join the international student centre", "join us to",
+    "stop by our booth", "submission deadline", "call for student-created", "drop by our booth", "no registration required", "registration is not required", "interest form is now open", "waitlist opens", "tickets are live", "secure your spot", "join the international student centre", "join us to",
 )
 EVENT_TERMS = (
     "workshop", "bootcamp", "competition", "hackathon", "datathon", "seminar",
@@ -32,7 +32,7 @@ EVENT_TERMS = (
     "information session", "industry spotlight", "industry exploration", "job shadowing",
     "academic advising", "career advising", "career circle", "connection clubs", "office hours", "student support",
     "scholarship", "professional connections", "poster presentations", "work term presentations", "pursuing further education", "resource roulette", "experience fair", "schools fair", "learning abroad fair", "learningabroadfair",
-    "campus group fair", "club fair", "student organization fair", "volunteer fair", "fundraiser", "donation drive", "launch party", "employer tabling", "webinar", "symposium", "repair café", "repair cafe", "shopping trip", "craft", "paint & sip", "social", "headshot", "photoshoot", "speaker", "devfest", "office tour", "q&a session", "interest form", "waitlist",
+    "club tabling", "cultural fair", "music festival", "goodie bag", "study supplies", "review materials", "practice questions", "request a recording", "de-stressor", "destressor", "town hall", "reflection room", "day in the life", "keychain", "mix & mingle", "mix n’ mingle", "mix n' mingle", "campus group fair", "club fair", "student organization fair", "volunteer fair", "fundraiser", "donation drive", "launch party", "employer tabling", "webinar", "symposium", "repair café", "repair cafe", "shopping trip", "craft", "paint & sip", "social", "headshot", "photoshoot", "speaker", "devfest", "office tour", "q&a session", "interest form", "waitlist",
 )
 PROMOTION_TERMS = (
     "discount", "off at", "% off", "promo code", "special offer",
@@ -92,6 +92,10 @@ def opportunity_relevance(caption: str | None, has_image: bool) -> str:
         return "exclude"
     if normalized and any(term in normalized for term in PROMOTION_TERMS) and not has_action:
         return "exclude"
+    if re.search(r"\b(?:come to|visit|stop by|drop by) (?:the|our) [^.!?]{0,45}\bbooth\b", normalized):
+        return "inspect_image" if has_image else "collect"
+    if re.search(r"\b(?:review materials|practice questions|recordings?)\b", normalized) and re.search(r"\b(?:available|access|request|download)\b", normalized) and re.search(r"\b(?:discord|link in (?:our |the )?bio)\b", normalized):
+        return "collect"
     if has_action or ("link in bio" in normalized and DATE_SIGNAL.search(normalized)
                       and NAMED_INVITATION.search(caption or "")):
         return "collect"

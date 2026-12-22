@@ -586,3 +586,86 @@ def test_sign_up_in_bio_is_actionable_even_with_save_the_date(tmp_path):
     caption = "Launch Party! Sign up in our bio. Save the date. May 27, 2026"
     assert opportunity_relevance(caption, True) == "collect"
     assert not build_draft(_raw_post(caption), tmp_path)["exclusion_reason"]
+
+
+def test_frosh_and_student_welfare_and_submission_calls(tmp_path):
+    from src.opportunities.scan import opportunity_relevance
+    cases = [
+        ("Frosh Club Tabling! Stop by, grab a treat. September 6, 2026", "event"),
+        ("Goodie bags packed with snacks, study supplies and a Red Bull Sample. Pick yours up November 30, 2026.", "event"),
+        ("CALL FOR STUDENT-CREATED LINA01 & LINA02 GAMES! Submission Deadline: November 6 at 11:59 PM", "ongoing_opportunity"),
+        ("Abstract Submissions Are Now Open! Scarborough Undergraduate Linguistics Conference happening on February 26, 2027.\nSubmission Deadline: January 15, 2027, at 11:59 PM", "ongoing_opportunity"),
+    ]
+    for caption, kind in cases:
+        assert opportunity_relevance(caption, True) != "exclude"
+        draft = build_draft(_raw_post(caption), tmp_path)
+        assert draft["opportunity"]["kind"] == kind
+        _validate_draft(draft)
+    assert draft["opportunity"]["deadline_date"] == "2027-01-15"
+    assert draft["opportunity"]["start_date"] == "2027-02-26"
+
+
+def test_alternative_webinar_dates_and_rsvp(tmp_path):
+    raw = _raw_post("Join Prep101’s FREE live webinar, High-Yield MCAT Strategies!\nWed, Nov 25 from 8:00–9:30 PM ET OR Sat, Nov 28 from 7:00–8:30 PM ET\nRegister FREE at the link in our bio")
+    draft = build_draft(raw, tmp_path)
+    sessions = split_timed_schedule_draft(draft, raw)
+    assert [item["opportunity"]["start_date"] for item in sessions] == ["2026-11-25", "2026-11-28"]
+    for session in sessions:
+        _validate_draft(session)
+    raw = _raw_post("Exam De-stressor!\nNovember 18 | 5:30 PM\nLocation: KW329\nRSVP by November 17th 11:59 PM, link in bio!")
+    opportunity = build_draft(raw, tmp_path)["opportunity"]
+    assert opportunity["start_date"] == "2026-11-18"
+    assert opportunity["deadline_date"] == "2026-11-17"
+
+
+def test_recruitment_departments_and_ccr(tmp_path):
+    raw = _raw_post("IDC IS HIRING!\nWe’re opening recruitment for five departments:\n📌 Program\n📌 Logistics\n📌 Outreach\n📌 Marketing\n📌 Finance\n\nApply by January 1!")
+    raw["posted_at"] = "2026-12-02T13:00:00Z"
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["deadline_date"] == "2027-01-01"
+    assert draft["opportunity"]["responsibilities"].splitlines() == ["Program", "Logistics", "Outreach", "Marketing", "Finance"]
+    raw = _raw_post("Join us for our Reflection Room session!\nDate: December 4\nTime: 3-5 PM\nLocation: SL232\nThis event counts towards CCR. Register with the link in our bio!")
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["ccr_status"] == "yes"
+    _validate_draft(draft)
+
+
+def test_live_review_and_independently_accessible_resources(tmp_path):
+    from src.opportunities.extract import opportunity_variants
+    raw = _raw_post("PSYA01 Final Exam Review Session\nDecember 8\n6-7:30 PM\nPractice questions will be available after. Join the Discord server through the link in our bio.")
+    draft = build_draft(raw, tmp_path)
+    variants = opportunity_variants(draft, raw, tmp_path)
+    assert len(variants) == 2
+    event, resource = variants
+    assert event["opportunity"]["start_date"] == "2026-12-08"
+    assert resource["opportunity"]["kind"] == "ongoing_opportunity"
+    assert resource["opportunity"]["start_date"] is None
+    assert resource["opportunity"]["deadline_date"] is None
+    _validate_draft(resource)
+
+
+def test_component_schedule_and_inline_location(tmp_path):
+    raw = _raw_post("Asian Music Festival\nNovember 17\nAsian Market: 2:30-5:30 PM\nAsian Music Performance Night: 6:30-9:30 PM\nLocation 📍\nUTSC Meeting Place")
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["location"] == "UTSC Meeting Place"
+    assert draft["opportunity"]["start_at"] == "2026-11-17T19:30:00Z"
+    assert draft["opportunity"]["end_at"] == "2026-11-18T02:30:00Z"
+    assert "Performance Night" in draft["opportunity"]["time_commitment"]
+    raw = _raw_post("Mix N’ Mingle.\n📍 Where: EV Atrium 📅 When: November 24 | 5-7 PM\nSign up from the link in our bio!")
+    assert build_draft(raw, tmp_path)["opportunity"]["location"] == "EV Atrium"
+
+
+def test_poster_course_rows_and_until_deadline(tmp_path):
+    from src.opportunities.extract import split_poster_schedule_draft
+    raw = _raw_post("Our tutors are hosting online review sessions on Zoom. Sign up in our bio!")
+    raw["media"] = [{"type": "image", "position": 1, "download_status": "downloaded", "sha256": "b"*64}]
+    (tmp_path / "ocr.json").write_text(json.dumps({"image_hash": "b"*64, "status": "success",
+        "text": "FINALS REVIEW SESSION\nEESA01........DEC 10 | 3PM-5PM\nCHMA10........DEC 11 | 1PM-3PM\nCHMB41........DEC 12 | 11AM-1PM\nPHYA11........DEC 14 | 1PM-3PM"}))
+    draft = build_draft(raw, tmp_path)
+    sessions = split_poster_schedule_draft(draft, raw, tmp_path)
+    assert [item["opportunity"]["title"].split()[0] for item in sessions] == ["EESA01", "CHMA10", "CHMB41", "PHYA11"]
+    for session in sessions:
+        _validate_draft(session)
+    raw = _raw_post("ABBS is hiring!\nAccepting applications until September 26")
+    raw["posted_at"] = "2026-09-20T13:00:00Z"
+    assert build_draft(raw, tmp_path)["opportunity"]["deadline_date"] == "2026-09-26"

@@ -144,7 +144,7 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
         warnings.append("missing_location_or_online_format")
     # The official source post is an acceptable entry point for link-in-bio;
     # never fabricate a direct registration URL.
-    if not opportunity.get("registration_url") and not re.search(r"link in (?:our |the )?bio|drop[ -]?ins? (?:are )?(?:welcome|allowed)|no registration (?:is )?required|registration is not required|no booking required|walk[ -]?ins?", text, re.I):
+    if not opportunity.get("registration_url") and not re.search(r"link in (?:our |the )?bio|link is in (?:our |the )?bio|(?:submit|send|email)[^.!?\n]{0,100}\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:scan|use) (?:the )?QR(?: code)?|RSVP in (?:the |our )?poll|join (?:the |our )?Discord server|drop[ -]?ins? (?:are )?(?:welcome|allowed)|no registration (?:is )?required|registration is not required|no booking required|walk[ -]?ins?", text, re.I):
         warnings.append("unclear_participation_route")
     url = opportunity.get("registration_url")
     if url and (urlparse(url).scheme not in {"https", "http"} or not urlparse(url).hostname):
@@ -166,6 +166,8 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
         reasons.append("caption_unavailable")
     caption_skills = {skill for item in draft["evidence"] if item["field"] == "skill_ids"
                       and item["source_part"] == "caption" for skill in item["candidate_value"]}
+    if opportunity.get("ccr_status") != "not_stated" and not any(item["field"] == "ccr_status" and item["source_part"] == "caption" for item in draft["evidence"]):
+        warnings.append("ccr_needs_caption_confirmation")
     if set(opportunity["skill_ids"]) - caption_skills:
         warnings.append("skills_need_caption_confirmation")
     errors = raw.get("errors", [])
@@ -309,6 +311,8 @@ def reprocess(data_dir: Path = DATA_DIR, now=None) -> dict:
 def candidate_projection(draft: dict) -> dict:
     """Optional OCR-only tags must not turn into asserted recommendation skills."""
     opportunity = {**draft["opportunity"], "change_pending": False}
+    if opportunity.get("ccr_status") != "not_stated" and not any(item["field"] == "ccr_status" and item["source_part"] == "caption" for item in draft["evidence"]):
+        opportunity["ccr_status"] = "not_stated"
     for field in ("skill_ids", "activity_type_ids", "topic_ids"):
         supported = set()
         for item in draft["evidence"]:
