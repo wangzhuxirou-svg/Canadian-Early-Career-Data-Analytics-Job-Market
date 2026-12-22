@@ -442,3 +442,44 @@ def test_student_support_explicit_end_date_is_not_a_start_date(tmp_path):
     assert item["start_date"] is None
     assert item["end_date"] == "2026-11-26"
     assert expiration_reason(item, datetime(2026, 11, 27, 12, tzinfo=timezone.utc)) == "expired_end"
+
+
+def test_professional_development_series_uses_each_venue(tmp_path):
+    raw = _raw_post("Professional Development Series: Fall 2026 Workshops\n"
+                    "Communicating Like a Professional\nTuesday, Sept 29 | 12:00 - 1:00pm | Virtual\n"
+                    "Event Planning 101: From Idea to Execution\nWednesday, Oct 7 | 4:30 - 5:30pm | BV 340\n"
+                    "Adobe Basics: Premiere Pro & Lightroom\nThursday, Oct 22 | 2:00 - 4:00pm | BV 494\n"
+                    "Build Your Creative Portfolio\nTuesday, Nov 17 | 12:00 - 1:00pm | Virtual")
+    sessions = split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
+    assert len(sessions) == 4
+    assert [item["opportunity"]["location"] for item in sessions] == ["Virtual", "BV 340", "BV 494", "Virtual"]
+    for item in sessions:
+        _validate_draft(item)
+
+
+def test_hybrid_event_preserves_both_schedules(tmp_path):
+    raw = _raw_post("Exploring Government Careers\nJoin us for an industry panel.\n"
+                    "Wed Nov 04 | 5–7 pm (In person)| 5–6 pm (virtual)\nLocation: Catalyst Centre or Zoom")
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["format"] == "hybrid"
+    assert draft["opportunity"]["start_at"] == "2026-11-04T22:00:00Z"
+    assert draft["opportunity"]["end_at"] == "2026-11-05T00:00:00Z"
+    assert "5–6 pm (virtual)" in draft["opportunity"]["time_commitment"]
+    _validate_draft(draft)
+
+
+def test_management_carousel_splits_named_poster_rows(tmp_path):
+    from src.opportunities.extract import split_poster_schedule_draft
+    raw = _raw_post("That next co-op is closer than you think! Register for upcoming events, link in bio.")
+    raw["posted_at"] = "2026-12-05T15:00:00Z"
+    for position, poster in enumerate(("Kickoff Seminars\nThu, Jan 7\n2:30 to 3:30 p.m. (IC 302)\nTue, Jan 12\n1:30 to 2:30 p.m. (IC 318)\nWed, Jan 13\n1:30 to 2:30 p.m. (IC 318)", "Student 2 Student: Networking Breakfast Prep Session\nMon, Jan 18\n5 to 7 p.m. (IC 150)"), 3):
+        digest = str(position) * 64
+        raw["media"].append({"type": "image", "download_status": "downloaded", "position": position, "sha256": digest})
+        (tmp_path / f"{position}.json").write_text(json.dumps({"image_hash": digest, "status": "success", "text": poster}), encoding="utf-8")
+    sessions = split_poster_schedule_draft(build_draft(raw, tmp_path), raw, tmp_path)
+    assert [item["opportunity"]["start_date"] for item in sessions] == ["2027-01-07", "2027-01-12", "2027-01-13", "2027-01-18"]
+    assert len({item["opportunity"]["opportunity_id"] for item in sessions}) == 4
+    assert sessions[-1]["opportunity"]["location"] == "IC 150"
+    assert all(item["source_part"] == "image_ocr" for draft in sessions for item in draft["evidence"] if item["field"] == "title")
+    for item in sessions:
+        _validate_draft(item)

@@ -122,7 +122,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         if any(other_id != key and (
             ((row["source_url"] == url or set(row["source_post_ids"]) & set(incoming["source_post_ids"]))
              and not (row["source_url"] == url and other_id.startswith("club_session_")
-                      and key.startswith("club_session_") and row["title"] != incoming["title"]))
+                      and key.startswith("club_session_") and (row["title"] != incoming["title"] or row.get("start_date") != incoming.get("start_date"))))
             or (row["organizer_id"] == incoming["organizer_id"]
                 and row["title"].strip().casefold() == incoming["title"].strip().casefold()
                 and _activity_date(row) == opportunity_date)

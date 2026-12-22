@@ -21,7 +21,7 @@ ACTION_TERMS = (
     "reserve your spot", "save your spot", "tickets available",
     "sign-ups are now open", "sign-ups are open",
     "bring your questions", "applications are due", "submit abstracts", "submit your abstract", "book your appointment", "no booking required", "stop by every",
-    "no registration required", "registration is not required",
+    "no registration required", "registration is not required", "join the international student centre", "join us to",
 )
 EVENT_TERMS = (
     "workshop", "bootcamp", "competition", "hackathon", "datathon", "seminar",
@@ -31,7 +31,8 @@ EVENT_TERMS = (
     "lab tour", "graduate school expo", "grad school expo", "game night",
     "information session", "industry spotlight", "industry exploration", "job shadowing",
     "academic advising", "career advising", "career circle", "connection clubs", "office hours", "student support",
-    "scholarship", "professional connections", "poster presentations", "work term presentations", "pursuing further education", "resource roulette",
+    "scholarship", "professional connections", "poster presentations", "work term presentations", "pursuing further education", "resource roulette", "experience fair", "schools fair", "learning abroad fair", "learningabroadfair",
+    "employer tabling", "webinar", "symposium", "repair café", "repair cafe", "shopping trip", "craft", "paint & sip",
 )
 PROMOTION_TERMS = (
     "discount", "off at", "% off", "promo code", "special offer",

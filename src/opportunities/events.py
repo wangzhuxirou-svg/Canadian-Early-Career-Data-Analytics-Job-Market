@@ -136,7 +136,10 @@ def compatible(group, item):
         # Preserve separate recurring sessions even when a common series name matches.
         session = lambda text: set(re.findall(r"\b(?:week|session|part|day)\s*(\d+)\b", text or "", re.I))
         a, b = session(prior_raw.get("caption_raw")), session(raw.get("caption_raw"))
-        if a and b and a != b:
+        fair_exhibitors = (prior.get("start_date") and prior["start_date"] == opportunity.get("start_date")
+                           and all(re.search(r"\bget experience fair\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw))
+                           and any(re.search(r"\bmeet the exhibitors\b", source.get("caption_raw") or "", re.I) for source in (raw, prior_raw)))
+        if a and b and a != b and not fair_exhibitors:
             return False
         if a != b and (a or b) and not (prior.get("start_date") and prior["start_date"] == opportunity.get("start_date")):
             return False
@@ -224,6 +227,8 @@ def consolidate(data_dir: Path, drafts: list[tuple[dict, dict]]):
 
 
 def display_draft(data_dir: Path, draft: dict) -> dict:
+    if draft["opportunity"]["opportunity_id"].startswith("club_session_"):
+        return draft
     path = data_dir / "event_groups" / f"{draft['opportunity']['source_post_id']}.json"
     if path.exists():
         group = json.loads(path.read_text(encoding="utf-8"))
