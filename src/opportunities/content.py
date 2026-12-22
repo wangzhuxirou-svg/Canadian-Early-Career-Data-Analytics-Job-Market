@@ -5,7 +5,7 @@ import re
 CURRENT_ACTION = re.compile(
     r"\b(?:apply\s+(?:now|today|by|through|via|to join)|register\s+(?:now|today|here|through|via|by|for)|"
     r"(?:applications?|registration)\s+(?:(?:are|is)\s+)?(?:now\s+)?open|open for registration|"
-    r"(?:interest form|waitlist) (?:is )?(?:now )?open(?:s)?|registration (?:link|closes)|sign[ -]?up\s+(?:now|here|through)|rsvp|we are hiring|we're hiring)\b", re.I)
+    r"(?:interest form|waitlist) (?:is )?(?:now )?open(?:s)?|registration (?:link|closes)|sign[ -]?up\s+(?:now|here|through|via|in (?:our |the )?bio)|rsvp|we are hiring|we're hiring)\b", re.I)
 RETROSPECTIVE = re.compile(
     r"\b(?:thank(?:s| you).{0,55}(?:applied|attended|joined)|(?:event |workshop )?recap|"
     r"was (?:a |an )?(?:success|amazing)|we had the hono[u]?r of hosting|"

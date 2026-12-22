@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -83,8 +84,9 @@ def identity_keys(draft: dict, raw: dict) -> set[str]:
     for match in re.finditer(r"\b(?:DevFest Toronto(?: 20\d{2})?|InnovAIte(?: 20\d{2})?|Invitationals|Specialist Summit|Network with Confidence|(?:Quant & )?Finance Pathways)\b", text, re.I):
         name = re.sub(r"\s+20\d{2}$", "", match.group(0).casefold())
         keys.add("named:" + name.replace("quant & ", ""))
-    title = draft["opportunity"]["title"].casefold()
-    if draft["opportunity"].get("start_date") and len(title.split()) >= 3:
+    title = "".join(c for c in unicodedata.normalize("NFKD", draft["opportunity"]["title"].casefold()) if not unicodedata.combining(c))
+    title = re.sub(r"\bcoasters\b", "coaster", title)
+    if draft["opportunity"].get("start_date") and (len(title.split()) >= 3 or title == "cafe destresso" or title == "volunteer fair"):
         keys.add("exact-title:" + title)
     for match in re.finditer(r"\b([A-Z]{2,8})[’']?s\b.{0,25}\bmentorship program\b", text, re.I):
         keys.add("named:" + match.group(1).lower() + " mentorship program")

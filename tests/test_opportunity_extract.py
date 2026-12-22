@@ -533,3 +533,56 @@ def test_volunteer_recruitment_uses_deadline(tmp_path):
     opportunity = build_draft(raw, tmp_path)["opportunity"]
     assert opportunity["kind"] == "ongoing_opportunity"
     assert opportunity["deadline_date"] == "2026-10-07"
+
+
+def test_student_club_fairs_fundraisers_and_donation_drives(tmp_path):
+    from src.opportunities.scan import opportunity_relevance
+
+    for caption in (
+        "Come visit our Campus Group Fair booth! September 28, 2026",
+        "Krispy Kreme donut fundraiser\nNovember 24, 2026\n1-4 PM",
+        "Holiday Donation Drive\nDecember 16–18, 1-5 PM",
+    ):
+        assert opportunity_relevance(caption, True) != "exclude"
+        draft = build_draft(_raw_post(caption), tmp_path)
+        assert draft["opportunity"]["kind"] == "event"
+        _validate_draft(draft)
+    assert draft["opportunity"]["start_date"] == "2026-12-16"
+    assert draft["opportunity"]["end_date"] == "2026-12-18"
+    assert draft["opportunity"]["time_commitment"]
+    assert not draft["opportunity"]["start_at"]
+
+
+def test_waitlist_mention_does_not_convert_networking_event(tmp_path):
+    draft = build_draft(_raw_post("Networking Night\nOctober 23\n6-8 PM\nSign up via the link in our bio! You will be notified if placed on the waitlist."), tmp_path)
+    assert draft["opportunity"]["kind"] == "event"
+    assert draft["opportunity"]["start_date"] == "2026-10-23"
+
+
+def test_recruitment_role_counts_and_team_registration(tmp_path):
+    draft = build_draft(_raw_post("We are hiring:\n\n1x Marketing\n2x Finance\n(x1) Outreach Director\nSocial Media Manager (2)\n\nApply by October 30"), tmp_path)
+    assert draft["opportunity"]["responsibilities"].splitlines() == [
+        "1x Marketing", "2x Finance", "(x1) Outreach Director", "Social Media Manager (2)"
+    ]
+    _validate_draft(draft)
+    draft = build_draft(_raw_post("Research Case Competition\nRegister your team today.\nRegister by October 30 at 11:59 PM"), tmp_path)
+    assert draft["opportunity"]["kind"] == "ongoing_opportunity"
+    assert draft["opportunity"]["deadline_date"] == "2026-10-30"
+
+
+def test_forwarded_club_posts_room_and_placeholder(tmp_path):
+    raw = _raw_post("Join us for DIY Glass Mosaic Coasters!\n📍 Nov 27 | 1-4 PM | BV 260")
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["location"] == "BV 260"
+    assert draft["opportunity"]["title"] == "DIY Glass Mosaic Coasters"
+    raw = _raw_post("Come to our UHN Co-op Research Panel!\nNovember 27\nLocation: TBA")
+    assert build_draft(raw, tmp_path)["opportunity"]["location"] is None
+    raw = _raw_post("Crafts and sips! Feel free to drop by in BV 363 on November 30")
+    assert build_draft(raw, tmp_path)["opportunity"]["location"] == "BV 363"
+
+
+def test_sign_up_in_bio_is_actionable_even_with_save_the_date(tmp_path):
+    from src.opportunities.scan import opportunity_relevance
+    caption = "Launch Party! Sign up in our bio. Save the date. May 27, 2026"
+    assert opportunity_relevance(caption, True) == "collect"
+    assert not build_draft(_raw_post(caption), tmp_path)["exclusion_reason"]

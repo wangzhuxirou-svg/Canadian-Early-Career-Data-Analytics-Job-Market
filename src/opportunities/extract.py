@@ -22,11 +22,11 @@ ACTIVITY_RULES = {
     "competition": ("competition", "hackathon", "case competition", "datathon"),
     "talk": ("talk", "panel", "lecture", "guest speaker", "colloquium", "webinar", "symposium", "q&a session", "lightning talk"),
     "networking": ("networking", "networking night", "mixer", "professional connections", "industry spotlight", "in the field"),
-    "social": ("social", "social night", "welcome back", "shopping trip", "craft", "paint & sip", "happy hour", "sports day", "game night", "repair café", "repair cafe"),
+    "social": ("social", "social night", "launch party", "fundraiser", "donation drive", "welcome back", "shopping trip", "craft", "paint & sip", "happy hour", "sports day", "game night", "repair café", "repair cafe"),
     "recruitment": ("recruitment open", "applications open", "join our team", "hiring", "chance to apply", "submit your application", "associate applications", "brand ambassador"),
     "volunteering": ("volunteer", "volunteering"),
     "research": ("research opportunity", "research assistant", "research position"),
-    "other": ("general meeting", "annual general meeting", "yearly general meeting", "information session", "academic advising", "career advising", "office hours", "job shadowing", "career circle", "scholarship", "career exploration", "student support", "study skills support", "pursuing further education", "experience fair", "schools fair", "learning abroad fair", "learningabroadfair", "employer tabling", "peer mentorship", "professional photoshoot", "headshot", "office tour", "hq tour", "interest form", "waitlist"),
+    "other": ("general meeting", "annual general meeting", "yearly general meeting", "information session", "academic advising", "career advising", "office hours", "job shadowing", "career circle", "scholarship", "career exploration", "student support", "study skills support", "pursuing further education", "experience fair", "schools fair", "learning abroad fair", "learningabroadfair", "campus group fair", "club fair", "student organization fair", "volunteer fair", "employer tabling", "peer mentorship", "professional photoshoot", "headshot", "office tour", "hq tour", "interest form", "waitlist"),
 }
 TOPIC_RULES = {
     "data_ai": (
@@ -70,14 +70,14 @@ OPPORTUNITY_TERMS = (
     "register", "registration", "apply", "application", "volunteer", "hiring", "join us",
     "research opportunity", "abstract submissions", "submit your abstract", "join us", "join our team", "event",
     "general meeting", "annual general meeting", "yearly general meeting", "colloquium",
-    "review session", "exam review", "networking", "sign up", "sign-up",
+    "review session", "exam review", "networking", "research panel", "student panel", "sign up", "sign-up",
     "lab tour", "graduate school expo", "grad school expo", "game night", "rsvp", "bring your questions",
     "information session", "industry spotlight", "industry exploration", "career exploration",
     "job shadowing", "academic advising", "career advising", "career circle", "connection clubs", "office hours",
     "student support", "study skills support", "career support", "scholarship", "professional connections",
     "poster presentations", "work term presentations", "pursuing further education", "networking opportunity", "in the field", "resource roulette", "experience fair", "schools fair", "learning abroad fair", "learningabroadfair",
     "employer tabling", "webinar", "symposium", "peer mentorship", "repair café", "repair cafe",
-    "shopping trip", "student connection", "craft", "paint & sip", "chopped up", "kickoff seminars", "professional photoshoot", "headshot", "interest form", "waitlist", "speaker", "devfest", "office tour", "hq tour", "q&a session", "sports day", "social", "career pathways",
+    "campus group fair", "club fair", "student organization fair", "volunteer fair", "fundraiser", "donation drive", "launch party", "stop by our booth", "shopping trip", "student connection", "craft", "paint & sip", "chopped up", "kickoff seminars", "professional photoshoot", "headshot", "interest form", "waitlist", "speaker", "devfest", "office tour", "hq tour", "q&a session", "sports day", "social", "career pathways",
 )
 MEETING_TITLE_PATTERN = re.compile(
     r"\b(?:(?:yearly|annual)\s+)?general\s+meeting\b|\b(?:EDI\s+)?Town\s+Hall(?:\s+meeting)?\b",
@@ -235,6 +235,10 @@ def _date_candidates(parts: list[dict], field_name: str, labels: tuple[str, ...]
     caption_candidates = [item for item in candidates if item[1]["source_part"] == "caption"]
     if caption_candidates:
         candidates = caption_candidates
+    if field_name == "deadline":
+        updated = [item for item in candidates if re.search(r"\b(?:extend\w*|new deadline|updated deadline)\b", item[2], re.I)]
+        if len({item[0] for item in updated}) == 1:
+            candidates = updated
     if field_name == "start":
         # A stated main event date takes precedence over required preparation sessions.
         main = [item for item in candidates if re.search(
@@ -691,7 +695,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     # Prefer a named activity in the caption to a promotional question or greeting.
     named_activity = re.compile(
         r"\b(?:[A-Z][\w’'-]*[ \t]+){1,5}(?:Information Session|Networking Night|Student Panel|Office Hours)\b"
-        r"|\b(?:Industry Spotlight(?::? [A-Z][^.!?\n]{1,55})?|In The Field with [^,.!?\n]{1,70}|"
+        r"|\b(?:DIY Glass Mosaic Coasters?|Caf[eé] Destresso|UHN Co-op Research Panel|Fall Research Conference|Paws for a Break|Campus Group Fair|Volunteer Fair|Industry Spotlight(?::? [A-Z][^.!?\n]{1,55})?|In The Field with [^,.!?\n]{1,70}|"
         r"Alumni Connections|Career Circle|Job Shadowing(?: at UTSC)?|Pursuing Further Education:\s*The Black Experience|"
         r"Find Your Route\s*[-–:]\s*Resource Roulette|Academic(?: & Career)? Advising for Black Students|"
         r"Scarborough Undergraduate Linguistics Conference|(?:20\d{2} )?Chartered for Success|"
@@ -702,6 +706,14 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         title = title_evidence_text = named.group(0).strip()
         title_part = next(part for part in parts if part["source_part"] == "caption")
         title_is_candidate = True
+    if not named and re.match(r"^\d+\s*/\s*\d+", title):
+        for part in parts:
+            match = re.search(r"(?im)^\s*(.{0,70}\b(?:launch party|fundraiser|donation drive|club fair))\s*$", part["text"])
+            if match:
+                title = title_evidence_text = match[1]
+                title_part = part
+                title_is_candidate = True
+                break
     # Named event identifiers make better titles than promotional first lines.
     if raw_post.get("caption_raw"):
         match = re.search(r"\b[A-Z]{3,12}\s+20\d{2}\b", raw_post["caption_raw"])
@@ -716,7 +728,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         ("applications open", "apply to join", "join our team", "research assistant position",
          "hiring", "chance to apply", "brand ambassador"),
     )
-    if re.search(r"\b(?:interest form|waitlist)\b", folded_text) and re.search(r"\b(?:open|complete|fill out|join|sign up)\b", folded_text):
+    if re.search(r"\b(?:(?:interest form|waitlist)\s+(?:(?:is|are)\s+)?(?:now\s+)?opens?|(?:complete|fill out|join|sign up (?:for|to join))\s+(?:the|our|a)\s+(?:interest form|waitlist))\b", folded_text):
         is_ongoing = True
     if re.search(r"\b(?:volunteers needed|looking for volunteers|host lightning talks|featured as a speaker|applications? (?:are )?(?:now )?open|extended our application)\b", folded_text):
         is_ongoing = True
@@ -754,6 +766,10 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             title = title_evidence_text = program.group(0)
             title_part = next(part for part in parts if part["source_part"] == "caption")
             title_is_candidate = True
+    if re.search(r"\bjoin (?:the|our) [^.!?\n]{0,60}executive team\b", caption, re.I) and re.search(r"\bapply\b", caption, re.I):
+        is_ongoing = True
+    if re.search(r"\b(?:register your team|team sign[ -]?up)\b", combined_text, re.I) and not _date_candidates(parts, "start", (), raw_post.get("posted_at")):
+        is_ongoing = True
     kind = "ongoing_opportunity" if is_ongoing else "event"
     evidence = []
 
@@ -830,13 +846,16 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     if kind == "event" and not support_end:
         for part in parts:
             for line in part["text"].splitlines():
-                match = re.search(r"\b(Jan\w*|Feb\w*|Mar\w*|Apr\w*|May|Jun\w*|Jul\w*|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)\s+(\d{1,2})(?:st|nd|rd|th)?\s*[-–—]\s*(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b", line, re.I)
+                match = re.search(r"\b(Jan\w*|Feb\w*|Mar\w*|Apr\w*|May|Jun\w*|Jul\w*|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)\s+(\d{1,2})(?:st|nd|rd|th)?\s*[-–—]\s*(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(20\d{2})\b)?", line, re.I)
                 if not match or any(label in line.casefold() for label in DEADLINE_LABELS):
                     continue
                 try:
                     month = datetime.strptime(match[1][:3].title(), "%b").month
-                    first = datetime(int(match[4]), month, int(match[2])).date().isoformat()
-                    last = datetime(int(match[4]), month, int(match[3])).date().isoformat()
+                    year = int(match[4]) if match[4] else next((int(item[0][:4]) for item in start_candidates if item[1] == part and item[0][5:10] == f"{month:02d}-{int(match[2]):02d}"), None)
+                    if year is None:
+                        continue
+                    first = datetime(year, month, int(match[2])).date().isoformat()
+                    last = datetime(year, month, int(match[3])).date().isoformat()
                 except ValueError:
                     continue
                 if first < last and all(item[0] in {first, last} for item in start_candidates):
@@ -883,8 +902,16 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     for part in parts:
         for match in LOCATION_PATTERN.finditer(part["text"]):
             value = match.group(1).strip().rstrip(".,;")
-            if value:
+            if SHORT_DATE_PATTERN.search(value) and "|" in value:
+                value = value.rsplit("|", 1)[-1].strip()
+            if value and not re.fullmatch(r"(?:TBA|TBD|to be announced|to be determined|unknown)", value, re.I):
                 location_candidates.append((value, part, match.group(0).strip()))
+    if not location_candidates:
+        for part in parts:
+            for line in part["text"].splitlines():
+                match = re.search(r"\b(?:in|at)\s+((?:BV|IC|HW|HLB|EV|SW|AA|AC)\s*\d{2,4}[A-Z]?)\b", line, re.I)
+                if match:
+                    location_candidates.append((match[1], part, line.strip()))
     unique_locations = {item[0].casefold(): item for item in location_candidates}
     location = None
     if len(unique_locations) == 1:
@@ -968,7 +995,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
                              "media_position": part["media_position"], "rule_id": "eligibility.explicit_statements"})
 
     beginner_level = "unknown"
-    beginner_terms = ("beginner-friendly", "no experience required", "no prior experience needed", "no prior experience is required", "no coding or advanced math required")
+    beginner_terms = ("beginner-friendly", "no experience required", "no experience needed", "no prior experience needed", "no prior experience is required", "no coding or advanced math required")
     prerequisite_terms = ("prerequisite", "prior experience required", "experience required")
     if _contains_any(folded_text, beginner_terms):
         beginner_level = "beginner_friendly"
@@ -1012,16 +1039,32 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
 
     role_lines = []
     if kind == "ongoing_opportunity":
-        role_section = re.search(r"(?:accepting applications for|recruiting for the following positions|hiring for the following roles)\s*:\s*\n((?:[^\n]+\n?)+)", caption, re.I)
-        if role_section:
+        for part in parts:
+            role_section = re.search(r"(?:accepting applications for|recruiting for the following positions|hiring for the following roles|available positions|we are hiring|we[’']re hiring|we[’']re looking for)\s*[:!]\s*\n+([\s\S]+)", part["text"], re.I)
+            if not role_section:
+                continue
             for line in role_section[1].splitlines():
-                clean_line = re.sub(r"^[^\w]+", "", line).strip()
-                if not re.fullmatch(r"(?:VP|Vice President|[A-Za-z][A-Za-z &/-]{1,50}(?:Analyst|Associate|Coordinator|Representative|Reps|Director|Lead|Secretary))[^.!?\n]{0,50}", clean_line, re.I):
+                clean_line = re.sub(r"^[^\w(]+", "", line).strip()
+                if not clean_line:
+                    if role_lines:
+                        break
+                    continue
+                if not re.fullmatch(r"(?:\(?\s*(?:x\s*\d+|\d+\s*x)\s*\)?\s*[A-Za-z][A-Za-z &/’-]{1,60}|[A-Za-z][A-Za-z &/’-]{1,60}\s*\(\d+\)|(?:VP|Vice President|[A-Za-z][A-Za-z &/-]{1,50}(?:Analyst|Associate|Coordinator|Representative|Reps|Director|Lead|Secretary|Executive|Manager|Designer|Photographer))[^.!?\n]{0,20})", clean_line, re.I):
                     break
-                role_lines.append(clean_line)
+                if clean_line not in role_lines:
+                    role_lines.append(clean_line)
     support_schedule = hybrid_line if format_id == "hybrid" and hybrid_line and "|" in hybrid_line else None
     if support_schedule:
         evidence.extend(_evidence(parts, lambda line: line == hybrid_line, "time_commitment", support_schedule, "time.hybrid_schedule"))
+    if support_end and start_date and support_end[0] != start_date and start_candidate[2] == support_end[2]:
+        line = support_end[2]
+        try:
+            daily_hours = clock_range(line, start_date)
+        except ValueError:
+            daily_hours = None
+        if daily_hours:
+            support_schedule = line
+            evidence.extend(_evidence(parts, lambda text: text.strip() == line, "time_commitment", line, "time.multi_day_schedule"))
     if student_support:
         for part in parts:
             for line in part["text"].splitlines():
