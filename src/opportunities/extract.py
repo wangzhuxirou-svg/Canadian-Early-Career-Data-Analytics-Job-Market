@@ -667,7 +667,8 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         r"\b(?:apply by|applications? (?:are )?(?:now )?open|applications? (?:are )?due|application deadline)\b",
         combined_text, re.I,
     )
-    if re.search(r"\b(?:academic(?: & career)? advising|career advising|drop[ -]?in office hours)\b", combined_text, re.I) and re.search(r"\b(?:every (?:monday|tuesday|wednesday|thursday|friday)|book your appointment|no booking required|appointments?)\b", combined_text, re.I):
+    student_support = bool(re.search(r"\b(?:academic(?: & career)? advising|career advising|drop[ -]?in office hours)\b", combined_text, re.I) and re.search(r"\b(?:every (?:monday|tuesday|wednesday|thursday|friday)|book your appointment|no booking required|appointments?)\b", combined_text, re.I))
+    if student_support:
         is_ongoing = True
     if re.search(r"\bjob shadowing\b", combined_text, re.I) and re.search(r"\bsign[ -]?up\b.{0,100}\bby\b", combined_text, re.I):
         is_ongoing = True
@@ -742,6 +743,13 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     deadline_candidates = _date_candidates(
         parts, "deadline", DEADLINE_LABELS, raw_post.get("posted_at")
     )
+    support_end = None
+    if student_support:
+        support_ends = [item for item in start_candidates if re.search(
+            r"\b(?:until|through|ends? on|available (?:until|through)|last (?:session|day))\s+" + re.escape(item[3]), item[2], re.I)]
+        if len(support_ends) == 1:
+            support_end = support_ends[0]
+            start_candidates = [item for item in start_candidates if item[0] != support_end[0]]
     conflicts = []
     if len(start_candidates) > 1:
         conflicts.append("Multiple distinct event dates were found; start date left unset.")
@@ -756,6 +764,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
 
     for field, candidate in (
         ("start_date", start_candidate),
+        ("end_date", support_end),
         ("deadline_date", deadline_candidate),
     ):
         if candidate:
@@ -809,6 +818,12 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
 
     registration_url = None
     url_candidates = _url_candidates(parts)
+    # A labelled booking/registration URL is more specific than a general information page.
+    action_urls = [item for item in url_candidates if re.search(
+        r"\b(?:book (?:your |an? )?appointment|register(?: now| here)?|apply(?: now| here)?|sign[ -]?up)\s*[:–-]",
+        item[2], re.I)]
+    if action_urls:
+        url_candidates = action_urls
     if len({item[0] for item in url_candidates}) == 1:
         registration_url, part, source_text = url_candidates[0]
         evidence.append({
@@ -890,6 +905,19 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     ):
         missing_fields.append("registration_url")
 
+    support_schedule = None
+    if student_support:
+        for part in parts:
+            for line in part["text"].splitlines():
+                match = re.search(r"\b(?:every\s+)?(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)s?\s+(?:from\s+)?(\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)\s*(?:[-–—]|to)\s*(\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)", line, re.I)
+                if match:
+                    support_schedule = f"{match[1].title()}s {match[2].strip()} – {match[3].strip()}"
+                    evidence.append({"field": "time_commitment", "candidate_value": support_schedule,
+                                     "evidence_text": line.strip(), "source_part": part["source_part"],
+                                     "media_position": part["media_position"], "rule_id": "support.weekly_hours"})
+                    break
+            if support_schedule:
+                break
     now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     opportunity_id = f"club_{hashlib.sha256(raw_post['source_post_id'].encode()).hexdigest()[:16]}"
     opportunity = {
@@ -902,7 +930,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         "source_post_ids": [raw_post["source_post_id"]],
         "description": description,
         "responsibilities": None,
-        "time_commitment": None,
+        "time_commitment": support_schedule,
         "compensation_status": "not_stated",
         "ccr_status": "not_stated",
         "activity_type_ids": activity_values,
@@ -918,13 +946,13 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         "timezone": "America/Toronto",
         "date_precision": "date" if start_date else "unknown",
         "start_date": start_date,
-        "end_date": None,
+        "end_date": support_end[0] if support_end else None,
         "deadline_date": deadline_date,
         "start_precision": "date" if start_date else "unknown",
-        "end_precision": "unknown",
+        "end_precision": "date" if support_end else "unknown",
         "deadline_precision": "date" if deadline_date else "unknown",
         "start_date_text": start_date_text,
-        "end_date_text": None,
+        "end_date_text": support_end[2] if support_end else None,
         "deadline_date_text": deadline_candidate[2] if deadline_date else None,
         "verified_at": now,
         "review_status": "needs_review",
@@ -966,6 +994,11 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
                             starts.append((exact_start, part, line.strip()))
         caption_ranges = [item for item in ranges if item[1]["source_part"] == "caption"]
         caption_starts = [item for item in starts if item[1]["source_part"] == "caption"]
+        # An explicit correction supersedes the prior clock even if it is printed in the caption.
+        corrected_ranges = [item for item in caption_ranges if re.search(r"\b(?:correction|corrected time|updated time)\b", item[2], re.I)]
+        if corrected_ranges and len({item[0] for item in corrected_ranges}) == 1:
+            caption_ranges = corrected_ranges
+            caption_starts = []
         relevant_errors = [(line, error) for part, line, error in clock_errors
                            if part["source_part"] == "caption" or not (caption_ranges or caption_starts)]
         if relevant_errors:

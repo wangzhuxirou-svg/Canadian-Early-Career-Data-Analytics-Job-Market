@@ -14,7 +14,7 @@ from src import prepare_instagram_review
         ("ongoing_opportunity", None, "2027-01-01", "auto_candidate", None, "", True),
         ("ongoing_opportunity", None, None, "human_approved", "https://forms.gle/testApplication", "", True),
         ("ongoing_opportunity", None, None, "auto_candidate", "https://forms.gle/testApplication", "", False),
-        ("ongoing_opportunity", None, None, "human_approved", None, "Academic Advising for Black Students. No booking required.", True),
+        ("ongoing_opportunity", None, None, "human_approved", None, "Academic Advising for Black Students. Every Thursday from 11 a.m. to 1 p.m. No booking required.", True),
         ("ongoing_opportunity", None, None, "auto_candidate", None, "Academic Advising for Black Students. No booking required.", False),
     ],
 )
@@ -44,6 +44,7 @@ def test_verified_organizer_can_enter_candidate(
         "deadline_date": deadline_date,
         "registration_url": registration_url,
         "verified_at": "2026-12-03T22:00:00Z",
+        "time_commitment": "Thursdays 11 a.m. – 1 p.m." if "Every Thursday" in caption else None,
     }
     provenance = {
         "opportunity_id": opportunity["opportunity_id"],
@@ -74,6 +75,8 @@ def test_verified_organizer_can_enter_candidate(
         return
     assert [change["change"] for change in changes] == ["added"]
     assert bundle["opportunities"] == [opportunity]
+    if "Every Thursday" in caption:
+        assert bundle["opportunities"][0]["time_commitment"] == "Thursdays 11 a.m. – 1 p.m."
     assert bundle["organizers"] == [organizer]
     assert records == [provenance]
     organizer_evidence, activity_evidence = evidence["sources"]

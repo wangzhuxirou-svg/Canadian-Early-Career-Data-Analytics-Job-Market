@@ -412,3 +412,33 @@ def test_connection_club_cohorts_preserve_start_and_end_dates(tmp_path):
     assert [(item["opportunity"]["start_date"], item["opportunity"]["end_date"]) for item in sessions] == [("2027-01-07", "2027-01-28"), ("2027-02-03", "2027-03-03"), ("2027-03-08", "2027-03-29")]
     for item in sessions:
         _validate_draft(item)
+
+
+def test_explicit_time_correction_precedes_original_caption_and_poster(tmp_path):
+    raw = _raw_post("Join us at Find Your Route - Resource Roulette.\nNovember 25, 2026\n5 p.m. to 6 p.m.\nCorrection - the event is from 4:00 p.m. - 6:00 p.m.")
+    draft = build_draft(raw, tmp_path)
+    item = draft["opportunity"]
+    assert not draft["conflicts"]
+    assert item["start_at"] == "2026-11-25T21:00:00Z"
+    assert item["end_at"] == "2026-11-25T23:00:00Z"
+    _validate_draft(draft)
+
+
+def test_advising_uses_labelled_booking_link_and_weekly_hours(tmp_path):
+    raw = _raw_post("Academic & Career Advising for Black Students.\nBook your appointment: uoft.me/bse-appt\nLearn more: uoft.me/AACC-BSE\nStop by every Thursday from 11 a.m. to 1 p.m. No booking required.")
+    draft = build_draft(raw, tmp_path)
+    item = draft["opportunity"]
+    assert item["kind"] == "ongoing_opportunity"
+    assert item["registration_url"] == "https://uoft.me/bse-appt"
+    assert item["time_commitment"] == "Thursdays 11 a.m. – 1 p.m."
+    assert item["deadline_date"] is None
+    assert not draft["conflicts"]
+    _validate_draft(draft)
+
+
+def test_student_support_explicit_end_date_is_not_a_start_date(tmp_path):
+    raw = _raw_post("Academic Advising for Black Students. Every Thursday from 11 a.m. to 1 p.m. No booking required.\nAvailable until November 26, 2026.")
+    item = build_draft(raw, tmp_path)["opportunity"]
+    assert item["start_date"] is None
+    assert item["end_date"] == "2026-11-26"
+    assert expiration_reason(item, datetime(2026, 11, 27, 12, tzinfo=timezone.utc)) == "expired_end"

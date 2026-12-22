@@ -80,7 +80,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
     changes = []
     changed_ids = set()
     dates = ("start_at", "start_date", "end_at", "end_date", "deadline_at", "deadline_date", "timezone")
-    facts = ("title", "organizer_id", "location", "format", "registration_url", *dates)
+    facts = ("title", "organizer_id", "location", "format", "registration_url", "time_commitment", *dates)
     for incoming in eligible:
         key = incoming["opportunity_id"]
         record = by_id[key]
@@ -102,6 +102,13 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         )
         if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment):
             continue
+        if incoming["kind"] == "ongoing_opportunity" and now - _parse_timestamp(incoming["verified_at"], "opportunity.verified_at") > ONGOING_REVIEW_AGE:
+            continue
+        # Only a current, reviewed factual weekly schedule may survive the public text projection.
+        if not (reviewed_open_enrollment and reviewed_walk_in_support and re.fullmatch(
+            r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)s \d{1,2}(?::\d{2})?\s*[ap]\.?m\.? – \d{1,2}(?::\d{2})?\s*[ap]\.?m\.?",
+            incoming.get("time_commitment") or "", re.I)):
+            incoming["time_commitment"] = None
         url = incoming["source_url"]
         if not url.startswith("https://www.instagram.com/p/") or not _public_source_url(url):
             continue
@@ -121,7 +128,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                 and _activity_date(row) == opportunity_date)
         ) for other_id, row in existing.items()):
             continue
-        for field in ("description", "responsibilities", "time_commitment", "eligibility_note",
+        for field in ("description", "responsibilities", "eligibility_note",
                       "start_date_text", "end_date_text", "deadline_date_text"):
             incoming[field] = None
         if not organizers.get(organizer_id, {}).get("last_verified_at"):
