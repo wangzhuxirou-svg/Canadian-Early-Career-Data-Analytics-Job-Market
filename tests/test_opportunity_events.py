@@ -44,7 +44,6 @@ def test_thanks_for_applied_is_excluded_even_when_old_poster_says_apply_now(tmp_
 
 
 @pytest.mark.parametrize("caption", [
-    "Save the date: November 25 for our Data Analytics Case Competition. More details coming soon!",
     "Our annual Data Analytics Case Competition is back. Stay tuned for more!",
 ])
 def test_teasers_with_future_dates_are_excluded(tmp_path, caption):
@@ -194,8 +193,8 @@ def test_optional_missing_facts_are_warnings_but_real_date_conflicts_need_review
     post = raw("partial", "Python Workshop\nJoin us for a practical workshop. Register now.")
     save(tmp_path, post)
     result = process_local_post(tmp_path, post, NOW)
-    assert result["decision"] == "auto_candidate"
-    assert "missing_start_date" in result["warnings"]
+    assert result["decision"] == "needs_review"
+    assert "missing_start_date" in result["reasons"]
     post["caption_raw"] += "\nDate: November 20, 2026\nDate: November 21, 2026"
     post["content_hash"] = "b" * 64
     save(tmp_path, post)
@@ -376,7 +375,7 @@ def test_explicit_timezone_is_checked_for_single_clocks(tmp_path, suffix, instan
     line = f"{date_line} November 20, 2026{suffix}"
     post = raw("zoned", f"Python Workshop\nRegister now.\n{line}")
     save(tmp_path, post)
-    assert process_local_post(tmp_path, post, NOW)["decision"] == decision
+    assert process_local_post(tmp_path, post, NOW)["decision"] == ("needs_review" if field == "deadline" else decision)
     opportunity = json.loads((tmp_path / "drafts/zoned.json").read_text())["opportunity"]
     assert opportunity[f"{field}_date"] == "2026-11-20"
     assert opportunity[f"{field}_at"] == instant

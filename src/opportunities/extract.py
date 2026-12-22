@@ -21,12 +21,12 @@ ACTIVITY_RULES = {
     "workshop": ("workshop", "bootcamp", "training session", "study session", "review seminar", "exam review"),
     "competition": ("competition", "hackathon", "case competition", "datathon"),
     "talk": ("talk", "panel", "lecture", "guest speaker", "colloquium"),
-    "networking": ("networking", "networking night", "mixer"),
+    "networking": ("networking", "networking night", "mixer", "professional connections", "industry spotlight", "in the field"),
     "social": ("social", "social night", "welcome back"),
     "recruitment": ("recruitment open", "applications open", "join our team", "hiring", "chance to apply", "submit your application", "associate applications", "brand ambassador"),
     "volunteering": ("volunteer", "volunteering"),
     "research": ("research opportunity", "research assistant", "research position"),
-    "other": ("general meeting", "annual general meeting", "yearly general meeting"),
+    "other": ("general meeting", "annual general meeting", "yearly general meeting", "information session", "academic advising", "career advising", "office hours", "job shadowing", "career circle", "scholarship", "career exploration", "student support", "study skills support", "pursuing further education"),
 }
 TOPIC_RULES = {
     "data_ai": (
@@ -60,7 +60,7 @@ REGISTRATION_REQUEST_PATTERN = re.compile(
 DEADLINE_LABELS = ("deadline", "due date", "apply by", "applications close", "application closes",
                    "registration closes", "registration close", "register by", "applications will close",
                    "applications close on", "applications closing", "closes on",
-                   "registration extended", "registration is extended", "applications extended")
+                   "registration extended", "registration is extended", "applications extended", "applications are due", "application is due", "submission deadline")
 LOCATION_PATTERN = re.compile(
     r"(?:(?:location|venue|address)\s*:\s*|📍\s*(?:(?:location|venue|address)\s*:\s*)?)([^\n\r]+)", re.IGNORECASE
 )
@@ -72,6 +72,10 @@ OPPORTUNITY_TERMS = (
     "general meeting", "annual general meeting", "yearly general meeting", "colloquium",
     "review session", "exam review", "networking", "sign up", "sign-up",
     "lab tour", "graduate school expo", "grad school expo", "game night", "rsvp", "bring your questions",
+    "information session", "industry spotlight", "industry exploration", "career exploration",
+    "job shadowing", "academic advising", "career advising", "career circle", "office hours",
+    "student support", "study skills support", "career support", "scholarship", "professional connections",
+    "pursuing further education", "networking opportunity", "in the field", "resource roulette",
 )
 MEETING_TITLE_PATTERN = re.compile(
     r"\b(?:(?:yearly|annual)\s+)?general\s+meeting\b|\b(?:EDI\s+)?Town\s+Hall(?:\s+meeting)?\b",
@@ -82,7 +86,7 @@ EXCLUSION_TERMS = (
     "thank you for joining", "thanks for joining", "event recap",
     "highlights from", "congratulations to", "throwback to",
 )
-RULE_VERSION = "opportunity_draft_rules_v3"
+RULE_VERSION = "opportunity_draft_rules_v4"
 
 
 def _contains_any(text: str, terms: tuple[str, ...]) -> bool:
@@ -220,6 +224,14 @@ def _date_candidates(parts: list[dict], field_name: str, labels: tuple[str, ...]
     if caption_candidates:
         candidates = caption_candidates
     if field_name == "start":
+        # A stated main event date takes precedence over required preparation sessions.
+        main = [item for item in candidates if re.search(
+            r"\b(?:join us for .{0,90} on|to attend .{0,90} on|(?:event|experience) on)\b", item[2], re.I)
+            and len({m.group(0) for m in SHORT_DATE_PATTERN.finditer(item[2])}) == 1]
+        main += [item for item in candidates if re.search(
+            r"\bbefore the\s+" + re.escape(item[3]) + r"\s+(?:experience|event)\b", item[2], re.I)]
+        if main and len({item[0] for item in main}) == 1:
+            candidates = main
         labeled = [item for item in candidates if re.search(r"(?:\bdate\s*:|📅|📆|final round|join.{0,25}\bon\b|takes place)", item[2], re.I)]
         if labeled:
             candidates = labeled
@@ -560,6 +572,20 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         title_part = next(part for part in parts if part["source_part"] == "caption")
         title_evidence_text = title
         title_is_candidate = True
+    # Prefer a named activity in the caption to a promotional question or greeting.
+    named_activity = re.compile(
+        r"\b(?:[A-Z][\w’'-]*[ \t]+){1,5}(?:Information Session|Networking Night|Student Panel|Office Hours)\b"
+        r"|\b(?:Industry Spotlight(?::? [A-Z][^.!?\n]{1,55})?|In The Field with [^,.!?\n]{1,70}|"
+        r"Alumni Connections|Career Circle|Job Shadowing(?: at UTSC)?|Pursuing Further Education:\s*The Black Experience|"
+        r"Find Your Route\s*[-–:]\s*Resource Roulette|Academic(?: & Career)? Advising for Black Students|"
+        r"Scarborough Undergraduate Linguistics Conference|(?:20\d{2} )?Chartered for Success|"
+        r"Sophia Hilton Storytelling Fellowship)\b", re.I)
+    caption = raw_post.get("caption_raw") or ""
+    named = named_activity.search(caption)
+    if named and not meeting_title:
+        title = title_evidence_text = named.group(0).strip()
+        title_part = next(part for part in parts if part["source_part"] == "caption")
+        title_is_candidate = True
     # Named event identifiers make better titles than promotional first lines.
     if raw_post.get("caption_raw"):
         match = re.search(r"\b[A-Z]{3,12}\s+20\d{2}\b", raw_post["caption_raw"])
@@ -587,9 +613,13 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     funding_call = re.search(
         r"\b(?:scholarships?|fellowships?|startup funding|non-dilutive)\b", combined_text, re.I
     ) and re.search(
-        r"\b(?:apply by|applications? (?:are )?(?:now )?open|application deadline)\b",
+        r"\b(?:apply by|applications? (?:are )?(?:now )?open|applications? (?:are )?due|application deadline)\b",
         combined_text, re.I,
     )
+    if re.search(r"\b(?:academic(?: & career)? advising|career advising|drop[ -]?in office hours)\b", combined_text, re.I) and re.search(r"\b(?:every (?:monday|tuesday|wednesday|thursday|friday)|book your appointment|no booking required|appointments?)\b", combined_text, re.I):
+        is_ongoing = True
+    if re.search(r"\bjob shadowing\b", combined_text, re.I) and re.search(r"\bsign[ -]?up\b.{0,100}\bby\b", combined_text, re.I):
+        is_ongoing = True
     if funding_call:
         is_ongoing = True
         caption = raw_post.get("caption_raw") or ""
@@ -714,7 +744,8 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         "in_person": ("in person", "on campus", "in-person"),
         "hybrid": ("hybrid",),
     }
-    format_values = _classified_values(parts, format_rules)
+    format_parts = [{**part, "text": "\n".join(line for line in part["text"].splitlines() if not re.search(r"\boptional\b[^.!?\n]*\b(?:after[- ]party|reception)\b", line, re.I))} for part in parts]
+    format_values = _classified_values(format_parts, format_rules)
     format_id = next(iter(format_values)) if len(format_values) == 1 else "unknown"
     if len(format_values) > 1:
         conflicts.append("Conflicting event formats were found.")
@@ -861,6 +892,8 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         clock_errors = []
         for part in parts:
             for line in part["text"].splitlines():
+                if re.search(r"\b(?:prep(?:aration)? sessions?|attend one)\b", combined_text, re.I) and line.strip() != (start_date_text or "").strip():
+                    continue
                 if any(label in line.casefold() for label in DEADLINE_LABELS):
                     continue
                 if re.search(r"\boptional\b[^.!?\n]*\b(?:after[- ]party|reception)\b", line, re.I):

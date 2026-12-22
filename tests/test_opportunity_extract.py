@@ -359,3 +359,37 @@ def test_ocr_internal_general_meeting_is_excluded(tmp_path):
     assert opportunity["start_date"] is None
     assert opportunity["review_status"] == "draft"
     assert draft["exclusion_reason"] == "internal_club_meeting"
+
+
+# Transcribed activity signals from the supplied THE BRIDGE / AA&CC posts.
+def test_student_support_and_career_activity_examples(tmp_path):
+    from src.opportunities.scan import opportunity_relevance
+    examples = [
+        ("YES Challenge. Scholarship opportunity for student entrepreneurs. Apply by Jan 5.", "2026-12-09", "ongoing_opportunity", None, "2027-01-05"),
+        ("Join us for In The Field with CBC on February 3! Tour CBC and meet professionals.\nAttend one preparation session beforehand:\nWednesday, January 13 | 2 PM | IA4180\nMonday, January 18 | 2 PM | Virtual\nRegister through the link in bio!", "2026-12-10", "event", "2027-02-03", None),
+        ("Join us at Find Your Route - Resource Roulette. Explore resources and mentorship.\nNovember 25, 2026\nCorrection - the event is from 4 PM - 6 PM.", "2026-11-17", "event", "2026-11-25", None),
+        ("Join the upcoming UTemp Information Session to learn about flexible work.\nNovember 4, 2026", "2026-10-30", "event", "2026-11-04", None),
+        ("Join Alumni Connections to meet U of T alumni and build professional connections.\nNov 11 | 6 PM - 8 PM. Register now!", "2026-10-29", "event", "2026-11-11", None),
+        ("Industry Spotlight: Safety, Security & Defence. Join us to gain insight. November 12. Register now!", "2026-10-29", "event", "2026-11-12", None),
+        ("Academic Advising for Black Students returns this Fall. Stop by every Thursday from 11 AM to 1 PM. No booking required.", "2026-09-15", "ongoing_opportunity", None, None),
+        ("Join us for Careers in Health, a Health Professions Student Panel. October 21, 2026.", "2026-10-06", "event", "2026-10-21", None),
+        ("Join us for an Industry Spotlight featuring networking opportunities! Oct 22. Register now.", "2026-10-06", "event", "2026-10-22", None),
+        ("Join AA&CC for an In The Field experience. Students must attend ONE prep session on Oct 15 or 21 before the November 10 experience. Register now.", "2026-10-01", "event", "2026-11-10", None),
+        ("Join us for In The Field with @sunlifeca to explore careers. Join one of two prep sessions below to attend the event on November 5:\nOct 8 | 2 PM\nOct 13 | 2 PM", "2026-10-01", "event", "2026-11-05", None),
+        ("Get ready for Job Shadowing at UTSC! Sign up for a prep session by October 12. Register now.", "2026-09-30", "ongoing_opportunity", None, "2026-10-12"),
+        ("Pursuing Further Education: The Black Experience. Hear Mark's perspective October 1, 2026. Registration is not required.", "2026-09-25", "event", "2026-10-01", None),
+        ("Panelist for Pursuing Further Education: The Black Experience. October 1, 2026.", "2026-09-25", "event", "2026-10-01", None),
+        ("Academic & Career Advising for Black Students. Book your appointment: uoft.me/bse-appt", "2026-09-20", "ongoing_opportunity", None, None),
+        ("Career Circle is a 3-part interactive series. Sessions begin Sept 29. Session dates: Sept 29 | Oct 20 | Nov 24. Link in bio to register!", "2026-09-20", "event", None, None),
+        ("Pursuing Further Education: The Black Experience. Join us on Thursday, October 1, 2026 to learn from Dr. Sabree. Registration is not required.", "2026-09-25", "event", "2026-10-01", None),
+    ]
+    for caption, posted, kind, start, deadline in examples:
+        raw = _raw_post(caption)
+        raw["posted_at"] = posted + "T12:00:00Z"
+        assert opportunity_relevance(caption, False) != "exclude", caption
+        draft = build_draft(raw, tmp_path)
+        assert draft and not draft["exclusion_reason"], caption
+        assert draft["opportunity"]["kind"] == kind, caption
+        assert draft["opportunity"]["start_date"] == start, caption
+        assert draft["opportunity"]["deadline_date"] == deadline, caption
+        _validate_draft(draft)
