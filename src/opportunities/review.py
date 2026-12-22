@@ -259,7 +259,7 @@ def _preview_html(drafts: list[dict], output_dir: Path) -> str:
             origin = (
                 "Caption"
                 if item["source_part"] == "caption"
-                else f"Image {media_position}"
+                else f"Video {media_position}" if item["source_part"] == "video_ocr" else f"Image {media_position}"
             )
             evidence_rows.append(
                 "<li><strong>{}</strong> — {} <small>({})</small></li>".format(

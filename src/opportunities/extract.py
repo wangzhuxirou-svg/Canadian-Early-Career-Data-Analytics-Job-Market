@@ -103,7 +103,7 @@ def _source_parts(raw_post: dict, ocr_dir: Path) -> list[dict]:
         parts.append({"source_part": "caption", "media_position": None, "text": caption})
 
     for media in raw_post.get("media", []):
-        if media.get("type") != "image" or media.get("download_status") != "downloaded":
+        if media.get("type") not in {"image", "video"} or media.get("download_status") != "downloaded":
             continue
         image_hash = media.get("sha256")
         if not image_hash:
@@ -116,7 +116,14 @@ def _source_parts(raw_post: dict, ocr_dir: Path) -> list[dict]:
         if not results:
             continue
         result = max(results, key=lambda item: item.get("processed_at", ""))
-        if result.get("status") == "success" and result.get("text"):
+        if media.get("type") == "video":
+            seen = set()
+            for frame in result.get("frames", []):
+                text = frame.get("text")
+                if frame.get("status") == "success" and text and text not in seen:
+                    seen.add(text)
+                    parts.append({"source_part": "video_ocr", "media_position": media["position"], "text": text})
+        elif result.get("status") == "success" and result.get("text"):
             parts.append({
                 "source_part": "image_ocr",
                 "media_position": media["position"],
@@ -154,14 +161,14 @@ def _date_candidates(parts: list[dict], field_name: str, labels: tuple[str, ...]
     relative_starts = []
     for part in parts:
         date_text = part["text"]
-        if part["source_part"] == "image_ocr":
+        if part["source_part"] in {"image_ocr", "video_ocr"}:
             from src.opportunities.ocr_quality import normalize_date_spacing
             date_text = normalize_date_spacing(date_text)
             date_text = re.sub(r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*\n\s*(\d{1,2})\b", r"\1 \2", date_text, flags=re.I)
         lines = date_text.splitlines()
         for index, line in enumerate(lines):
             lowered = line.casefold()
-            context = " ".join(lines[max(0, index - 2):index + 1]).casefold() if part["source_part"] == "image_ocr" else lowered
+            context = " ".join(lines[max(0, index - 2):index + 1]).casefold() if part["source_part"] in {"image_ocr", "video_ocr"} else lowered
             standalone_by = bool(re.search(r"^\W*by\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|20\d{2})", lowered, re.I))
             price_window = bool(re.search(r"\bearly[ -]bird\b|\bdiscount(?:ed)? price\b", lowered)) and not re.search(r"\b(?:final|regular|standard) (?:registration|application) deadline\b", lowered)
             if price_window:
@@ -657,6 +664,16 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     title = first_line
     title_part = parts[0]
     title_evidence_text = first_line
+    if not _contains_any(title, OPPORTUNITY_TERMS):
+        for part in parts:
+            if part["source_part"] != "video_ocr":
+                continue
+            heading = next((line.strip() for line in part["text"].splitlines()
+                            if _contains_any(line, OPPORTUNITY_TERMS) and 3 <= len(line.strip()) <= 140), None)
+            if heading:
+                title = title_evidence_text = heading
+                title_part = part
+                break
     meeting_title = None
     for part in parts:
         normalized_text = " ".join(part["text"].split())

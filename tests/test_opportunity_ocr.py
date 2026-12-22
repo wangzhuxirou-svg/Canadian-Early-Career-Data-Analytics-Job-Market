@@ -162,3 +162,48 @@ def test_recovered_critical_row_preserves_audit_and_cache_version(tmp_path, monk
     assert result["boxes"][0]["polygon"][0] == {"x": 5, "y": 5}
     validate_ocr_result(result)
     assert quality.CONFIG != "exif_transpose_rgb_v1"
+
+
+def test_video_frames_are_cached_and_extracted_with_provenance(tmp_path, monkeypatch):
+    from src.opportunities import ocr, extract
+    from tests.test_opportunity_extract import _raw_post, _validate_draft
+
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video fixture")
+    monkeypatch.setattr(ocr, "_sample_video", lambda path: iter([
+        (0.0, Image.new("RGB", (100, 60), "white")),
+        (5.0, Image.new("RGB", (100, 60), "black")),
+    ]))
+    reader = FakeReader([([(5, 5), (90, 5), (90, 20), (5, 20)], "Research Workshop", .99),
+                         ([(5, 25), (90, 25), (90, 40), (5, 40)], "November 27, 2026", .99)])
+    result = ocr._video_result(video, reader, "test", tmp_path / "ocr", "2026-10-28T12:00:00Z")
+    assert result["status"] == "success"
+    validate_ocr_result(result)
+    assert [frame["timestamp_seconds"] for frame in result["frames"]] == [0.0, 5.0]
+    assert result["text"].count("Research Workshop") == 1
+    calls = reader.calls
+    assert ocr._video_result(video, reader, "test", tmp_path / "ocr", "2026-10-28T12:01:00Z") == result
+    assert reader.calls == calls
+    raw = _raw_post("See you there!")
+    raw["media"] = [{"type": "video", "position": 1, "download_status": "downloaded", "sha256": result["image_hash"]}]
+    draft = extract.build_draft(raw, tmp_path / "ocr")
+    _validate_draft(draft)
+    assert draft["opportunity"]["title"] == "Research Workshop"
+    assert draft["opportunity"]["start_date"] == "2026-11-27"
+    assert any(item["field"] == "start_date" and item["source_part"] == "video_ocr" for item in draft["evidence"])
+
+
+def test_actual_video_sampling_includes_first_and_last_frames(tmp_path):
+    cv2 = pytest.importorskip("cv2")
+    import numpy as np
+    from src.opportunities.ocr import _sample_video
+    path = tmp_path / "clip.mp4"
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 4, (64, 48))
+    assert writer.isOpened()
+    for index in range(16):
+        writer.write(np.full((48, 64, 3), index * 12, dtype=np.uint8))
+    writer.release()
+    frames = list(_sample_video(path))
+    assert len(frames) == 12
+    assert frames[0][0] == 0 and frames[-1][0] == 3.75
+    assert np.asarray(frames[-1][1]).mean() > np.asarray(frames[0][1]).mean()

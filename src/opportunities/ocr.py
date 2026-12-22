@@ -3,11 +3,13 @@
 import argparse
 import hashlib
 import json
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
+from src.opportunities.drafts import atomic_json
 from src.opportunities.ocr_quality import CONFIG, critical_date_row, date_signature, improve_boxes, unresolved_critical_rows
 
 
@@ -134,6 +136,72 @@ def _image_result(
     return result
 
 
+VIDEO_CONFIG = f"video_uniform_12_v1:{CONFIG}"
+
+
+def _sample_video(path: Path):
+    """Sample positions across a clip, including the opening and closing cards."""
+    import cv2
+
+    capture = cv2.VideoCapture(str(path))
+    try:
+        count = capture.get(cv2.CAP_PROP_FRAME_COUNT)
+        fps = capture.get(cv2.CAP_PROP_FPS)
+        if not capture.isOpened() or not np.isfinite(count) or count < 1 or not np.isfinite(fps) or fps <= 0:
+            raise ValueError("Video could not be decoded.")
+        count = int(count)
+        for index in np.unique(np.linspace(0, count - 1, min(count, 12), dtype=int)):
+            capture.set(cv2.CAP_PROP_POS_FRAMES, int(index))
+            ok, frame = capture.read()
+            if not ok:
+                raise ValueError("A sampled video frame could not be decoded.")
+            yield round(int(index) / fps, 3), Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    finally:
+        capture.release()
+
+
+def _video_result(path, reader, engine_version, cache_dir, processed_at):
+    video_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+    key = _cache_key(video_hash, engine_version, LANGUAGES, VIDEO_CONFIG)
+    output = _result_path(cache_dir, key)
+    cached = _cached_result(output, video_hash, key)
+    if cached and cached["status"] not in {"corrupt", "failed"}:
+        return cached
+    frames = []
+    results = []
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            frame_path = Path(folder) / "frame.png"
+            for position, image in _sample_video(path):
+                image.thumbnail((1080, 1080))
+                image.save(frame_path)
+                result = _image_result(frame_path, reader, engine_version, cache_dir / "video_frames",
+                                       LANGUAGES, PREPROCESSING_CONFIG, processed_at)
+                frames.append({"timestamp_seconds": position, "cache_key": result["cache_key"],
+                               "status": result["status"], "text": result["text"]})
+                results.append(result)
+        if not frames:
+            raise ValueError("No video frames decoded.")
+    except (OSError, ValueError, ImportError):
+        status, boxes, frames = "corrupt", [], []
+    else:
+        usable = [item for item in results if item["status"] == "success"]
+        weak = any(item["status"] == "low_confidence" for item in results)
+        status = "low_confidence" if weak else "success" if usable else "empty"
+        boxes = [box for item in (usable or results) for box in item["boxes"]]
+        unique = {}
+        for box in boxes:
+            unique.setdefault(box["text"], box)
+        boxes = list(unique.values())
+    result = {"image_hash": video_hash, "cache_key": key, "engine": "easyocr",
+              "engine_version": engine_version, "language_config": LANGUAGES,
+              "preprocessing_config": VIDEO_CONFIG, "processed_at": processed_at,
+              "status": status, "text": "\n".join(box["text"] for box in boxes) or None,
+              "boxes": boxes, "frames": frames}
+    atomic_json(output, result)
+    return result
+
+
 def _image_path(local_path: str) -> Path:
     path = (ROOT / local_path).resolve()
     try:
@@ -161,9 +229,12 @@ def process_snapshot(
     ).replace("+00:00", "Z")
     results = []
     for media in post["media"]:
-        if media["type"] != "image" or media["download_status"] != "downloaded":
+        if media["type"] not in {"image", "video"} or media["download_status"] != "downloaded":
             continue
         if not media["local_path"]:
+            continue
+        if media["type"] == "video":
+            results.append(_video_result(_image_path(media["local_path"]), reader, engine_version, output_dir, processed_at))
             continue
         results.append(
             _image_result(
