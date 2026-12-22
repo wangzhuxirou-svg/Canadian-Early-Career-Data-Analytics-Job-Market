@@ -82,6 +82,9 @@ def identity_keys(draft: dict, raw: dict) -> set[str]:
     if acronyms:
         return {f"named:{name.casefold()}:{year}" for name, year in acronyms}
     keys = set()
+    title = draft["opportunity"]["title"].casefold()
+    if draft["opportunity"].get("start_date") and len(title.split()) >= 3:
+        keys.add("exact-title:" + title)
     for match in re.finditer(r"\b([A-Z]{2,8})[’']?s\b.{0,25}\bmentorship program\b", text, re.I):
         keys.add("named:" + match.group(1).lower() + " mentorship program")
     for match in re.finditer(r"\b(?:[A-Z][\w’'-]*\s+(?:(?:in|of|the|and|for)\s+)?){1,5}(?:Summit|Conference|Competition|Bootcamp|Workshop|Mentorship Program|Sports Day|General Meeting)\b", text):
