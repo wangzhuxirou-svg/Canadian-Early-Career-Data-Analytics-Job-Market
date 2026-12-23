@@ -246,20 +246,25 @@ def validate_bundle(
         raise BundleValidationError("An opportunity references an unknown organizer.")
 
     assigned_posts = {}
-    assigned_titles = {}
+    assigned_sessions = {}
     for item in bundle["opportunities"]:
         for post_id in item["source_post_ids"]:
             previous = assigned_posts.setdefault(post_id, item)
+            title = item["title"].casefold()
+            day = item.get("start_date")
+            prior_sessions = assigned_sessions.setdefault(post_id, set())
+            distinct_session = all(prior_title != title or (day and prior_day and day != prior_day)
+                                   for prior_title, prior_day in prior_sessions)
             if previous is not item and not (
                 previous["opportunity_id"].startswith("club_session_")
                 and item["opportunity_id"].startswith("club_session_")
                 and item["source_post_ids"] == previous["source_post_ids"] == [post_id]
                 and item["source_url"] == previous["source_url"]
                 and item["organizer_id"] == previous["organizer_id"]
-                and item["title"].casefold() not in assigned_titles[post_id]
+                and distinct_session
             ):
                 raise BundleValidationError("A source post is assigned to multiple opportunities.")
-            assigned_titles.setdefault(post_id, set()).add(item["title"].casefold())
+            prior_sessions.add((title, day))
     for opportunity in bundle["opportunities"]:
         if opportunity["review_status"] != "approved" or opportunity["change_pending"]:
             raise BundleValidationError(

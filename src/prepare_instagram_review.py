@@ -26,6 +26,7 @@ from src.export_bundle import (
     validate_package,
 )
 from src.opportunities.temporal import expiration_reason
+from src.opportunities.extract import verified_official_activity, verified_open_enrollment
 from src.opportunities.runner import ORGANIZERS_PATH
 from src.prepare_market_review import read_json
 
@@ -90,7 +91,9 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         organizer = eligible_organizers.get(organizer_id)
         opportunity_date = _activity_date(incoming)
         raw_path = data_dir / f"{incoming.get('source_post_id', '')}.json"
-        caption = read_json(raw_path).get("caption_raw") or "" if raw_path.is_file() else ""
+        raw = read_json(raw_path) if raw_path.is_file() else {}
+        caption = raw.get("caption_raw") or ""
+        official = verified_official_activity(raw)
         reviewed_walk_in_support = bool(
             re.search(r"\b(?:academic(?: & career)? advising|career advising|student support|office hours)\b", caption, re.I)
             and re.search(r"\b(?:no booking required|no registration (?:is )?required|registration is not required|drop[ -]?ins? (?:are )?welcome)\b", caption, re.I)
@@ -100,7 +103,8 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             and record["eligibility"]["decision"] == "human_approved"
             and (_public_source_url(incoming.get("registration_url") or "") or reviewed_walk_in_support or (re.search(r"\b(?:review materials|practice questions|recordings?)\b", caption, re.I) and re.search(r"\b(?:discord server|request a recording)\b", caption, re.I)) or re.search(r"\b(?:apply|sign[ -]?up|interest form|waitlist|registration)\b", caption, re.I) and re.search(r"\blink in (?:our |the )?bio\b", caption, re.I))
         )
-        if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment):
+        confirmed_open_enrollment = incoming["kind"] == "ongoing_opportunity" and verified_open_enrollment(raw, incoming, now)
+        if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment or confirmed_open_enrollment):
             continue
         if incoming["kind"] == "ongoing_opportunity" and now - _parse_timestamp(incoming["verified_at"], "opportunity.verified_at") > ONGOING_REVIEW_AGE:
             continue
@@ -117,9 +121,21 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         previous = existing.get(key)
         if previous and (previous["source_url"] != url or previous.get("verified_at", "") > incoming["verified_at"]):
             continue
-        if previous and all(previous.get(field) == incoming.get(field) for field in facts):
+        # A freshly consolidated event may subsume public cards from earlier
+        # single-post releases. Only replace them when their entire source
+        # lineage is contained in the current group and their date agrees.
+        source_ids = set(incoming["source_post_ids"])
+        merged_ids = {other_id for other_id, row in existing.items()
+                      if other_id != key and len(source_ids) > 1
+                      and not key.startswith("club_session_") and not other_id.startswith("club_session_")
+                      and row["kind"] == incoming["kind"] == "event"
+                      and row["organizer_id"] == organizer_id
+                      and row.get("start_date") and row["start_date"] == incoming.get("start_date")
+                      and set(row["source_post_ids"]) and set(row["source_post_ids"]) <= source_ids
+                      and row.get("verified_at", "") <= incoming["verified_at"]}
+        if previous and not merged_ids and all(previous.get(field) == incoming.get(field) for field in (*facts, "source_post_ids")):
             continue
-        if any(other_id != key and (
+        if any(other_id != key and other_id not in merged_ids and (
             ((row["source_url"] == url or set(row["source_post_ids"]) & set(incoming["source_post_ids"]))
              and not (row["source_url"] == url and other_id.startswith("club_session_")
                       and key.startswith("club_session_") and (row["title"] != incoming["title"] or row.get("start_date") != incoming.get("start_date")))
@@ -146,6 +162,14 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                 "usage_ref": review_ref,
             })
         organizers[organizer_id] = organizer
+        for merged_id in sorted(merged_ids):
+            old = existing.pop(merged_id)
+            changed_ids.add(merged_id)
+            changes.append({"change": "merged", "source_url": old["source_url"], "before": {field: old.get(field) for field in facts},
+                            "after": {field: incoming.get(field) for field in facts}, "canonical_opportunity_id": key})
+            for source in evidence["sources"]:
+                if source["dataset"] == "opportunities" and merged_id in source["record_ids"]:
+                    source["record_ids"] = list(dict.fromkeys(key if item == merged_id else item for item in source["record_ids"]))
         existing[key] = incoming
         changed_ids.add(key)
         changes.append({"change": "updated" if previous else "added", "source_url": url,
@@ -158,10 +182,17 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             "dataset": "opportunities", "source_url": url, "status": "verified_publishable",
             "checked_at": incoming["verified_at"], "record_ids": [key], "usage_ref": review_ref,
         })
+        if official and (confirmed_open_enrollment or any(incoming.get("start_date") == correction["start_date"]
+                                                          for correction in official.get("cohort_corrections", {}).values())):
+            official_id = source_id + "-official"
+            evidence["sources"][:] = [row for row in evidence["sources"] if row["source_id"] != official_id]
+            evidence["sources"].append({"source_id": official_id, "dataset": "opportunities",
+                                        "source_url": official["source_url"], "status": "verified_publishable",
+                                        "checked_at": official["checked_at"], "record_ids": [key], "usage_ref": review_ref})
     bundle["opportunities"] = list(existing.values())
     bundle["organizers"] = list(organizers.values())
     records[:] = [row for row in records if row["opportunity_id"] not in changed_ids]
-    records.extend(by_id[key] for key in sorted(changed_ids))
+    records.extend(by_id[key] for key in sorted(changed_ids) if key in existing)
     return changes
 
 

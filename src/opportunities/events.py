@@ -81,6 +81,10 @@ def identity_keys(draft: dict, raw: dict) -> set[str]:
     acronyms = [(name, year) for name, year in re.findall(r"\b([A-Z]{3,12})\s*(20\d{2})\b", text)
                 if name not in {"UTSC", "UOFT", "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER", "SUMMER", "WINTER", "FALL", "SPRING"}]
     keys = {f"named:{name.casefold()}:{year}" for name, year in acronyms}
+    for match in re.finditer(r"\b([A-Z][A-Za-z0-9-]{2,30})\s+(\d+(?:st|nd|rd|th)\s+Edition)\b", text):
+        keys.add("named:" + match.group(0).casefold())
+    if re.search(r"\bREVIVE\b", text):
+        keys.add("named:revive")
     for match in re.finditer(r"\b(?:DevFest Toronto(?: 20\d{2})?|InnovAIte(?: 20\d{2})?|Invitationals|Specialist Summit|Network with Confidence|(?:Quant & )?Finance Pathways)\b", text, re.I):
         name = re.sub(r"\s+20\d{2}$", "", match.group(0).casefold())
         keys.add("named:" + name.replace("quant & ", ""))

@@ -133,3 +133,29 @@ def test_candidate_build_timestamp_follows_reprocessing(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "_validate_release_evidence", validate)
     with pytest.raises(RuntimeError, match="verified clock"):
         module.prepare_candidate(baseline, pin, None, "new", tmp_path / "output", "https://example.com/review")
+
+
+def test_consolidated_event_replaces_older_cards_and_preserves_deadline(tmp_path, monkeypatch):
+    archive = tmp_path / "state.tar.gz"
+    with open_tar(archive, "w:gz"):
+        pass
+    monkeypatch.setattr("src.opportunities.triage.reprocess", lambda *_: None)
+    organizer = {"organizer_id": "ds3_utsc", "enabled": True, "last_verified_at": "2026-12-03T22:00:00Z"}
+    incoming = {"opportunity_id": "club_current", "organizer_id": "ds3_utsc", "kind": "event", "title": "Invitationals",
+                "source_url": "https://www.instagram.com/p/current/", "source_post_id": "current",
+                "source_post_ids": ["current", "a", "b"], "start_date": "2027-01-09", "deadline_date": "2027-01-04",
+                "verified_at": "2026-12-04T00:00:00Z", "registration_url": None}
+    old = [{**incoming, "opportunity_id": f"club_{post}", "source_post_id": post,
+            "source_post_ids": [post], "source_url": f"https://www.instagram.com/p/{post}/", "deadline_date": None}
+           for post in ("a", "b")]
+    provenance = {"opportunity_id": "club_current", "eligibility": {"decision": "auto_candidate"}}
+    monkeypatch.setattr(prepare_instagram_review, "_current_opportunities", lambda *_: ([incoming], [provenance]))
+    bundle = {"organizers": [organizer], "opportunities": old}
+    records = [{"opportunity_id": item["opportunity_id"]} for item in old]
+    evidence = {"sources": [{"source_id": f"old-{post}", "dataset": "opportunities", "record_ids": [f"club_{post}"]} for post in ("a", "b")]}
+    changes = prepare_instagram_review.merge_instagram_activities(bundle, records, evidence, archive, tmp_path / "extracted",
+        "https://github.com/owner/repo/actions/runs/1", datetime(2026, 12, 4, 1, tzinfo=timezone.utc))
+    assert [row["change"] for row in changes] == ["merged", "merged", "added"]
+    assert bundle["opportunities"] == [incoming] and incoming["deadline_date"] == "2027-01-04"
+    assert records == [provenance]
+    assert all(row["record_ids"] == ["club_current"] for row in evidence["sources"])

@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 from src.opportunities.drafts import atomic_json
-from src.opportunities.ocr_quality import CONFIG, critical_date_row, date_signature, improve_boxes, unresolved_critical_rows
+from src.opportunities.ocr_quality import CONFIG, critical_date_row, date_signature, improve_boxes, unresolved_critical_rows, verified_critical_rows
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -160,9 +160,11 @@ def _image_result(
             if str(text).strip()
         ]
         unresolved_critical = False
+        verified = []
         if preprocessing_config in {CONFIG, PREPROCESSING_CONFIG}:
             boxes, attempts = improve_boxes(image, boxes, reader)
             unresolved_critical = unresolved_critical_rows(boxes, attempts)
+            verified = verified_critical_rows(boxes, attempts)
             attempts_dir = cache_dir / "attempts"
             attempts_dir.mkdir(parents=True, exist_ok=True)
             (attempts_dir / f"{cache_key}.json").write_text(json.dumps({
@@ -177,13 +179,29 @@ def _image_result(
             mean_confidence = sum(box["confidence"] for box in boxes) / len(boxes)
             weak_critical = any(critical_date_row(box["text"]) and
                                 (box["confidence"] < 0.8 or date_signature(box["text"]) is None)
-                                for box in boxes)
+                                and box not in verified for box in boxes)
             status = (
                 "low_confidence"
                 if mean_confidence < LOW_CONFIDENCE_MEAN_THRESHOLD or weak_critical or unresolved_critical
                 else "success"
             )
         result = {**base, "status": status, "text": text, "boxes": boxes}
+        if status == "low_confidence" and preprocessing_config in {CONFIG, PREPROCESSING_CONFIG}:
+            # Preserve confirmed fields for review without accepting unrelated
+            # low-confidence text or inflating the original row confidence.
+            verified = []
+            for attempt in attempts:
+                if attempt["pass"] != "isolated_clock_word":
+                    continue
+                for recovered in attempt["boxes"]:
+                    if recovered in boxes and any(
+                        old["polygon"] != recovered["polygon"] and old["confidence"] >= 0.6
+                        and critical_date_row(old["text"]) and date_signature(old["text"]) == date_signature(recovered["text"])
+                        for old in attempts[0]["boxes"]
+                    ):
+                        verified.append(recovered["text"])
+            if verified:
+                result["verified_critical_text"] = "\n".join(dict.fromkeys(verified))
         if preprocessing_config == PREPROCESSING_CONFIG:
             result["qr_urls"] = _decoded_qr_urls(image)
 

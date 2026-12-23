@@ -5,7 +5,7 @@ from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 RANGE = re.compile(r"(?<![\d:])(?P<a>\d{1,2}(?::\d{2})?)\s*(?P<ap>[ap]\.?m\.?)?\s*(?:[-–—]|to)\s*(?P<b>\d{1,2}(?::\d{2})?)\s*(?P<bp>[ap]\.?m\.?)?(?!\w)", re.I)
-SINGLE = re.compile(r"(?<![\d:])(?P<a>\d{1,2}(?::\d{2})?)\s*(?P<ap>[ap]\.?m\.?)(?!\w)|(?:at|@|time:)\s*(?P<clock>\d{1,2}:\d{2})\s*(?P<cp>[ap]\.?m\.?)?(?!\d)", re.I)
+SINGLE = re.compile(r"(?<![\w:])(?P<a>\d{1,2}(?::\d{2})?)\s*(?P<ap>[ap]\.?m\.?)(?!\w)|(?:at|@|time:)\s*(?P<clock>\d{1,2}:\d{2})\s*(?P<cp>[ap]\.?m\.?)?(?!\d)", re.I)
 NOON = re.compile(r"\b(?:(?:at|by)\s+|time:\s*)noon\b", re.I)
 ZONE_TOKEN = re.compile(
     r"\b(?:UTC|GMT)(?:\s*[+-]\d{1,2}(?::?\d{2})?)?(?!\w)|"
@@ -16,7 +16,8 @@ ZONE_TOKEN = re.compile(
 
 
 def clock_zone(text, zone="America/Toronto"):
-    matches = {match.group().casefold() for match in ZONE_TOKEN.finditer(text)}
+    matches = {match.group().casefold() for match in ZONE_TOKEN.finditer(text)
+               if match.group().casefold() != "august"}
     zones = {"utc": timezone.utc, "gmt": timezone.utc, "et": ZoneInfo("America/Toronto"),
              "eastern": ZoneInfo("America/Toronto"),
              "est": timezone(timedelta(hours=-5)), "edt": timezone(timedelta(hours=-4))}

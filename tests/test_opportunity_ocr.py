@@ -290,3 +290,146 @@ def test_clock_after_month_is_not_mistaken_for_calendar_day(tmp_path):
 def test_map_reminder_with_relative_date_is_collected():
     from src.opportunities.scan import opportunity_relevance
     assert opportunity_relevance("Find us here! Use this map to find your way to our DIY Keychain Workshop! Tomorrow | 11:30 AM–2:30 PM", True) == "inspect_image"
+
+
+def test_each_weak_date_row_is_independently_reread(monkeypatch):
+    from src.opportunities import ocr_quality as quality
+    from PIL import Image
+
+    class Reader:
+        def recognize(self, *args, **kwargs):
+            return []
+    def row(text, y):
+        return {"text": text, "confidence": .65, "polygon": [{"x": x, "y": z}
+                for x,z in ((5,y),(95,y),(95,y+15),(5,y+15))]}
+    rows = [row("RSVP by November I7th", 5), row("Date: November I8th", 30)]
+    fixed = ["RSVP by November 17th", "Date: November 18th"]
+    def reread(image, row, reader):
+        replacement = {**row, "text": fixed.pop(0), "confidence": .99}
+        return replacement, {"pass": "direct_line_recognition", "boxes": [replacement]}
+    monkeypatch.setattr(quality, "_reread_critical_box", reread)
+    selected, attempts = quality.improve_boxes(Image.new("RGB",(100,60)), rows, Reader())
+    assert [r["text"] for r in selected] == ["RSVP by November 17th","Date: November 18th"]
+    assert not quality.unresolved_critical_rows(selected, attempts)
+
+
+def test_matching_poster_deadline_supplies_explicit_time(tmp_path):
+    from src.opportunities.extract import build_draft
+    from tests.test_opportunity_extract import _raw_post
+    raw = _raw_post("We are hiring! Apply by November 17th 11:59, link in bio!")
+    raw["media"] = [{"type": "image", "position": 1, "download_status": "downloaded", "sha256": "d"*64}]
+    (tmp_path / "poster.json").write_text(json.dumps({"image_hash": "d"*64, "status": "success",
+        "text": "Apply by November 17th at 11:59 PM"}), encoding="utf-8")
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["deadline_at"] == "2026-11-18T04:59:00Z"
+    assert any(e["field"] == "deadline_at" and e["source_part"] == "image_ocr" for e in draft["evidence"])
+
+
+def test_malformed_clock_is_not_parsed_as_shorter_valid_clock():
+    from src.opportunities.temporal import deadline_clock
+    assert deadline_clock("Apply by August 12th, I1:59pm", "2026-08-12") is None
+    assert deadline_clock("Apply by August 12th, 11:59pm", "2026-08-12") == "2026-08-13T03:59:00Z"
+
+
+def test_isolated_clock_recovery_preserves_row_confidence_and_rejects_conflict():
+    from PIL import Image, ImageDraw
+    from src.opportunities.ocr_quality import _reread_clock_word
+
+    image = Image.new("RGB", (210, 40), "white")
+    draw = ImageDraw.Draw(image)
+    for left in (8, 45, 82, 119, 156):
+        draw.rectangle((left, 8, left + 20, 30), fill="black")
+    box = {"text": "Apply by August 12th I1:59pm", "confidence": .58,
+           "polygon": [{"x": x, "y": y} for x, y in ((0, 0), (210, 0), (210, 40), (0, 40))]}
+
+    class Reader:
+        def __init__(self, conflict=False):
+            self.conflict = conflict
+            self.calls = 0
+
+        def recognize(self, *args, **kwargs):
+            self.calls += 1
+            clock = "1:59pm" if self.conflict and self.calls == 2 else "11:59pm"
+            return [(None, clock, .75)]
+
+    result, audit = _reread_clock_word(image, box, Reader())
+    assert result["text"] == "Apply by August 12th 11:59PM"
+    assert result["confidence"] == box["confidence"]
+    assert audit["pass"] == "isolated_clock_word"
+    assert _reread_clock_word(image, box, Reader(conflict=True)) is None
+    corroborating = {**box, "text": "Apply by August 12th 11:59", "confidence": .71}
+    result, _ = _reread_clock_word(image, box, Reader(conflict=True), [box, corroborating])
+    assert result["text"] == "Apply by August 12th 11:59PM"
+
+
+def test_verified_clock_from_low_confidence_image_is_available_for_review(tmp_path, monkeypatch):
+    from src.opportunities import ocr
+    from src.opportunities.extract import build_draft
+    from tests.test_opportunity_extract import _raw_post
+
+    path = tmp_path / "poster.png"
+    Image.new("RGB", (100, 60), color="white").save(path)
+    reader = FakeReader([
+        ([(5, 5), (95, 5), (95, 20), (5, 20)], "Apply by November 17th @LL:S9pm", .58),
+        ([(5, 30), (95, 30), (95, 45), (5, 45)], "Apply by November 17th 11:59", .71),
+    ])
+    def recover(image, boxes, reader):
+        corrected = {**boxes[0], "text": "Apply by November 17th @11:59PM"}
+        return [corrected, boxes[1]], [{"pass": "original", "boxes": boxes},
+                                     {"pass": "isolated_clock_word", "boxes": [corrected]}]
+    monkeypatch.setattr(ocr, "improve_boxes", recover)
+    result = _image_result(path, reader, "test", tmp_path / "ocr", ["en"], ocr.CONFIG, "2026-10-28T12:00:00Z")
+    validate_ocr_result(result)
+    assert result["status"] == "low_confidence"
+    assert result["verified_critical_text"] == "Apply by November 17th @11:59PM"
+    raw = _raw_post("We are hiring! Apply by November 17th 11:59, link in bio!")
+    raw["media"] = [{"type": "image", "position": 1, "download_status": "downloaded", "sha256": result["image_hash"]}]
+    draft = build_draft(raw, tmp_path / "ocr")
+    assert draft["opportunity"]["deadline_at"] == "2026-11-18T04:59:00Z"
+
+
+def test_corroborated_field_verification_resolves_weak_rows_without_changing_scores():
+    from src.opportunities.ocr_quality import verified_critical_rows, unresolved_critical_rows
+
+    def box(text, confidence, y):
+        return {"text": text, "confidence": confidence,
+                "polygon": [{"x": x, "y": z} for x, z in ((0, y), (100, y), (100, y+10), (0, y+10))]}
+
+    original = box("RSVP by November 17th @LL:S9pm", .59, 0)
+    peer = box("RSVP by November 17th 11:59", .71, 20)
+    fixed = {**original, "text": "RSVP by November 17th @11:59PM"}
+    attempts = [{"pass": "original", "boxes": [original, peer]},
+                {"pass": "isolated_clock_word", "boxes": [fixed],
+                 "field_readings": [{"text": "11:59pm", "confidence": .7}, {"text": "11:59pm", "confidence": .8}]}]
+    assert verified_critical_rows([fixed, peer], attempts) == [peer, fixed]
+    assert not unresolved_critical_rows([fixed, peer], attempts)
+    assert fixed["confidence"] == .59 and peer["confidence"] == .71
+    conflict = {**peer, "text": "RSVP by November 17th 11:59AM"}
+    assert not verified_critical_rows([fixed, conflict], attempts)
+    assert unresolved_critical_rows([fixed, conflict], attempts)
+
+
+def test_isolated_ordinal_recovery_preserves_year_and_requires_matching_date():
+    from PIL import Image, ImageDraw
+    from src.opportunities.ocr_quality import _reread_date_word, verified_critical_rows, unresolved_critical_rows
+
+    image = Image.new("RGB", (150, 40), "white")
+    draw = ImageDraw.Draw(image)
+    for left in (8, 60, 110):
+        draw.rectangle((left, 8, left + 20, 30), fill="black")
+    box = {"text": "NOVEMBER I8TH 2026", "confidence": .65,
+           "polygon": [{"x": x, "y": y} for x, y in ((0, 0), (150, 0), (150, 40), (0, 40))]}
+
+    class Reader:
+        def recognize(self, *args, **kwargs):
+            return [(None, "18TH", .92)]
+
+    fixed, audit = _reread_date_word(image, box, Reader())
+    assert fixed["text"] == "NOVEMBER 18TH 2026"
+    assert fixed["confidence"] == box["confidence"]
+    assert not verified_critical_rows([fixed], [audit])
+    peer = {"text": "November 18th", "confidence": .51,
+            "polygon": [{"x": x, "y": y} for x, y in ((0, 60), (150, 60), (150, 100), (0, 100))]}
+    assert verified_critical_rows([fixed, peer], [audit]) == [fixed]
+    assert not unresolved_critical_rows([fixed, peer], [{"pass": "original", "boxes": [box, peer]}, audit])
+    assert not verified_critical_rows([fixed, {**peer, "text": "November 18th 2027"}], [audit])

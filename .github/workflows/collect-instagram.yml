@@ -303,7 +303,7 @@ jobs:
           fi
           aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.zip" --body "$RUNNER_TEMP/instagram-release/candidate.zip" --if-none-match '*' >/dev/null
           aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.json" --body "$report" --if-none-match '*' >/dev/null
-          jq -r '"## Instagram release candidate \(.version)\n\n- Live baseline \(.baseline_version)\n- Added \([.instagram_activity_changes[] | select(.change == "added")] | length)\n- Updated \([.instagram_activity_changes[] | select(.change == "updated")] | length)\n- Expired \([.instagram_activity_changes[] | select(.change == "expired")] | length)\n\nReview activity facts and source usage in the private review-ready/\(.sha256).json report before approving data-release. This run preserves the live market data."' "$report" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## Instagram release candidate \(.version)\n\n- Live baseline \(.baseline_version)\n- Added \([.instagram_activity_changes[] | select(.change == "added")] | length)\n- Updated \([.instagram_activity_changes[] | select(.change == "updated")] | length)\n- Merged old cards \([.instagram_activity_changes[] | select(.change == "merged")] | length)\n- Expired \([.instagram_activity_changes[] | select(.change == "expired")] | length)\n\nReview activity facts and source usage in the private review-ready/\(.sha256).json report before approving data-release. This run preserves the live market data."' "$report" >> "$GITHUB_STEP_SUMMARY"
           printf 'version=%s\nsha=%s\nbaseline=%s\n' "$version" "$sha" "$(jq -er .archiveSha256 "$RUNNER_TEMP/pin.json")" >> "$GITHUB_OUTPUT"
 
   check_production_baseline:
