@@ -290,3 +290,42 @@ def test_clock_after_month_is_not_mistaken_for_calendar_day(tmp_path):
 def test_map_reminder_with_relative_date_is_collected():
     from src.opportunities.scan import opportunity_relevance
     assert opportunity_relevance("Find us here! Use this map to find your way to our DIY Keychain Workshop! Tomorrow | 11:30 AM–2:30 PM", True) == "inspect_image"
+
+
+def test_each_weak_date_row_is_independently_reread(monkeypatch):
+    from src.opportunities import ocr_quality as quality
+    from PIL import Image
+
+    class Reader:
+        def recognize(self, *args, **kwargs):
+            return []
+    def row(text, y):
+        return {"text": text, "confidence": .65, "polygon": [{"x": x, "y": z}
+                for x,z in ((5,y),(95,y),(95,y+15),(5,y+15))]}
+    rows = [row("RSVP by November I7th", 5), row("Date: November I8th", 30)]
+    fixed = ["RSVP by November 17th", "Date: November 18th"]
+    def reread(image, row, reader):
+        replacement = {**row, "text": fixed.pop(0), "confidence": .99}
+        return replacement, {"pass": "direct_line_recognition", "boxes": [replacement]}
+    monkeypatch.setattr(quality, "_reread_critical_box", reread)
+    selected, attempts = quality.improve_boxes(Image.new("RGB",(100,60)), rows, Reader())
+    assert [r["text"] for r in selected] == ["RSVP by November 17th","Date: November 18th"]
+    assert not quality.unresolved_critical_rows(selected, attempts)
+
+
+def test_matching_poster_deadline_supplies_explicit_time(tmp_path):
+    from src.opportunities.extract import build_draft
+    from tests.test_opportunity_extract import _raw_post
+    raw = _raw_post("We are hiring! Apply by November 17th 11:59, link in bio!")
+    raw["media"] = [{"type": "image", "position": 1, "download_status": "downloaded", "sha256": "d"*64}]
+    (tmp_path / "poster.json").write_text(json.dumps({"image_hash": "d"*64, "status": "success",
+        "text": "Apply by November 17th at 11:59 PM"}), encoding="utf-8")
+    draft = build_draft(raw, tmp_path)
+    assert draft["opportunity"]["deadline_at"] == "2026-11-18T04:59:00Z"
+    assert any(e["field"] == "deadline_at" and e["source_part"] == "image_ocr" for e in draft["evidence"])
+
+
+def test_malformed_clock_is_not_parsed_as_shorter_valid_clock():
+    from src.opportunities.temporal import deadline_clock
+    assert deadline_clock("Apply by August 12th, I1:59pm", "2026-08-12") is None
+    assert deadline_clock("Apply by August 12th, 11:59pm", "2026-08-12") == "2026-08-13T03:59:00Z"

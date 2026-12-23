@@ -1390,6 +1390,24 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         except ValueError as error:
             conflicts.append(f"Deadline time needs confirmation: {error}")
         else:
+            if not exact:
+                alternate_times = {}
+                for alternate in parts:
+                    if alternate["source_part"] not in {"image_ocr", "video_ocr"}:
+                        continue
+                    for date, source, date_line, _ in _date_candidates([alternate], "deadline", DEADLINE_LABELS, raw_post.get("posted_at")):
+                        if date != value:
+                            continue
+                        try:
+                            alternate_exact = deadline_clock(normalize_date_spacing(date_line), date)
+                        except ValueError:
+                            continue
+                        if alternate_exact:
+                            alternate_times[alternate_exact] = (source, date_line)
+                if len(alternate_times) == 1:
+                    exact, (part, line) = next(iter(alternate_times.items()))
+                elif len(alternate_times) > 1:
+                    conflicts.append("Multiple distinct deadline times were found.")
             if exact:
                 opportunity.update(deadline_at=exact, deadline_precision="datetime")
                 evidence.append({"field": "deadline_at", "candidate_value": exact, "evidence_text": line,

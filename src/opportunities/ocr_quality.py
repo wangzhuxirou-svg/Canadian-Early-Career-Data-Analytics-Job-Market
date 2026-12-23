@@ -6,7 +6,7 @@ import re
 import numpy as np
 from PIL import Image, ImageOps
 
-CONFIG = "exif_rgb_critical_fields_deskew_v3"
+CONFIG = "exif_rgb_critical_fields_deskew_v6"
 MONTH = r"(?:JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:TEMBER)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)"
 
 
@@ -138,6 +138,9 @@ def _recover_date_line(image, box, reader):
     if not re.fullmatch(r"\d{1,2}", day) or not 1 <= int(day) <= 31 or day_confidence < 0.85:
         return None
     original = box["text"]
+    # A field-only crop cannot reconstruct an explicitly printed year or clock.
+    if re.search(r"\b20\d{2}\b|[0-9ILOSB]{1,2}[:.][0-9ILOSB]{2}\s*[AP]M\b", original, re.I):
+        return None
     if critical_row(original):
         prefix = "BY "
     else:
@@ -155,6 +158,69 @@ def _recover_date_line(image, box, reader):
                        "removed_superscript_components": removed, "field_readings": readings, "boxes": [recovered]}
 
 
+def _reread_critical_box(image, box, reader):
+    """Read the detected line directly at native resolution and enlarged scale."""
+    if not hasattr(reader, "recognize"):
+        return None
+    left, top, right, bottom = _bounds(box)
+    pad = max(4, round((bottom - top) * 0.14))
+    region = (max(0, int(left) - pad), max(0, int(top) - pad),
+              min(image.width, int(right) + pad), min(image.height, int(bottom) + pad))
+    crop = ImageOps.grayscale(image.crop(region))
+    if crop.width < 2 or crop.height < 2:
+        return None
+    readings = []
+    original = date_signature(box["text"])
+    for scale, contrast in ((1, False), (2, True), (3, False)):
+        pixels = ImageOps.autocontrast(crop) if contrast else crop
+        pixels = pixels.resize((pixels.width * scale, pixels.height * scale), Image.Resampling.LANCZOS)
+        result = reader.recognize(np.asarray(pixels), detail=1, paragraph=False, decoder="greedy")
+        for _, text, confidence in result:
+            readings.append({"text": str(text), "confidence": float(confidence)})
+    # A retry must retain any explicit year and clock from the original line.
+    original_years = set(re.findall(r"\b20\d{2}\b", box["text"]))
+    original_clock = re.search(r"\b[0-9ILOSB]{1,2}[:.][0-9ILOSB]{2}\s*[AP]M\b", box["text"], re.I)
+    valid = [item for item in readings
+             if date_signature(item["text"]) and item["confidence"] >= 0.8
+             and original_years <= set(re.findall(r"\b20\d{2}\b", item["text"]))
+             and (not original_clock or re.search(r"\b(?:1[0-2]|[1-9]):[0-5]\d\s*[AP]M\b", normalize_date_spacing(item["text"]), re.I))]
+    # A handwritten exclamation mark can be read as a trailing lowercase l.
+    # Require a separate dot below the rightmost tall stroke before repairing it.
+    if not valid and re.search(MONTH + r"\s+\d{1,2}l$", box["text"], re.I):
+        try:
+            import cv2
+        except ImportError:
+            return None
+        mask = (np.asarray(crop) < 100).astype("uint8")
+        _, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+        components = [tuple(map(int, row)) for row in stats[1:] if row[4] >= 8]
+        strokes = [row for row in components if row[3] >= crop.height * 0.25 and row[2] < row[3] * 0.65]
+        if strokes:
+            x, y, width, height, _ = max(strokes, key=lambda row: row[0] + row[2])
+            dots = [row for row in components if 0.08 * height <= row[3] <= 0.3 * height
+                    and 0.08 * height <= row[2] <= 0.35 * height
+                    and y + height <= row[1] <= y + height * 1.45
+                    and abs((row[0] + row[2] / 2) - (x + width / 2)) <= height * 0.4]
+            if dots and x + width >= max(row[0] + row[2] for row in components) - height * 0.15:
+                corrected = re.sub(r"l$", "!", box["text"], flags=re.I)
+                if date_signature(corrected) and box["confidence"] >= 0.8:
+                    valid.append({"text": corrected, "confidence": box["confidence"]})
+                    readings.append({**valid[-1], "terminal_punctuation_components": [[x, y, width, height], list(dots[0][:4])]})
+    signatures = {date_signature(item["text"]) for item in valid}
+    if len(signatures) != 1 or (original and original not in signatures and box["confidence"] >= 0.8):
+        return None
+    clocks = {match.group(0).upper().replace(" ", "") for item in valid
+              for match in re.finditer(r"\b(?:1[0-2]|[1-9]):[0-5]\d\s*[AP]M\b", normalize_date_spacing(item["text"]), re.I)}
+    if len(clocks) > 1:
+        return None
+    best = max(valid, key=lambda item: item["confidence"])
+    if critical_row(box["text"]) and not critical_row(best["text"]):
+        return None
+    replacement = {**box, **best}
+    return replacement, {"pass": "direct_line_recognition", "crop": region,
+                         "field_readings": readings, "boxes": [replacement]}
+
+
 def improve_boxes(image, boxes, reader):
     """At most three ROI retries, or one full-image retry for empty/poor reads."""
     attempts = [{"pass": "original", "boxes": boxes}]
@@ -163,6 +229,19 @@ def improve_boxes(image, boxes, reader):
     poor = not boxes or sum(box["confidence"] for box in boxes) / len(boxes) < 0.5
     if not weak and not poor:
         return boxes, attempts
+    if weak and hasattr(reader, "recognize"):
+        selected = list(boxes)
+        for old in weak:
+            recovered = _reread_critical_box(image, old, reader)
+            if recovered:
+                replacement, audit = recovered
+                attempts.append(audit)
+                selected[selected.index(old)] = replacement
+        remaining = [box for box in weak if box in selected]
+        if not remaining:
+            return selected, attempts
+        boxes = selected
+        weak = remaining
     if weak:
         recovered = _recover_date_line(image, weak[0], reader)
         if recovered:
@@ -218,6 +297,9 @@ def improve_boxes(image, boxes, reader):
         index = max(overlapping, key=lambda index: _overlap(selected[index], candidate))
         old = selected[index]
         old_date, new_date = date_signature(old["text"]), date_signature(candidate["text"])
+        # A high-confidence fragment is not evidence for a complete critical row.
+        if critical_date_row(old["text"]) and (not new_date or not critical_date_row(candidate["text"])):
+            continue
         if old_date and new_date and old_date != new_date and min(old["confidence"], candidate["confidence"]) >= 0.85:
             # Two reliable but conflicting readings remain explicit for review.
             selected.append(candidate)
