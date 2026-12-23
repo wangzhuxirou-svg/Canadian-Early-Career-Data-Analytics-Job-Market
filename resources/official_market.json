@@ -1,0 +1,2307 @@
+{
+  "schema_version": "1.0.0",
+  "retrieved_on": "2026-12-22",
+  "sources": [
+    {
+      "source_id": "statcan_job_vacancies",
+      "title": "Statistics Canada, Table 14-10-0443-01 (job vacancies and average offered hourly wage by occupation)",
+      "url": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1410044301",
+      "released_on": "2026-12-15",
+      "reference_period": "2023-Q2 to 2026-Q3",
+      "licence": "Statistics Canada Open Licence"
+    },
+    {
+      "source_id": "job_bank_outlook",
+      "title": "Job Bank, 3-Year Employment Outlooks, Toronto economic region (3530)",
+      "url": "https://open.canada.ca/data/en/dataset/b0e112e9-cf53-4e79-8838-23cd98debe5b",
+      "released_on": null,
+      "reference_period": "2026 to 2028",
+      "licence": "Open Government Licence - Canada"
+    },
+    {
+      "source_id": "job_bank_wages",
+      "title": "Job Bank, Wages 2026, Toronto economic region (3530)",
+      "url": "https://open.canada.ca/data/en/dataset/adad580f-76b0-4502-bd05-20c125de9116",
+      "released_on": "2026-11-18",
+      "reference_period": "2024 to 2025",
+      "licence": "Open Government Licence - Canada"
+    },
+    {
+      "source_id": "noc_2021",
+      "title": "National Occupational Classification 2021, employment requirements",
+      "url": "https://noc.esdc.gc.ca/",
+      "released_on": null,
+      "reference_period": "NOC 2021 Version 1.0",
+      "licence": "Open Government Licence - Canada"
+    },
+    {
+      "source_id": "statcan_graduate_jobs",
+      "title": "Statistics Canada, Most prevalent jobs of young bachelor's degree graduates by detailed field of study",
+      "url": "https://www150.statcan.gc.ca/n1/pub/36-28-0001/2023012/article/00002-eng.htm",
+      "released_on": null,
+      "reference_period": "2021 Census",
+      "licence": "Statistics Canada Open Licence"
+    }
+  ],
+  "trend_display_from": "2024-Q1",
+  "occupations": [
+    {
+      "noc_2021": "21232",
+      "name_en": "Software developers and programmers",
+      "name_zh": "软件开发",
+      "direct_majors": [
+        "computer_science"
+      ],
+      "related_majors": [
+        "mathematics"
+      ],
+      "major_note_zh": "数学专业需要另外积累较多编程经验。",
+      "major_note_en": "Mathematics graduates need substantial programming experience.",
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21231",
+      "name_en": "Software engineers and designers",
+      "name_zh": "软件工程师",
+      "direct_majors": [
+        "computer_science",
+        "mathematics"
+      ],
+      "related_majors": [],
+      "major_note_zh": null,
+      "major_note_en": null,
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21222",
+      "name_en": "Information systems specialists",
+      "name_zh": "信息系统专员",
+      "direct_majors": [
+        "computer_science"
+      ],
+      "related_majors": [],
+      "major_note_zh": null,
+      "major_note_en": null,
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "22221",
+      "name_en": "User support technicians",
+      "name_zh": "用户支持技术员",
+      "direct_majors": [
+        "computer_science"
+      ],
+      "related_majors": [],
+      "major_note_zh": "官方要求的是大专学历。",
+      "major_note_en": "The usual requirement is a college program, not a university degree.",
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "11101",
+      "name_en": "Financial and investment analysts",
+      "name_zh": "金融与投资分析师",
+      "direct_majors": [],
+      "related_majors": [
+        "mathematics",
+        "statistics"
+      ],
+      "major_note_zh": "官方要求商科、会计、金融或经济学位，通常还需要 CFA 等证书。",
+      "major_note_en": "Usually requires a commerce, accounting, finance or economics degree and a designation such as the CFA.",
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21211",
+      "name_en": "Data scientists",
+      "name_zh": "数据科学家",
+      "direct_majors": [
+        "computer_science",
+        "mathematics",
+        "statistics"
+      ],
+      "related_majors": [],
+      "major_note_zh": "量化分析师也归在这一类。官方写明通常还需要硕士或博士学位。",
+      "major_note_en": "Includes quantitative analysts. A master's or doctoral degree is usually required.",
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21221",
+      "name_en": "Business systems specialists",
+      "name_zh": "业务系统专员",
+      "direct_majors": [
+        "computer_science"
+      ],
+      "related_majors": [
+        "mathematics",
+        "statistics"
+      ],
+      "major_note_zh": "数学和统计适合商业智能分析师、业务数据分析师；业务系统分析师主要要求计算机、信息系统或商科。",
+      "major_note_en": "Mathematics and statistics fit business intelligence and business data analysts; business systems analysts mainly need computer science, information systems or business.",
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21223",
+      "name_en": "Database analysts",
+      "name_zh": "数据库分析师",
+      "direct_majors": [
+        "computer_science",
+        "mathematics"
+      ],
+      "related_majors": [
+        "statistics"
+      ],
+      "major_note_zh": "统计适合偏数据分析、数据质量的职位；数据库管理员、数据库架构师主要要求计算机背景。",
+      "major_note_en": "Statistics fits data analysis and data quality titles; database administrators and architects mainly need computer science.",
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21220",
+      "name_en": "Cybersecurity specialists",
+      "name_zh": "网络安全专员",
+      "direct_majors": [
+        "computer_science"
+      ],
+      "related_majors": [],
+      "major_note_zh": null,
+      "major_note_en": null,
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21234",
+      "name_en": "Web developers and programmers",
+      "name_zh": "网页开发",
+      "direct_majors": [
+        "computer_science"
+      ],
+      "related_majors": [],
+      "major_note_zh": null,
+      "major_note_en": null,
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21230",
+      "name_en": "Computer systems developers",
+      "name_zh": "计算机系统开发",
+      "direct_majors": [
+        "computer_science"
+      ],
+      "related_majors": [],
+      "major_note_zh": null,
+      "major_note_en": null,
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "21210",
+      "name_en": "Mathematicians, statisticians, actuaries",
+      "name_zh": "数学、统计与精算",
+      "direct_majors": [
+        "mathematics",
+        "statistics"
+      ],
+      "related_majors": [],
+      "major_note_zh": "数学家和统计学家通常需要研究生学位；精算师需要通过专业考试。",
+      "major_note_en": "Mathematicians and statisticians usually need a graduate degree; actuaries must pass professional exams.",
+      "major_mapping_status": "reviewed"
+    },
+    {
+      "noc_2021": "41220",
+      "name_en": "Secondary school teachers",
+      "name_zh": "中学教师",
+      "direct_majors": [],
+      "related_majors": [
+        "mathematics"
+      ],
+      "major_note_zh": "还需要教育学位和省级教师资格证。",
+      "major_note_en": "Also requires an education degree and a provincial teaching certificate.",
+      "major_mapping_status": "reviewed"
+    }
+  ],
+  "vacancies": [
+    {
+      "noc_2021": "21232",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 2885,
+      "vacancies_previous_4_quarters": 2835,
+      "change_percent": 2,
+      "average_offered_hourly_wage": 43.7,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 34.8,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 3640,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 3025,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 3590,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 3355,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 2785,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 2890,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 3200,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 2695,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 2620,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 2825,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 2610,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 2725,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 3545,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 2660,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21232",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 1224,
+      "vacancies_previous_4_quarters": 1279,
+      "change_percent": -4,
+      "average_offered_hourly_wage": 44.09,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 31.05,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 1540,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 1155,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 1485,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 1280,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 1495,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 1595,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 1430,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 1245,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 1095,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 1345,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 1065,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 1195,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 1630,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 1005,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21231",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 2822,
+      "vacancies_previous_4_quarters": 2930,
+      "change_percent": -4,
+      "average_offered_hourly_wage": 55.21,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 38.75,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 4415,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 2590,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 2545,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 3180,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 2415,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 2805,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 2815,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 2885,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 2910,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 3110,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 2885,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 3105,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 2625,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 2675,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21231",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 1632,
+      "vacancies_previous_4_quarters": 1719,
+      "change_percent": -5,
+      "average_offered_hourly_wage": 55.6,
+      "average_offered_hourly_wage_quality": "C",
+      "entry_level_offered_hourly_wage": 38.33,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 2600,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 1665,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 1305,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 1680,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 1125,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 1350,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 1650,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 1905,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 1775,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 1545,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 1495,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 1695,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 1605,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 1735,
+          "quality": "C"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21222",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 2680,
+      "vacancies_previous_4_quarters": 2680,
+      "change_percent": 0,
+      "average_offered_hourly_wage": 45.41,
+      "average_offered_hourly_wage_quality": "B",
+      "entry_level_offered_hourly_wage": 33.21,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 5935,
+          "quality": "A"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 4860,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 3430,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 3485,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 3005,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 3045,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 2680,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 2505,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 2865,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 2670,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 2430,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 2710,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 2910,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 2670,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21222",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 1458,
+      "vacancies_previous_4_quarters": 1275,
+      "change_percent": 14,
+      "average_offered_hourly_wage": 46.33,
+      "average_offered_hourly_wage_quality": "D",
+      "entry_level_offered_hourly_wage": null,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 2625,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 2280,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 1565,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 1555,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 1380,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 1355,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 1085,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 1135,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 1415,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 1465,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 1330,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 1600,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 1530,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 1370,
+          "quality": "D"
+        }
+      ]
+    },
+    {
+      "noc_2021": "22221",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 2091,
+      "vacancies_previous_4_quarters": 1888,
+      "change_percent": 11,
+      "average_offered_hourly_wage": 28.57,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 25.09,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 2385,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 1840,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 1840,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 2035,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 1825,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 2000,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 1940,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 1630,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 1885,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 2095,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 2025,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 1880,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 2365,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 2095,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "22221",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 985,
+      "vacancies_previous_4_quarters": 844,
+      "change_percent": 17,
+      "average_offered_hourly_wage": 27.98,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 23.82,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 1010,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 925,
+          "quality": "E"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 650,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 780,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 690,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 795,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 675,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 765,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 810,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 1125,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 960,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 905,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 1030,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 1045,
+          "quality": "C"
+        }
+      ]
+    },
+    {
+      "noc_2021": "11101",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 1881,
+      "vacancies_previous_4_quarters": 1719,
+      "change_percent": 9,
+      "average_offered_hourly_wage": 42.65,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 35.46,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 1950,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 1715,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 1730,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 1860,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 1800,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 1650,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 1545,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 1575,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 1955,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 1800,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 1815,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 1795,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 2060,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 1855,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "11101",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 1084,
+      "vacancies_previous_4_quarters": 958,
+      "change_percent": 13,
+      "average_offered_hourly_wage": 43,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 32.27,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 1075,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 945,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 975,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 1060,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 1035,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 875,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 800,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 865,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 1170,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 995,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 1105,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 1035,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 1180,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 1015,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21211",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 1502,
+      "vacancies_previous_4_quarters": 1202,
+      "change_percent": 25,
+      "average_offered_hourly_wage": 48.58,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 34.81,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 60,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 25,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 770,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 1135,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 1095,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 1105,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 1075,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 1320,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 1250,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 1165,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 1620,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 1470,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 1435,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 1485,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21211",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 810,
+      "vacancies_previous_4_quarters": 744,
+      "change_percent": 9,
+      "average_offered_hourly_wage": 49.88,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 33.81,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 40,
+          "quality": "E"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 15,
+          "quality": "E"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 440,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 425,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 665,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 540,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 720,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 750,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 825,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 680,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 830,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 800,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 860,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 750,
+          "quality": "C"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21221",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 1311,
+      "vacancies_previous_4_quarters": 1058,
+      "change_percent": 24,
+      "average_offered_hourly_wage": 43.3,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 35.34,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 780,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 715,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 1080,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 1305,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 1280,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 1080,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 1065,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 1115,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 1245,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 805,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 1235,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 1305,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 1385,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 1320,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21221",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 684,
+      "vacancies_previous_4_quarters": 565,
+      "change_percent": 21,
+      "average_offered_hourly_wage": 42.6,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 29.57,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 380,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 380,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 615,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 715,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 670,
+          "quality": "E"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 540,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 485,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 655,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 680,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 440,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 685,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 655,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 715,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 680,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21223",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 641,
+      "vacancies_previous_4_quarters": 730,
+      "change_percent": -12,
+      "average_offered_hourly_wage": 40.31,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 28.9,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 1375,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 1290,
+          "quality": "B"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 675,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 465,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 490,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 630,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 795,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 735,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 800,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 590,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 570,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 685,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 660,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 650,
+          "quality": "C"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21223",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 368,
+      "vacancies_previous_4_quarters": 340,
+      "change_percent": 8,
+      "average_offered_hourly_wage": 39.55,
+      "average_offered_hourly_wage_quality": "B",
+      "entry_level_offered_hourly_wage": null,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 785,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 845,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 400,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 225,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 185,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 305,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 335,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 355,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 320,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 350,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 350,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 375,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 410,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 335,
+          "quality": "D"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21220",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 536,
+      "vacancies_previous_4_quarters": 495,
+      "change_percent": 8,
+      "average_offered_hourly_wage": 48.17,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 38.35,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 530,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 380,
+          "quality": "E"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 695,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 660,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 450,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 470,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 465,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 445,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 615,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 455,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 525,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 540,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 525,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 555,
+          "quality": "B"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21220",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 305,
+      "vacancies_previous_4_quarters": 246,
+      "change_percent": 24,
+      "average_offered_hourly_wage": 48.79,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 34.31,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 345,
+          "quality": "E"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 325,
+          "quality": "E"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 300,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 165,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 170,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 165,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 240,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 340,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 240,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 290,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 330,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 270,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 330,
+          "quality": "C"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21234",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 469,
+      "vacancies_previous_4_quarters": 779,
+      "change_percent": -40,
+      "average_offered_hourly_wage": 41.8,
+      "average_offered_hourly_wage_quality": "B",
+      "entry_level_offered_hourly_wage": null,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 600,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 385,
+          "quality": "E"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 870,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 910,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 750,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 910,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 900,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 735,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 770,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 710,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 625,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 665,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 380,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 205,
+          "quality": "D"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21234",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 176,
+      "vacancies_previous_4_quarters": 308,
+      "change_percent": null,
+      "average_offered_hourly_wage": 42.05,
+      "average_offered_hourly_wage_quality": "C",
+      "entry_level_offered_hourly_wage": 33.17,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 355,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 320,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 215,
+          "quality": "E"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 150,
+          "quality": "E"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 370,
+          "quality": "E"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 280,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 285,
+          "quality": "E"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 360,
+          "quality": "E"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 230,
+          "quality": "E"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 215,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 180,
+          "quality": "E"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 80,
+          "quality": "E"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21230",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 332,
+      "vacancies_previous_4_quarters": 345,
+      "change_percent": -4,
+      "average_offered_hourly_wage": 39.85,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": null,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 1760,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 1345,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 695,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 510,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 390,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 390,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 270,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 370,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 425,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 315,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 445,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 300,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 285,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 300,
+          "quality": "D"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21230",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 128,
+      "vacancies_previous_4_quarters": null,
+      "change_percent": null,
+      "average_offered_hourly_wage": 41.71,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": null,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 860,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 680,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": null,
+          "quality": "F"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 210,
+          "quality": "E"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 180,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 175,
+          "quality": "D"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 115,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 95,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": null,
+          "quality": "F"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21210",
+      "region": "Canada",
+      "vacancies_last_4_quarters": 175,
+      "vacancies_previous_4_quarters": 294,
+      "change_percent": -40,
+      "average_offered_hourly_wage": 42.59,
+      "average_offered_hourly_wage_quality": "A",
+      "entry_level_offered_hourly_wage": 34.15,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 305,
+          "quality": "C"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 295,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 250,
+          "quality": "D"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 335,
+          "quality": "E"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 245,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 205,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 440,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 185,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 255,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 295,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 165,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 160,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 220,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 155,
+          "quality": "C"
+        }
+      ]
+    },
+    {
+      "noc_2021": "21210",
+      "region": "Ontario",
+      "vacancies_last_4_quarters": 111,
+      "vacancies_previous_4_quarters": 156,
+      "change_percent": -29,
+      "average_offered_hourly_wage": 42.66,
+      "average_offered_hourly_wage_quality": "C",
+      "entry_level_offered_hourly_wage": null,
+      "quarters": [
+        {
+          "quarter": "2023-Q2",
+          "vacancies": 150,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q3",
+          "vacancies": 115,
+          "quality": "D"
+        },
+        {
+          "quarter": "2023-Q4",
+          "vacancies": 115,
+          "quality": "E"
+        },
+        {
+          "quarter": "2024-Q1",
+          "vacancies": 140,
+          "quality": "E"
+        },
+        {
+          "quarter": "2024-Q2",
+          "vacancies": 130,
+          "quality": "C"
+        },
+        {
+          "quarter": "2024-Q3",
+          "vacancies": 125,
+          "quality": "B"
+        },
+        {
+          "quarter": "2024-Q4",
+          "vacancies": 190,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q1",
+          "vacancies": 125,
+          "quality": "B"
+        },
+        {
+          "quarter": "2025-Q2",
+          "vacancies": 150,
+          "quality": "C"
+        },
+        {
+          "quarter": "2025-Q3",
+          "vacancies": 160,
+          "quality": "D"
+        },
+        {
+          "quarter": "2025-Q4",
+          "vacancies": 110,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q1",
+          "vacancies": 110,
+          "quality": "B"
+        },
+        {
+          "quarter": "2026-Q2",
+          "vacancies": 130,
+          "quality": "C"
+        },
+        {
+          "quarter": "2026-Q3",
+          "vacancies": 95,
+          "quality": "D"
+        }
+      ]
+    }
+  ],
+  "toronto": [
+    {
+      "noc_2021": "11101",
+      "outlook_rating": 2,
+      "outlook_label_en": "limited",
+      "hourly_wage_low": 28.21,
+      "hourly_wage_median": 44.62,
+      "hourly_wage_high": 76.92,
+      "employed": 36800
+    },
+    {
+      "noc_2021": "21210",
+      "outlook_rating": 3,
+      "outlook_label_en": "moderate",
+      "hourly_wage_low": 37.37,
+      "hourly_wage_median": 56.3,
+      "hourly_wage_high": 87.84,
+      "employed": 5440
+    },
+    {
+      "noc_2021": "21211",
+      "outlook_rating": 2,
+      "outlook_label_en": "limited",
+      "hourly_wage_low": 32.69,
+      "hourly_wage_median": 52.2,
+      "hourly_wage_high": 82.05,
+      "employed": 17360
+    },
+    {
+      "noc_2021": "21220",
+      "outlook_rating": 2,
+      "outlook_label_en": "limited",
+      "hourly_wage_low": 32.27,
+      "hourly_wage_median": 49.91,
+      "hourly_wage_high": 79.79,
+      "employed": 8000
+    },
+    {
+      "noc_2021": "21221",
+      "outlook_rating": 3,
+      "outlook_label_en": "moderate",
+      "hourly_wage_low": 31.73,
+      "hourly_wage_median": 49.52,
+      "hourly_wage_high": 71.43,
+      "employed": 12300
+    },
+    {
+      "noc_2021": "21222",
+      "outlook_rating": 3,
+      "outlook_label_en": "moderate",
+      "hourly_wage_low": 30,
+      "hourly_wage_median": 48.08,
+      "hourly_wage_high": 76.92,
+      "employed": 71270
+    },
+    {
+      "noc_2021": "21223",
+      "outlook_rating": 2,
+      "outlook_label_en": "limited",
+      "hourly_wage_low": 26.36,
+      "hourly_wage_median": 41.38,
+      "hourly_wage_high": 62.69,
+      "employed": 16540
+    },
+    {
+      "noc_2021": "21230",
+      "outlook_rating": 3,
+      "outlook_label_en": "moderate",
+      "hourly_wage_low": 32.08,
+      "hourly_wage_median": 49.54,
+      "hourly_wage_high": 72.68,
+      "employed": 7980
+    },
+    {
+      "noc_2021": "21231",
+      "outlook_rating": 1,
+      "outlook_label_en": "very_limited",
+      "hourly_wage_low": 36.92,
+      "hourly_wage_median": 58.67,
+      "hourly_wage_high": 92.31,
+      "employed": 45810
+    },
+    {
+      "noc_2021": "21232",
+      "outlook_rating": 1,
+      "outlook_label_en": "very_limited",
+      "hourly_wage_low": 31.25,
+      "hourly_wage_median": 52.88,
+      "hourly_wage_high": 82.05,
+      "employed": 59030
+    },
+    {
+      "noc_2021": "21234",
+      "outlook_rating": 1,
+      "outlook_label_en": "very_limited",
+      "hourly_wage_low": 25,
+      "hourly_wage_median": 43.9,
+      "hourly_wage_high": 65.58,
+      "employed": 4880
+    },
+    {
+      "noc_2021": "22221",
+      "outlook_rating": 2,
+      "outlook_label_en": "limited",
+      "hourly_wage_low": 21.63,
+      "hourly_wage_median": 35,
+      "hourly_wage_high": 60.1,
+      "employed": 31310
+    },
+    {
+      "noc_2021": "41220",
+      "outlook_rating": 3,
+      "outlook_label_en": "moderate",
+      "hourly_wage_low": 30.77,
+      "hourly_wage_median": 48.08,
+      "hourly_wage_high": 65.93,
+      "employed": 14410
+    }
+  ]
+}
