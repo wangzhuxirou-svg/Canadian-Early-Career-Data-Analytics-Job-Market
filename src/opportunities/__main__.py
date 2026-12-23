@@ -6,7 +6,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Local Instagram opportunity tools.")
     commands = (
         "ocr", "extract", "review", "run", "schedule", "report",
-        "recover-lock", "triage",
+        "recover-lock", "recover-interrupted", "triage",
     )
     parser.add_argument("command", choices=commands)
     if len(sys.argv) < 2 or sys.argv[1] in {"-h", "--help"}:
@@ -25,7 +25,7 @@ def main() -> None:
     elif arguments.command == "review":
         sys.argv = [sys.argv[0], *sys.argv[2:]]
         from src.opportunities.review import main as command
-    elif arguments.command in {"run", "schedule", "report", "recover-lock"}:
+    elif arguments.command in {"run", "schedule", "report", "recover-lock", "recover-interrupted"}:
         from src.opportunities.cli import main as command
     else:
         parser.error(f"Unsupported command: {arguments.command}")

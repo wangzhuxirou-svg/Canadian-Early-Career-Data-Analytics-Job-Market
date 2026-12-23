@@ -56,7 +56,7 @@ def test_api_reuses_unchanged_poster_and_stops_at_usage_threshold(monkeypatch, t
     monkeypatch.setattr(api_collect, "_download_image", download)
     monkeypatch.setattr(api_collect, "process_local_post", process)
     ocr_runs = []
-    def run_ocr(paths):
+    def run_ocr(paths, **_):
         ocr_runs.append(paths)
         return {str(path): {"status": ocr_status} for path in paths}
     monkeypatch.setattr(api_collect, "_run_local_ocr", run_ocr)
@@ -74,13 +74,25 @@ def test_api_reuses_unchanged_poster_and_stops_at_usage_threshold(monkeypatch, t
     old = json.loads(receipt.read_text())
     old.pop("ocr_pipeline_version")
     atomic_json(receipt, old)
+    # An exhausted upgrade budget keeps the saved reading without failing the account.
+    collector.ocr_upgrade_seconds = 0
     assert run_account_checks(collector, [account], state=state)["status"] == "complete"
-    assert len(calls) == 4 and len(poster_downloads) == 1 and len(ocr_runs) == 2
+    assert len(ocr_runs) == 1 and collector.ocr_upgrades_deferred == 1
+    assert json.loads(receipt.read_text()) == old
+    collector.ocr_upgrade_seconds = 60
+    # So does an upgrade that times out.
+    monkeypatch.setattr(api_collect, "_run_local_ocr", lambda paths, **_: "Local OCR exceeded its time limit.")
+    assert run_account_checks(collector, [account], state=state)["status"] == "complete"
+    assert json.loads(receipt.read_text()) == old
+    assert json.loads((data_dir / "draft_versions" / "workshop.json").read_text()) == version
+    monkeypatch.setattr(api_collect, "_run_local_ocr", run_ocr)
+    assert run_account_checks(collector, [account], state=state)["status"] == "complete"
+    assert len(calls) == 6 and len(poster_downloads) == 1 and len(ocr_runs) == 2
     assert json.loads(receipt.read_text())["ocr_pipeline_version"] == api_collect.OCR_PIPELINE_VERSION
     collector.usage = 80
     stopped = run_account_checks(collector, [account, account], state=state)
     assert stopped["results"][0]["status"] == "blocked"
-    assert len(stopped["results"]) == 1 and len(calls) == 4
+    assert len(stopped["results"]) == 1 and len(calls) == 6
 
 
 def test_video_media_download_and_carousel(monkeypatch):

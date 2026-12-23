@@ -206,6 +206,12 @@ def main() -> None:
     unlock_parser.add_argument("--run-id", required=True)
     unlock_parser.add_argument("--state-db", type=Path)
 
+    interrupted_parser = subparsers.add_parser(
+        "recover-interrupted",
+        help="Close a killed run. Use only while no other process can use this state.",
+    )
+    interrupted_parser.add_argument("--state-db", type=Path)
+
     arguments = parser.parse_args()
     try:
         if arguments.command == "run":
@@ -214,6 +220,10 @@ def main() -> None:
             exit_code = _schedule(arguments)
         elif arguments.command == "report":
             exit_code = _report(arguments)
+        elif arguments.command == "recover-interrupted":
+            run_id = OpportunityState(arguments.state_db).recover_interrupted_run()
+            print(f"Recovered interrupted run {run_id}." if run_id else "No interrupted run to recover.")
+            exit_code = 0
         else:
             state = OpportunityState(arguments.state_db)
             state.recover_abandoned_lock(arguments.run_id)

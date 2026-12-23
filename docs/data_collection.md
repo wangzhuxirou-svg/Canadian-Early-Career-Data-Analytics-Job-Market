@@ -256,6 +256,11 @@ coverage partial. Reliable caption text may still establish a real activity;
 optional media gaps are reported as warnings. Neither low-confidence
 text nor empty OCR is treated as established evidence.
 
+After `OCR_PIPELINE_VERSION` changes, new and changed posts are read first and
+count toward account coverage. Re-reading known posts is limited to 40 minutes
+per run (`OCR_UPGRADE_BUDGET_SECONDS`); posts beyond that keep their saved OCR
+and are picked up by later runs. The run summary shows how many are waiting.
+
 ## Running a due schedule slot
 
 The `schedule` command previews times only. The explicit live entry point is:
@@ -293,6 +298,11 @@ and shows seven Toronto calendar days of per-account shortfalls against the
 default daily check target. Counts include manual runs. A seven-day trial and spot-checks of real
 activities are still required acceptance evidence. The current day is marked
 in progress. No live collection or trial is started by offline tests.
+
+The cloud workflow runs `recover-interrupted` after it has claimed the private
+state. This closes a run that was killed without cleanup, so its lock cannot
+block later runs and its slot can be retried. Do not use it while a collection
+is running; locally, `recover-lock --run-id` remains the narrower option.
 
 ## Automatic candidates and exception review
 

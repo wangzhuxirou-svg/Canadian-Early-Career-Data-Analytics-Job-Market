@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
@@ -28,6 +29,9 @@ DEFAULT_MAX_POSTS = 30
 MAX_MEDIA_BYTES = 20 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 OCR_PIPELINE_VERSION = "critical_rows_v11"
+OCR_TIMEOUT_SECONDS = 900
+# Re-reading old posters after an OCR version change is spread over several runs.
+OCR_UPGRADE_BUDGET_SECONDS = 40 * 60
 POST_FIELDS = "id,caption,timestamp,permalink,media_type"
 MEDIA_FIELDS = "media_url,children.limit(25){media_type,media_url}"
 RATE_LIMIT_CODES = {4, 17, 32, 613, 80002}
@@ -105,6 +109,8 @@ class InstagramApiCollector:
         self.usage = 0
         self.run_id = None
         self.triage_counts = {}
+        self.ocr_upgrade_seconds = OCR_UPGRADE_BUDGET_SECONDS
+        self.ocr_upgrades_deferred = 0
 
     def set_run_id(self, run_id):
         self.run_id = run_id
@@ -181,6 +187,7 @@ class InstagramApiCollector:
         now = datetime.now(timezone.utc)
         stamp = now.isoformat(timespec="seconds").replace("+00:00", "Z")
         candidates = []
+        upgrades = []
         details = None
         coverage_issues = set()
         inventory = []
@@ -257,8 +264,10 @@ class InstagramApiCollector:
                 coverage_issues.add("incomplete_source")
                 continue
             version = track_source(DATA_DIR, post, revision)
-            if not reusable or observed.get("ocr_pipeline_version") != OCR_PIPELINE_VERSION:
+            if not reusable:
                 candidates.append((post, path, version, receipt, row.get("id")))
+            elif observed.get("ocr_pipeline_version") != OCR_PIPELINE_VERSION:
+                upgrades.append((post, path, version, receipt, row.get("id")))
             elif observed.get("ocr_status") in {"empty", "low_confidence"}:
                 issue = "ocr_" + observed["ocr_status"]
                 if issue not in version.get("processing_issues", []):
@@ -282,6 +291,7 @@ class InstagramApiCollector:
             process_local_post(DATA_DIR, post, version=version)
             if post["collection_status"] == "complete" and "ocr_failed_this_run" not in version.get("processing_issues", []):
                 atomic_json(receipt, {"graph_id": graph_id, "content_hash": post["content_hash"], "ocr_status": status, "ocr_pipeline_version": OCR_PIPELINE_VERSION})
+        self._upgrade_ocr(upgrades)
         if self.post_id and not matched_target:
             return {"status": "partial", "coverage_status": "partial", "discovered_count": len(feed["data"]),
                     "collected_count": 0, "error": "Requested post was absent from the returned API page."}
@@ -296,9 +306,29 @@ class InstagramApiCollector:
         return {
             "status": "partial" if coverage_issues else "success",
             "coverage_status": "partial" if coverage_issues or self.post_id else "complete",
-            "discovered_count": len(feed["data"]), "collected_count": len(candidates),
+            "discovered_count": len(feed["data"]), "collected_count": len(candidates) + len(upgrades),
             **({"error": ", ".join(sorted(coverage_issues))} if coverage_issues else {}),
         }
+
+    def _upgrade_ocr(self, upgrades):
+        """Re-read known posts within the run's budget; the rest keep their saved text."""
+        paths = {path for post, path, *_ in upgrades if any(item["download_status"] == "downloaded" for item in post["media"])}
+        ocr = {}
+        if paths and self.ocr_upgrade_seconds > 0:
+            started = time.monotonic()
+            ocr = _run_local_ocr(sorted(paths), timeout=min(OCR_TIMEOUT_SECONDS, self.ocr_upgrade_seconds))
+            self.ocr_upgrade_seconds -= time.monotonic() - started
+        for post, path, version, receipt, graph_id in upgrades:
+            status = None
+            if path in paths:
+                status = ocr.get(str(path), {}).get("status") if isinstance(ocr, dict) else None
+                if status not in {"complete", "empty", "low_confidence"}:
+                    # Images read before a timeout are cached, so the next run continues from there.
+                    self.ocr_upgrades_deferred += 1
+                    continue
+                version["processing_issues"] = [] if status == "complete" else ["ocr_" + status]
+            process_local_post(DATA_DIR, post, version=version)
+            atomic_json(receipt, {"graph_id": graph_id, "content_hash": post["content_hash"], "ocr_status": status, "ocr_pipeline_version": OCR_PIPELINE_VERSION})
 
     def __call__(self, account):
         try:
@@ -318,10 +348,11 @@ def run_api_collection(accounts, state, lookback_days=DEFAULT_LOOKBACK_DAYS, max
         collector = InstagramApiCollector(state, session, lookback_days, max_posts, post_id=post_id)
         result = run_account_checks(checker=collector, accounts=accounts, state=state)
         result["opportunity_triage_counts"] = collector.triage_counts
+        result["ocr_upgrades_deferred"] = collector.ocr_upgrades_deferred
         return result
 
 
-def _run_local_ocr(snapshot_paths: list[Path]) -> dict | str:
+def _run_local_ocr(snapshot_paths: list[Path], timeout: float = OCR_TIMEOUT_SECONDS) -> dict | str:
     expected_models = (
         OCR_MODEL_DIR / "craft_mlt_25k.pth",
         OCR_MODEL_DIR / "english_g2.pth",
@@ -346,10 +377,10 @@ def _run_local_ocr(snapshot_paths: list[Path]) -> dict | str:
             check=False,
             capture_output=True,
             text=True,
-            timeout=900,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired:
-        return "Local OCR exceeded its 15-minute limit."
+        return "Local OCR exceeded its time limit."
     try:
         report = json.loads(completed.stdout.strip().splitlines()[-1])["snapshots"]
         if not isinstance(report, dict) or any(

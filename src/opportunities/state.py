@@ -191,6 +191,37 @@ class OpportunityState:
             )
             connection.commit()
 
+    def recover_interrupted_run(self) -> str | None:
+        """Close whatever a killed run left open. The caller must own the state exclusively."""
+        error = "Interrupted before it could finish."
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            lock = connection.execute("SELECT run_id FROM run_lock").fetchone()
+            run_id = lock["run_id"] if lock else None
+            if run_id:
+                # Link the killed run to its slot so a retry skips finished accounts.
+                connection.execute(
+                    """UPDATE schedule_slots SET run_id = ? WHERE slot_id = (
+                           SELECT slot_id FROM schedule_slots WHERE status = 'pending'
+                           AND scheduled_at <= (SELECT started_at FROM runs WHERE run_id = ?)
+                           ORDER BY scheduled_at DESC LIMIT 1)""",
+                    (run_id, run_id),
+                )
+            connection.execute(
+                "UPDATE schedule_slots SET status = 'failed', error = ? WHERE status = 'pending'", (error,)
+            )
+            connection.execute(
+                "UPDATE account_checks SET status = 'failed', coverage_status = 'partial', error = ? WHERE status = 'running'",
+                (error,),
+            )
+            connection.execute(
+                "UPDATE runs SET ended_at = ?, status = 'failed', error = ? WHERE status = 'running'",
+                (utc_now(), error),
+            )
+            connection.execute("DELETE FROM run_lock")
+            connection.commit()
+        return run_id
+
     def record_account_attempt(
         self,
         run_id: str,
