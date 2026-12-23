@@ -324,3 +324,18 @@ def test_published_resources_take_their_current_link(tmp_path, monkeypatch):
 
     assert report["resources_refreshed"] == 1
     assert bundle["resources"][0]["source_url"] == f"{URL}new"
+
+
+def test_jobs_known_only_from_raw_batches_are_corrected_too(tmp_path, monkeypatch):
+    kept = job("a", "one", job_title="Junior Data Analyst", market_area="other_canada")
+    wrong = job("b", "one", job_title="Data Scientist")
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw/jobs_20261021_000000.jsonl").write_text("".join(json.dumps({
+        "job_id": row["source_job_id"], "job_description": "Mentor junior engineers.",
+        "job_state": "Ontario", "job_city": "Vaughan"}) + "\n" for row in (kept, wrong)), encoding="utf-8")
+
+    report, bundle = prepare(tmp_path, monkeypatch, [kept, wrong], [kept])
+
+    assert [row["job_title"] for row in bundle["market_jobs"]] == ["Junior Data Analyst"]
+    assert bundle["market_jobs"][0]["market_area"] == "toronto_gta"
+    assert [row["reason"] for row in report["outside_sample_removed"]] == ["career_level"]

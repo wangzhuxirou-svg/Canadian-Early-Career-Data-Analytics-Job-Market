@@ -10,7 +10,7 @@ from pathlib import Path
 load_dotenv()
 
 from config.settings import RAW_DATA_DIR, REQUEST_DELAY_SECONDS, MAX_PAGES
-from config.settings import API_FIELDS, SEARCH_QUERIES, COUNTRY, DATE_POST, PRIMARY_LOCATION, START_PAGE
+from config.settings import ALTERNATIVE_ROLE_QUERIES, API_FIELDS, CAREER_LEVEL_QUERIES, SEARCH_QUERIES, COUNTRY, DATE_POST, PRIMARY_LOCATION, START_PAGE
 from config.settings import located_query
 from src.history import CollectionHistory, RequestBudgetExceeded
 
@@ -152,7 +152,7 @@ def _retry_delay(
 def _use_spare_requests(search_task, history, fetch_page, request_delay, sleep) -> None:
     '''Spend this run's share of unused quota without risking the completed round.'''
     spare = history.spare_requests(len(search_task), remaining_provider_requests())
-    more_results, toronto = [], []
+    more_results, alternatives, toronto = [], [], []
     for task in search_task:
         key = history.query_key(task)
         last_page = max(history.page_counts(key))
@@ -163,9 +163,15 @@ def _use_spare_requests(search_task, history, fetch_page, request_delay, sleep) 
         )
         if task['query'] != local_query:
             toronto.append({**task, 'query': local_query})
+        elif wording := ALTERNATIVE_ROLE_QUERIES.get(task['role_family']):
+            level = CAREER_LEVEL_QUERIES[task['search_level']]
+            alternatives.append({**task, 'role_query': wording, 'query': f'({wording}) AND ({level})'})
         elif history.cursor(key) and history.page_counts(key)[last_page] >= FULL_PAGE:
             more_results.append({**task, 'cursor': history.cursor(key)})
-    for task in [*toronto, *more_results][:spare]:
+    # A short quota goes first to the levels that find most postings, then to the scarcest roles.
+    levels, roles = ('internship', 'entry_level', 'new_grad'), list(ALTERNATIVE_ROLE_QUERIES)
+    alternatives.sort(key=lambda task: (levels.index(task['search_level']), roles.index(task['role_family'])))
+    for task in [*toronto, *alternatives, *more_results][:spare]:
         # A new search starts without a cursor; only its stored page number continues.
         request_page = 2 if task.get('cursor') else 1
         key = history.query_key(task)

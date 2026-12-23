@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from config.settings import CORE_ROLE_FAMILIES, MARKET_SKILLS_KEYWORDS, ROLE_QUERIES, SEARCH_QUERIES
+from config.settings import ALTERNATIVE_ROLE_QUERIES, CORE_ROLE_FAMILIES, MARKET_SKILLS_KEYWORDS, ROLE_QUERIES, SEARCH_QUERIES
 from src.feature_engineering import (
     classify_one_career_level,
     classify_career_levels,
@@ -248,3 +248,16 @@ def test_career_level_needs_wording_about_the_job_itself(title, description, exp
 def test_security_operations_are_not_business_operations():
     assert classify_role_title_details("Cybersecurity Operations Analyst Intern")[0] not in CORE_ROLE_FAMILIES
     assert classify_role_title_details("Operations Analyst Intern")[0] == "operations_analyst"
+
+
+@pytest.mark.parametrize(("title", "role"), [
+    ("Junior Power BI Analyst", "bi_analyst"),
+    ("Product Analytics Intern", "product_analyst"),
+    ("Product Marketing Intern", "other"),
+])
+def test_bi_and_product_titles_with_other_wordings(title, role):
+    assert classify_role_title(title) == role
+
+
+def test_other_wordings_belong_to_searched_roles():
+    assert set(ALTERNATIVE_ROLE_QUERIES) < set(ROLE_QUERIES)
