@@ -159,3 +159,29 @@ def test_consolidated_event_replaces_older_cards_and_preserves_deadline(tmp_path
     assert bundle["opportunities"] == [incoming] and incoming["deadline_date"] == "2027-01-04"
     assert records == [provenance]
     assert all(row["record_ids"] == ["club_current"] for row in evidence["sources"])
+
+
+@pytest.mark.parametrize(("kind", "live_verified", "renewed"), [
+    ("ongoing_opportunity", "2026-11-29T00:00:00Z", True),
+    ("ongoing_opportunity", "2026-12-20T00:00:00Z", False),
+    ("event", "2026-11-29T00:00:00Z", False),
+])
+def test_unchanged_ongoing_listing_is_renewed_before_it_expires(tmp_path, monkeypatch, kind, live_verified, renewed):
+    archive = tmp_path / "state.tar.gz"
+    with open_tar(archive, "w:gz"):
+        pass
+    monkeypatch.setattr("src.opportunities.triage.reprocess", lambda *_: None)
+    organizer = {"organizer_id": "ds3_utsc", "enabled": True, "last_verified_at": "2026-12-03T22:00:00Z"}
+    incoming = {"opportunity_id": "club_current", "organizer_id": "ds3_utsc", "kind": kind, "title": "Fellowship",
+                "source_url": "https://www.instagram.com/p/current/", "source_post_id": "current",
+                "source_post_ids": ["current"], "start_date": "2027-01-15" if kind == "event" else None,
+                "deadline_date": "2027-01-15", "verified_at": "2026-12-23T00:00:00Z", "registration_url": None}
+    live = {**incoming, "verified_at": live_verified}
+    provenance = {"opportunity_id": "club_current", "eligibility": {"decision": "human_approved"}}
+    monkeypatch.setattr(prepare_instagram_review, "_current_opportunities", lambda *_: ([incoming], [provenance]))
+    bundle = {"organizers": [organizer], "opportunities": [live]}
+    changes = prepare_instagram_review.merge_instagram_activities(
+        bundle, [], {"sources": []}, archive, tmp_path / "extracted",
+        "https://github.com/owner/repo/actions/runs/1", datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert [row["change"] for row in changes] == (["updated"] if renewed else [])
+    assert bundle["opportunities"][0]["verified_at"] == (incoming if renewed else live)["verified_at"]

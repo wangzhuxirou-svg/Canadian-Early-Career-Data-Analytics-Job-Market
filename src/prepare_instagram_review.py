@@ -3,7 +3,7 @@
 import argparse
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 from tarfile import open as open_tar
@@ -33,6 +33,9 @@ from src.prepare_market_review import read_json
 
 
 ORGANIZER_VERIFICATION_SOURCES = ORGANIZERS_PATH.with_name("organizer_verification_sources.json")
+
+# Renew an unchanged ongoing listing well before ONGOING_REVIEW_AGE removes it.
+ONGOING_RENEWAL_AGE = timedelta(days=14)
 
 
 def _activity_date(opportunity):
@@ -134,7 +137,11 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                       and row.get("start_date") and row["start_date"] == incoming.get("start_date")
                       and set(row["source_post_ids"]) and set(row["source_post_ids"]) <= source_ids
                       and row.get("verified_at", "") <= incoming["verified_at"]}
-        if previous and not merged_ids and all(previous.get(field) == incoming.get(field) for field in (*facts, "source_post_ids")):
+        renewal_due = (
+            previous and incoming["kind"] == "ongoing_opportunity" and previous.get("verified_at", "") < incoming["verified_at"]
+            and now - _parse_timestamp(previous["verified_at"], "opportunity.verified_at") >= ONGOING_RENEWAL_AGE
+        )
+        if previous and not merged_ids and not renewal_due and all(previous.get(field) == incoming.get(field) for field in (*facts, "source_post_ids")):
             continue
         if any(other_id != key and other_id not in merged_ids and (
             ((row["source_url"] == url or set(row["source_post_ids"]) & set(incoming["source_post_ids"]))
