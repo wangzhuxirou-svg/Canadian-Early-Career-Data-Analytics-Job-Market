@@ -280,6 +280,23 @@ DATE_NAMED_SESSION = re.compile(r"^[^\w\n]*(?P<date>[^:]+):\s*(?P<title>[^\n]+)$
 DATE_FIRST_SESSION = re.compile(r"^[^\w\n]*(?P<date>[^|]+?)\s*\|\s*(?P<clock>.+?)\s*:\s+(?P<title>\S.*)$")
 
 
+def verified_official_activity(raw: dict) -> dict:
+    """Use independently checked official facts only for the matching source version."""
+    path = ROOT / "resources" / "verified_instagram_official_activity.json"
+    if not path.exists():
+        return {}
+    record = json.loads(path.read_text(encoding="utf-8")).get(raw.get("source_post_id"), {})
+    return record if record.get("content_hash") == raw.get("content_hash") else {}
+
+
+def verified_open_enrollment(raw: dict, opportunity: dict, now: datetime) -> bool:
+    record = verified_official_activity(raw)
+    if not record.get("open_enrollment") or not record.get("registration_url") or opportunity.get("registration_url") != record["registration_url"]:
+        return False
+    checked = datetime.fromisoformat(record["checked_at"].replace("Z", "+00:00"))
+    return timedelta(0) <= now - checked <= timedelta(days=3)
+
+
 def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
     """Expand explicitly named and timed sessions from the original caption."""
     caption = raw.get("caption_raw") or ""
@@ -347,15 +364,30 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
             match = re.match(r"^\s*(January|February|March|April|May|June|July|August|September|October|November|December)\s*\((.+)\)\s*$", line, re.I)
             if not match:
                 continue
-            part = {"text": match[2], "source_part": "caption", "media_position": None}
-            dates = _date_candidates([part], "start", (), raw.get("posted_at"))
-            if len(dates) < 2:
+            # Anchor the start to publication; a clearly printed range end
+            # belongs to that cohort even if its end exceeds the post window.
+            date_matches = list(SHORT_DATE_PATTERN.finditer(match[2]))
+            if len(date_matches) < 2 or not re.fullmatch(r"\s*[-–—]\s*", match[2][date_matches[0].end():date_matches[1].start()]):
                 return []
-            start, end = dates[0][0], dates[1][0]
-            if end <= start:
+            start_part = {"text": date_matches[0].group(0), "source_part": "caption", "media_position": None}
+            starts = _date_candidates([start_part], "start", (), raw.get("posted_at"))
+            if len(starts) != 1:
                 return []
+            start = starts[0][0]
+            end_part = {**start_part, "text": date_matches[1].group(0)}
+            ends = _date_candidates([end_part], "start", (), start + "T12:00:00Z")
+            if len(ends) != 1:
+                return []
+            end = ends[0][0]
+            if not 0 < (datetime.fromisoformat(end) - datetime.fromisoformat(start)).days <= 62:
+                return []
+            original_start = start
+            official = verified_official_activity(raw)
+            correction = official.get("cohort_corrections", {}).get(match[1].title())
+            if correction:
+                start, end = correction["start_date"], correction["end_date"]
             title = f"Connection Club — {match[1]}"
-            key = hashlib.sha256(f"{parent['opportunity_id']}:{start}".encode()).hexdigest()[:20]
+            key = hashlib.sha256(f"{parent['opportunity_id']}:{original_start}".encode()).hexdigest()[:20]
             opportunity = {**parent, "opportunity_id": f"club_session_{key}", "title": title,
                            "start_date": start, "end_date": end, "start_at": None, "end_at": None,
                            "date_precision": "date", "start_precision": "date", "end_precision": "date",
@@ -365,6 +397,13 @@ def split_timed_schedule_draft(draft: dict, raw: dict) -> list[dict]:
             evidence.extend({"field": field, "candidate_value": opportunity[field], "evidence_text": line.strip(),
                              "source_part": "caption", "media_position": None, "rule_id": "event.cohort_schedule"}
                             for field in fields if opportunity[field] is not None)
+            if correction:
+                opportunity.update(start_date_text=correction["evidence_text"], end_date_text=correction["evidence_text"],
+                                   registration_url=official["source_url"])
+                evidence = [item for item in evidence if item["field"] not in {"start_date", "end_date", "registration_url"}]
+                evidence.extend({"field": field, "candidate_value": opportunity[field], "evidence_text": correction["evidence_text"],
+                                 "source_part": "official_web", "source_url": official["source_url"], "media_position": None,
+                                 "rule_id": "event.official_cohort_correction"} for field in ("start_date", "end_date", "registration_url"))
             sessions.append({**draft, "opportunity": opportunity, "evidence": evidence,
                              "conflicts": [item for item in draft["conflicts"] if item != "Multiple distinct event dates were found; start date left unset."],
                              "missing_fields": [field for field in draft["missing_fields"] if field != "start_date"]})
@@ -808,7 +847,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         r"Alumni Connections|Career Circle|Job Shadowing(?: at UTSC)?|Pursuing Further Education:\s*The Black Experience|"
         r"Find Your Route\s*[-–:]\s*Resource Roulette|Academic(?: & Career)? Advising for Black Students|"
         r"Scarborough Undergraduate Linguistics Conference|(?:20\d{2} )?Chartered for Success|"
-        r"Sophia Hilton Storytelling Fellowship|Get Experience Fair|Graduate & Professional Schools Fair|Learning Abroad Fair|Digital Tamil Studies Symposium|Repair Caf[eé]|Chopped Up|Paint & Sip|Exploring Government Careers)\b", re.I)
+        r"Sophia Hilton Storytelling Fellowship|Get Experience Fair|Graduate & Professional Schools Fair|Learning Abroad Fair|Digital Tamil Studies Symposium|Eclipse \d+(?:st|nd|rd|th) Edition|AMACSS Colloquium|Repair Caf[eé]|Chopped Up|Paint & Sip|Exploring Government Careers)\b", re.I)
     caption = raw_post.get("caption_raw") or ""
     named = named_activity.search(caption)
     if named and not meeting_title:
@@ -1417,6 +1456,13 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
                                  "source_part": part["source_part"], "media_position": part["media_position"],
                                  "rule_id": "time.explicit_deadline"})
 
+    official = verified_official_activity(raw_post)
+    if opportunity["kind"] == "ongoing_opportunity" and official.get("open_enrollment") and not opportunity.get("deadline_date"):
+        opportunity["registration_url"] = official["registration_url"]
+        evidence.append({"field": "registration_url", "candidate_value": official["registration_url"],
+                         "evidence_text": official["evidence_text"], "source_part": "official_web",
+                         "source_url": official["source_url"], "media_position": None,
+                         "rule_id": "registration_url.verified_open_enrollment"})
     return {
         "draft_id": _draft_id(raw_post["source_post_id"]),
         "opportunity": opportunity,

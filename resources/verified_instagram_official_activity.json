@@ -1,0 +1,47 @@
+{
+  "DgQRs7XCmzp": {
+    "content_hash": "faf58ed2f2ccd0495e05e4b38ca7fd0e9112c92a2d3836811c7c972b3313eb9b",
+    "checked_at": "2026-12-23T04:54:59Z",
+    "source_url": "https://www.utsc.utoronto.ca/hwc/connectu-connecting-students-creating-community",
+    "cohort_corrections": {
+      "January": {
+        "start_date": "2027-01-14",
+        "end_date": "2027-02-04",
+        "evidence_text": "January (Thursdays, Jan 14 - Feb 4 from 1-2pm)"
+      },
+      "February": {
+        "start_date": "2027-02-03",
+        "end_date": "2027-03-03",
+        "evidence_text": "February (Wednesdays, Feb 3 - Mar 3 from 3-4pm, excluding Feb 17)"
+      },
+      "March": {
+        "start_date": "2027-03-08",
+        "end_date": "2027-03-29",
+        "evidence_text": "March (Mondays, Mar 8 - Mar 29 from 1-2pm)"
+      }
+    }
+  },
+  "DgfXkWrSIH7": {
+    "content_hash": "66657155c17aa15947d86c434ec7ebd60e58f05b89f6072cd33478efacae1a12",
+    "checked_at": "2026-12-23T04:54:59Z",
+    "source_url": "https://www.amacss.org/",
+    "open_enrollment": true,
+    "registration_url": "https://docs.google.com/forms/d/e/1FAIpQLSeSRYpGy9KRsfInqpFuybGVm9JHHIsF1n4QcAQTk1Op8JFQVg/viewform",
+    "evidence_text": "The Colloquium is a weekly academic and professional event series hosted by AMACSS. Students, professors, and alumni are invited to sign up."
+  },
+  "De11KwjFlp2": {
+    "content_hash": "1731d18e7408473673dfb2286294a0059ce4b15d9ffc78ac52fe7c24017c9f58",
+    "checked_at": "2026-12-23T05:01:00Z",
+    "source_url": "https://www.utsctmg.ca/events/revivesimulation",
+    "closed_enrollment": true,
+    "evidence_text": "Applications Closed"
+  },
+  "DhBfzOLCY8g": {
+    "content_hash": "8f36c9c1c191cf06edcd763bf10628b611d2a4bd70a59fb2c09a4ea7a058adca",
+    "checked_at": "2026-12-23T05:00:00Z",
+    "source_url": "https://hackthevalley.carrd.co/",
+    "open_enrollment": true,
+    "registration_url": "https://docs.google.com/forms/d/e/1FAIpQLSc9-zLzTGVFKCdf7Aa5DQP1iRIWybmGEAChxRA5xzf2oqhe0Q/viewform",
+    "evidence_text": "Sponsorship Co-Director Application"
+  }
+}

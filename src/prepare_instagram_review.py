@@ -26,6 +26,7 @@ from src.export_bundle import (
     validate_package,
 )
 from src.opportunities.temporal import expiration_reason
+from src.opportunities.extract import verified_official_activity, verified_open_enrollment
 from src.opportunities.runner import ORGANIZERS_PATH
 from src.prepare_market_review import read_json
 
@@ -90,7 +91,9 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         organizer = eligible_organizers.get(organizer_id)
         opportunity_date = _activity_date(incoming)
         raw_path = data_dir / f"{incoming.get('source_post_id', '')}.json"
-        caption = read_json(raw_path).get("caption_raw") or "" if raw_path.is_file() else ""
+        raw = read_json(raw_path) if raw_path.is_file() else {}
+        caption = raw.get("caption_raw") or ""
+        official = verified_official_activity(raw)
         reviewed_walk_in_support = bool(
             re.search(r"\b(?:academic(?: & career)? advising|career advising|student support|office hours)\b", caption, re.I)
             and re.search(r"\b(?:no booking required|no registration (?:is )?required|registration is not required|drop[ -]?ins? (?:are )?welcome)\b", caption, re.I)
@@ -100,7 +103,8 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             and record["eligibility"]["decision"] == "human_approved"
             and (_public_source_url(incoming.get("registration_url") or "") or reviewed_walk_in_support or (re.search(r"\b(?:review materials|practice questions|recordings?)\b", caption, re.I) and re.search(r"\b(?:discord server|request a recording)\b", caption, re.I)) or re.search(r"\b(?:apply|sign[ -]?up|interest form|waitlist|registration)\b", caption, re.I) and re.search(r"\blink in (?:our |the )?bio\b", caption, re.I))
         )
-        if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment):
+        confirmed_open_enrollment = incoming["kind"] == "ongoing_opportunity" and verified_open_enrollment(raw, incoming, now)
+        if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment or confirmed_open_enrollment):
             continue
         if incoming["kind"] == "ongoing_opportunity" and now - _parse_timestamp(incoming["verified_at"], "opportunity.verified_at") > ONGOING_REVIEW_AGE:
             continue
@@ -158,6 +162,13 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             "dataset": "opportunities", "source_url": url, "status": "verified_publishable",
             "checked_at": incoming["verified_at"], "record_ids": [key], "usage_ref": review_ref,
         })
+        if official and (confirmed_open_enrollment or any(incoming.get("start_date") == correction["start_date"]
+                                                          for correction in official.get("cohort_corrections", {}).values())):
+            official_id = source_id + "-official"
+            evidence["sources"][:] = [row for row in evidence["sources"] if row["source_id"] != official_id]
+            evidence["sources"].append({"source_id": official_id, "dataset": "opportunities",
+                                        "source_url": official["source_url"], "status": "verified_publishable",
+                                        "checked_at": official["checked_at"], "record_ids": [key], "usage_ref": review_ref})
     bundle["opportunities"] = list(existing.values())
     bundle["organizers"] = list(organizers.values())
     records[:] = [row for row in records if row["opportunity_id"] not in changed_ids]

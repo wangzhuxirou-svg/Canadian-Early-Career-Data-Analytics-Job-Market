@@ -455,3 +455,22 @@ def test_joint_mix_and_mingle_merges_across_accounts(tmp_path):
     assert compatible([(first, a)], (second, b))
     c = raw("mix3", "Mix & Mingle!\nNovember 24\n8-9 PM\nLocation: EV Atrium", organizer="csuforu")
     assert not compatible([(first, a)], (build_draft(c, tmp_path), c))
+
+
+def test_numbered_event_and_revive_reminders_share_identity(tmp_path):
+    first = raw("eclipse-info", "Everything you need to know about Eclipse 6th Edition! Register for January 23, 2027.", posted="2026-12-15T12:00:00Z", organizer="miba_utsc")
+    second = raw("eclipse-open", "Registration is now open for Eclipse 6th Edition! January 23, 2027. Link in bio.", posted="2026-12-17T12:00:00Z", organizer="miba_utsc")
+    from src.opportunities.events import identity_keys
+    assert "named:eclipse 6th edition" in identity_keys(build_draft(first, tmp_path), first) & identity_keys(build_draft(second, tmp_path), second)
+    revive = raw("revive", "Join REVIVE! Register January 30, 2027.", posted="2026-12-17T12:00:00Z", organizer="the_marketing_group")
+    assert "named:revive" in identity_keys(build_draft(revive, tmp_path), revive)
+
+
+def test_officially_closed_application_is_excluded(tmp_path, monkeypatch):
+    post = raw("closed-ambassador", "Join the Herd! Become a Campus Brand Ambassador! Apply through the link in bio.")
+    monkeypatch.setattr(triage, "verified_official_activity", lambda source: {"closed_enrollment": True,
+                        "checked_at": "2026-10-28T05:00:00Z", "source_url": "https://example.org/registration"})
+    save(tmp_path, post)
+    result = process_local_post(tmp_path, post, NOW)
+    assert result["decision"] == "excluded"
+    assert result["reasons"] == ["verified_closed_enrollment"]

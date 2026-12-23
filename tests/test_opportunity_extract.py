@@ -407,7 +407,7 @@ def test_work_term_poster_presentations_keep_repeated_topics_and_dates(tmp_path)
 
 def test_connection_club_cohorts_preserve_start_and_end_dates(tmp_path):
     raw = _raw_post("Sign up for our 4-week Connection Clubs.\nConnection Club Offerings:\nJanuary (Thursdays, Jan 7 - Jan 28 from 1-2pm)\nFebruary (Wednesdays, Feb 3 - Mar 3 from 3-4pm, excluding Feb 17)\nMarch (Mondays, Mar 8 - Mar 29 from 1-2pm)")
-    raw["posted_at"] = "2026-12-01T12:00:00Z"
+    raw["posted_at"] = "2026-11-27T12:00:00Z"
     sessions = split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
     assert [(item["opportunity"]["start_date"], item["opportunity"]["end_date"]) for item in sessions] == [("2027-01-07", "2027-01-28"), ("2027-02-03", "2027-03-03"), ("2027-03-08", "2027-03-29")]
     for item in sessions:
@@ -669,3 +669,33 @@ def test_poster_course_rows_and_until_deadline(tmp_path):
     raw = _raw_post("ABBS is hiring!\nAccepting applications until September 26")
     raw["posted_at"] = "2026-09-20T13:00:00Z"
     assert build_draft(raw, tmp_path)["opportunity"]["deadline_date"] == "2026-09-26"
+
+
+def test_verified_cohort_correction_is_bound_to_source_version(tmp_path, monkeypatch):
+    from src.opportunities import extract
+    raw = _raw_post("Sign up for our 4-week Connection Clubs.\nConnection Club Offerings:\nJanuary (Thursdays, Jan 7 - Jan 28 from 1-2pm)\nFebruary (Wednesdays, Feb 3 - Mar 3 from 3-4pm)\nMarch (Mondays, Mar 8 - Mar 29 from 1-2pm)")
+    raw["posted_at"] = "2026-11-27T12:00:00Z"
+    record = {"source_url": "https://www.utsc.utoronto.ca/hwc/connectu-connecting-students-creating-community",
+              "cohort_corrections": {"January": {"start_date": "2027-01-14", "end_date": "2027-02-04",
+                                                   "evidence_text": "January (Thursdays, Jan 14 - Feb 4 from 1-2pm)"}}}
+    monkeypatch.setattr(extract, "verified_official_activity", lambda source: record if source["content_hash"] == raw["content_hash"] else {})
+    sessions = extract.split_timed_schedule_draft(build_draft(raw, tmp_path), raw)
+    assert len(sessions) == 3
+    jan = sessions[0]
+    assert jan["opportunity"]["start_date"] == "2027-01-14"
+    assert jan["opportunity"]["end_date"] == "2027-02-04"
+    assert any(e["source_part"] == "official_web" and e["source_url"] == record["source_url"] for e in jan["evidence"])
+    _validate_draft(jan)
+    changed = {**raw, "content_hash": "b" * 64}
+    assert extract.split_timed_schedule_draft(build_draft(changed, tmp_path), changed)[0]["opportunity"]["start_date"] == "2027-01-07"
+
+
+def test_open_enrollment_requires_current_independent_confirmation(monkeypatch):
+    from src.opportunities import extract
+    raw = _raw_post("Join the AMACSS Colloquium. Sign-ups are now open!")
+    record = {"open_enrollment": True, "registration_url": "https://example.org/apply", "checked_at": "2026-12-23T04:54:59Z"}
+    monkeypatch.setattr(extract, "verified_official_activity", lambda raw: record)
+    item = {"registration_url": record["registration_url"]}
+    assert extract.verified_open_enrollment(raw, item, datetime(2026, 12, 23, 5, tzinfo=timezone.utc))
+    assert not extract.verified_open_enrollment(raw, item, datetime(2026, 12, 27, tzinfo=timezone.utc))
+    assert not extract.verified_open_enrollment(raw, {"registration_url": "https://example.org/other"}, datetime(2026, 12, 23, 5, tzinfo=timezone.utc))

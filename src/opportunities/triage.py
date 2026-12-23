@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from src.opportunities.drafts import atomic_json, has_usable_evidence, source_is_current, store_draft, track_source
-from src.opportunities.extract import DATA_DIR, _source_parts, build_draft
+from src.opportunities.extract import DATA_DIR, _source_parts, build_draft, verified_official_activity, verified_open_enrollment
 
 POLICY_VERSION = "opportunity_triage_v2"
 ZONE = ZoneInfo("America/Toronto")
@@ -28,6 +28,7 @@ REASON_LABELS = {
     "deadline_updated_by_later_posts": "后续帖子更新了截止日期；旧日期和各帖来源均保留",
     "expired_relative_window": "按发帖时间判断，相对日期所指的活动时段已过",
     "ocr_failed_this_run": "本轮 OCR 失败，使用已取得的正文，图片信息未确认",
+    "verified_closed_enrollment": "官方报名页面已明确关闭",
     "retrospective_or_closed_call": "回顾、感谢申请者或已经结束的招募",
     "announcement_only": "只有预告，尚未开放参加或申请",
     "same_event_merged": "同一活动的补充帖子，已合并",
@@ -85,6 +86,13 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     if draft.get("exclusion_reason"):
         decision.update(decision="excluded", reasons=[draft["exclusion_reason"]])
         return decision
+    official = verified_official_activity(raw)
+    if official.get("closed_enrollment"):
+        checked = datetime.fromisoformat(official["checked_at"].replace("Z", "+00:00"))
+        if checked <= now:
+            decision.update(decision="excluded", reasons=["verified_closed_enrollment"],
+                            warnings=[f"Official source: {official['source_url']}"])
+            return decision
     if not text.strip():
         reasons.append("no_accessible_text")
         return decision
@@ -139,7 +147,8 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     if opportunity["title"].startswith("Untitled") or not opportunity["title"].strip():
         reasons.append("missing_title")
     required_date = "start_date" if opportunity["kind"] == "event" else "deadline_date"
-    if not opportunity.get(required_date):
+    open_enrollment = opportunity["kind"] == "ongoing_opportunity" and verified_open_enrollment(raw, opportunity, now)
+    if not opportunity.get(required_date) and not open_enrollment:
         reasons.append(f"missing_{required_date}")
     if opportunity["kind"] == "event" and not opportunity.get("location") and opportunity.get("format") != "online":
         warnings.append("missing_location_or_online_format")
@@ -152,7 +161,7 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     url = opportunity.get("registration_url")
     if url and (urlparse(url).scheme not in {"https", "http"} or not urlparse(url).hostname):
         reasons.append("unsafe_registration_url")
-    if RELATIVE_DATE.search(text) and not opportunity.get(required_date):
+    if RELATIVE_DATE.search(text) and not opportunity.get(required_date) and not open_enrollment:
         reasons.append("relative_date_needs_confirmation")
     if any("year_from_post" in item["rule_id"] for item in draft["evidence"]):
         warnings.append("year_anchored_to_publication")
