@@ -11,8 +11,8 @@ from config.settings import (
     MAX_PAGES,
     PROJECT_ROOT,
     REQUEST_DELAY_SECONDS,
-    SEARCH_QUERIES,
     START_PAGE,
+    weekly_search_queries,
 )
 from src.clean import clean_jobs, combine_issues
 from src.extract import collect_all_jobs, save_raw_jobs
@@ -170,11 +170,12 @@ def run_pipeline(
     if jobs is None:
         LOGGER.info('Collecting jobs from the API')
         jobs = collect_all_jobs(
-            SEARCH_QUERIES,
+            weekly_search_queries(datetime.now(timezone.utc).date()),
             START_PAGE,
             MAX_PAGES,
             REQUEST_DELAY_SECONDS,
             run_id=collection_run_id,
+            use_spare_requests=True,
         )
     else:
         LOGGER.info('Running pipeline on %s supplied raw rows', len(jobs))

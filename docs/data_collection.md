@@ -3,18 +3,29 @@
 ## Request schedule and budget
 
 The configured search matrix has 8 role families × 3 career levels = 24
-queries. `MAX_PAGES=1`, so one complete weekly collection run makes 24 initial
-requests; five weekly runs use 120 base requests. The configured monthly limit
-is 150 request attempts, with 30 reserved exclusively for retries. The user
-confirmed these request-count limits on 2026-10-27. They do not establish the
-provider's credit or monetary billing; verify that separately with JSearch
-before enabling collection.
+queries. One weekly run makes 24 initial requests, so five weekly runs use 120.
+Each week 12 searches target Toronto, 6 are nationwide and 6 target Vancouver or
+Montreal; the locations rotate, so every search covers Toronto every other week.
+The nationwide share keeps remote postings and postings without a location.
+
+The configured monthly limit is 200 request attempts, with 20 reserved for
+retries. After the 24 searches, a run divides the requests that later Monday
+runs will not need and spends its share on second pages of full results, then
+on Toronto searches missing from that week. It uses the lower of the local
+ledger and the quota reported by the provider's `/usage` endpoint. A failed
+extra search ends the extras and does not invalidate the round.
+
+`/search-v2` ignores page numbers. Later pages require the cursor returned with
+the previous page.
+
+The `compare_locations` workflow input measures nationwide, Toronto and Toronto
+second-page results with at most 9 requests. It reports counts only.
 
 Override the limits in `.env` or the process environment:
 
 ```text
-JSEARCH_MONTHLY_REQUEST_BUDGET=150
-JSEARCH_RETRY_REQUEST_RESERVE=30
+JSEARCH_MONTHLY_REQUEST_BUDGET=200
+JSEARCH_RETRY_REQUEST_RESERVE=20
 ```
 
 The base pool is the monthly budget less the retry reserve. A request attempt

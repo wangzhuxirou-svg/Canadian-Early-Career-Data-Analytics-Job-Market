@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +30,27 @@ SEARCH_QUERIES = [{
     for role_family, role_query in ROLE_QUERIES.items()
     for career_level, level_query in CAREER_LEVEL_QUERIES.items()
 ]
+
+# Each week half of the searches target Toronto, a quarter stay nationwide so that
+# remote and unlocated postings are kept, and a quarter target another city.
+PRIMARY_LOCATION = 'Toronto'
+OTHER_LOCATIONS = ('Vancouver', 'Montreal')
+
+
+def located_query(query: str, location: str | None) -> str:
+    return f'{query} in {location}' if location else query
+
+
+def weekly_search_queries(day: date) -> list[dict]:
+    '''Return the 24 searches with the locations scheduled for the week of day.'''
+    week = (day.toordinal() - 1) // 7
+    scheduled = []
+    for number, task in enumerate(SEARCH_QUERIES):
+        cycle, turn = divmod(week + number, 4)
+        location = (PRIMARY_LOCATION, None, PRIMARY_LOCATION, OTHER_LOCATIONS[cycle % len(OTHER_LOCATIONS)])[turn]
+        scheduled.append({**task, 'query': located_query(task['query'], location)})
+    return scheduled
+
 
 COUNTRY = 'ca'
 DATE_POST = 'month'
