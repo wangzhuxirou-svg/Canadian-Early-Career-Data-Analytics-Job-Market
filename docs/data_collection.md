@@ -74,7 +74,18 @@ new immutable snapshot under `data/history/snapshots/<run-id>/`; an existing
 snapshot ID is never overwritten.
 
 The key includes `source`, so equal IDs from different sources are not merged.
-No cross-source deduplication is implemented. Changes in query coverage,
+No cross-source deduplication is implemented. In a release, copies of one JSearch
+opening on several job sites become one row when title and employer match, posting
+dates are at most 35 days apart, and either the city matches or, if a city is
+missing, the descriptions share at least 90% of their words.
+
+A description sets the career level only when it describes the job itself and asks
+for less than three years of experience. Passing mentions such as "at any stage of
+hiring" do not count. Each release candidate applies the current level, role, region,
+skill and country rules to published jobs too; `review.json` lists every job they
+remove. It also takes the current link of resources that are already published.
+
+Changes in query coverage,
 budget, or search terms affect observed counts and must not be interpreted by
 themselves as market growth.
 

@@ -17,7 +17,7 @@ from src.clean import clean_locations
 from src.export_bundle import (
     _candidate_digest, _verify_checksums, build_package, publish_package, validate_package,
 )
-from src.market_identity import merge_postings, outside_canada, posting_id
+from src.market_identity import market_area, merge_postings, outside_canada, posting_id
 
 FIXTURE = Path(__file__).resolve().parents[1] / "contracts/fixtures/valid_bundle.json"
 URL = "https://release-gate-fixture.utoronto.ca/"
@@ -262,3 +262,65 @@ def test_published_skills_follow_the_current_skill_list(tmp_path, monkeypatch):
     assert (report["added"], report["skills_corrected"]) == (0, 1)
     assert bundle["market_jobs"][0]["technical_skill_ids"] == ["java", "python", "r"]
     assert {"java", "python", "r"} <= {row["skill_id"] for row in bundle["skills"]}
+
+
+def test_description_can_state_a_foreign_work_location():
+    assert outside_canada("STAGE : Purchasing Data Analyst", "Position Type: Stage\n\nLocation: Green Campus, Poissy,\n\n, FR\n\nDate")
+    assert not outside_canada("Data Analyst Intern", "Location: Toronto, Ontario\nClients in London, UK")
+    assert not outside_canada("Data Analyst Intern", "Our location: anywhere. We also work with teams in Paris, France")
+
+
+@pytest.mark.parametrize(("province", "city", "area"), [
+    ("ON", "Scarborough", "Toronto GTA"), ("ON", "Richmond Hill", "Toronto GTA"), ("ON", "Kitchener", "Other Canada"),
+    ("BC", "Richmond", "Other Canada"), ("NS", "Milton", "Other Canada"), ("QC", "Laval", "Montreal Metro"),
+    ("QC", "Côte-Saint-Luc", "Montreal Metro"), ("QC", "Québec City", "Other Canada"), (None, "Toronto", "Toronto GTA"),
+])
+def test_metropolitan_regions_include_their_suburbs(province, city, area):
+    assert market_area(province, city) == area
+
+
+def test_copies_on_other_job_sites_join_only_when_they_are_the_same_opening():
+    text = "Build reports in SQL and Power BI for the finance team in a hybrid office."
+    names = ("first", "same_city", "no_city", "other_city", "other_text", "later")
+    rows = {name: job(name[:3] + str(n), "one", posted_date="2026-11-01") for n, name in enumerate(names)}
+    rows["same_city"]["employer_name"] = rows["first"]["employer_name"] + ", Inc."
+    rows["later"]["posted_date"] = "2027-01-20"
+    details = {rows["first"]["source_job_id"]: ("Toronto", text), rows["same_city"]["source_job_id"]: ("Toronto", None),
+               rows["no_city"]["source_job_id"]: (None, text.upper()), rows["other_city"]["source_job_id"]: ("Ottawa", text),
+               rows["other_text"]["source_job_id"]: (None, "A different job"), rows["later"]["source_job_id"]: ("Toronto", text)}
+
+    merged, represented_by = merge_postings(list(rows.values()), [], details)
+
+    assert len(merged) == 4
+    first = rows["first"]["source_job_id"]
+    joined = {name for name, row in rows.items() if represented_by[row["source_job_id"]] == represented_by[first]}
+    assert joined == {"first", "same_city", "no_city"}
+
+
+def test_published_jobs_follow_the_current_level_and_role_rules(tmp_path, monkeypatch):
+    kept = job("a", "one", job_title="Jr. Data Analyst", career_level="internship", career_level_status="classified",
+               role_id="data_analyst", role_subtype=None)
+    wrong_level = job("b", "one", job_title="Data Analyst")
+    wrong_role = job("c", "one", job_title="Junior Security Operations Analyst")
+    history = [{"source_job_id": row["source_job_id"], "job_description": "Tell us at any stage of hiring."}
+               for row in (kept, wrong_level, wrong_role)]
+
+    report, bundle = prepare(tmp_path, monkeypatch, [kept, wrong_level, wrong_role], [kept], history)
+
+    assert [(row["job_title"], row["career_level"]) for row in bundle["market_jobs"]] == [("Jr. Data Analyst", "entry_level")]
+    assert {row["reason"] for row in report["outside_sample_removed"]} == {"career_level", "role"}
+
+
+def test_published_resources_take_their_current_link(tmp_path, monkeypatch):
+    rows = json.loads(FIXTURE.read_text(encoding="utf-8"))["resources"]
+    current = {**rows[0], "source_url": f"{URL}new", "verified_at": "2026-12-01T00:00:00Z"}
+    resources = tmp_path / "current-resources"
+    resources.mkdir()
+    (resources / "learning_resources.json").write_text(json.dumps([current]), encoding="utf-8")
+    monkeypatch.setattr(prepare_market_review, "RESOURCES_DIR", resources)
+    first = job("a", "one")
+
+    report, bundle = prepare(tmp_path, monkeypatch, [first], [first])
+
+    assert report["resources_refreshed"] == 1
+    assert bundle["resources"][0]["source_url"] == f"{URL}new"

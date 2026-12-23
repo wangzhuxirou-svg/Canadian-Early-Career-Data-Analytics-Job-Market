@@ -56,7 +56,7 @@ def _select_analysis_jobs(df: pd.DataFrame) -> pd.DataFrame:
         & ~df['has_invalid_posting_date'].fillna(False)
         & country.isin(['CA', 'CAN', 'CANADA'])
         & df['location_status'].ne('invalid')
-        & ~df['job_title'].map(outside_canada).astype(bool)
+        & ~pd.Series(map(outside_canada, df['job_title'], df['job_description']), index=df.index, dtype=bool)
     ).fillna(False)
     return df.loc[eligible].copy()
 

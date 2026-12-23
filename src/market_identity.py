@@ -6,13 +6,13 @@ import re
 import unicodedata
 from datetime import datetime
 
-from config.settings import MONTREAL_METRO_CITIES, TORONTO_GTA_CITIES
+from config.settings import MONTREAL_METRO_CITIES, OLD_POSTING_DAYS, TORONTO_GTA_CITIES
 
 POSTING_ID = re.compile(rb'([A-Za-z0-9+/_-]{22}==):')
 # Match a place only where a title states a location, so that "French Speakers",
 # "Paris, Ontario" or "US Equities" remain in the Canadian sample.
 FOREIGN_PLACE = re.compile(
-    r'\bNYC\b|\bNew York City\b|\bNew York,\s*(?:NY|USA?)\b'
+    r'\bNYC\b|\bParis(?=\s*\(H/F)|\bNew York City\b|\bNew York,\s*(?:NY|USA?)\b'
     r'|(?:\bin\s+|,\s*|\(\s*|\s[-–—|]\s*)'
     r'(?:United States|USA|United Kingdom|UK|Ireland|France|Germany|Spain|Italy|Netherlands|Poland'
     r'|India|Pakistan|Bangladesh|Philippines|Singapore|Hong Kong|China|Japan|Australia|Brazil|Mexico'
@@ -30,15 +30,40 @@ CANADIAN_PLACE = re.compile(
 )
 
 
-def outside_canada(title: object) -> bool:
-    return isinstance(title, str) and bool(FOREIGN_PLACE.search(title)) and not CANADIAN_PLACE.search(title)
+# A labelled work location in a description, such as "Location: Green Campus, Poissy, FR".
+LABELLED_LOCATION = re.compile(
+    r'^[ \t]*(?:[Jj]ob |[Ww]ork )?(?:L|l)ocation\s*:\s*(.{3,80}?,\s*(?:FR|DE|GB|UK|US|USA|IE|ES|IT|NL|PL|SG|AU|BR|MX'
+    r'|France|Germany|United Kingdom|United States|Ireland|Spain|Italy|Netherlands|Poland'
+    r'|India|Singapore|Australia|Brazil|Mexico)\b)', re.M | re.S,
+)
+EMPLOYER_SUFFIX = re.compile(r'\b(?:inc|incorporated|ltd|limited|corp|corporation|llc|llp|lp|co|company)$')
+# Share of words that copies of one description have in common; sites reformat the text.
+SAME_DESCRIPTION = 0.9
+
+
+def outside_canada(title: object, description: object = None) -> bool:
+    if isinstance(title, str) and CANADIAN_PLACE.search(title):
+        return False
+    if isinstance(title, str) and FOREIGN_PLACE.search(title):
+        return True
+    location = LABELLED_LOCATION.search(description) if isinstance(description, str) else None
+    return bool(location) and not CANADIAN_PLACE.search(location[1])
+
+
+def _place(name: str) -> str:
+    plain = unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode()
+    return ' '.join(re.sub(r'[^a-z0-9]+', ' ', plain.casefold()).split())
+
+
+MONTREAL_PLACES = {_place(city) for city in MONTREAL_METRO_CITIES}
+GTA_PLACES = {_place(city) for city in TORONTO_GTA_CITIES}
 
 
 def market_area(province: str | None, city: str | None) -> str:
     """Return a region only when the source location supports it."""
-    if city in MONTREAL_METRO_CITIES:
+    if city and province in {None, 'QC'} and _place(city) in MONTREAL_PLACES:
         return 'Montreal Metro'
-    if city in TORONTO_GTA_CITIES:
+    if city and province in {None, 'ON'} and _place(city) in GTA_PLACES:
         return 'Toronto GTA'
     if city is None and province in {None, 'ON', 'QC'}:
         return 'Unknown'
@@ -71,23 +96,62 @@ def _identities(row: dict) -> list[tuple]:
     return identities
 
 
+def _opening(row: dict) -> tuple | None:
+    """Return the title and employer that copies on several job sites share."""
+    employer = _place(row['employer_name'] or '')
+    while (shorter := EMPLOYER_SUFFIX.sub('', employer).strip()) != employer:
+        employer = shorter
+    return (re.sub(r'[\W_]+', ' ', _title(row)).strip(), employer) if employer else None
+
+
+class _Copies:
+    """One published opening with the cities and descriptions seen for it."""
+
+    def __init__(self, kept: dict):
+        self.kept, self.places, self.texts = kept, set(), []
+
+    def add(self, place: str | None, words: frozenset) -> None:
+        self.places |= {place} if place else set()
+        self.texts += [words] if words else []
+
+    def include(self, row: dict, place: str | None, words: frozenset) -> bool:
+        if _days_apart(self.kept, row) > OLD_POSTING_DAYS:
+            return False
+        if place and self.places:  # The same job in another city is another opening.
+            return place in self.places
+        return any(len(words & text) >= SAME_DESCRIPTION * len(words | text) for text in self.texts if words)
+
+
+def _days_apart(first: dict, second: dict) -> int:
+    dates = [datetime.fromisoformat(row['posted_date'] or row['first_seen_at'][:10]) for row in (first, second)]
+    return abs((dates[0] - dates[1]).days)
+
+
 def _time(value: str) -> datetime:
     return datetime.fromisoformat(value.replace('Z', '+00:00'))
 
 
-def merge_postings(published: list[dict], latest: list[dict]) -> tuple[list[dict], dict[str, str]]:
+def merge_postings(published: list[dict], latest: list[dict],
+                   details: dict[str, tuple[str | None, str | None]] | None = None) -> tuple[list[dict], dict[str, str]]:
     """Keep one row per posting and map every source job ID to the row that represents it.
 
     The earliest published row keeps its job_key and first_seen_at, so saved
     jobs survive later releases. Later sightings only advance last_seen_at.
+    With details (source job ID to city and description), copies of one opening on
+    other job sites join too.
     """
     def order(row):
         return _time(row['first_seen_at']), row['job_key']
 
-    rows, known, represented_by = [], {}, {}
+    rows, known, represented_by, openings = [], {}, {}, {}
     for row in [*sorted(published, key=order), *sorted(latest, key=order)]:
         identities = _identities(row)
         kept = next((known[key] for key in identities if key in known), None)
+        city, description = (details or {}).get(row['source_job_id'], (None, None))
+        place, words = _place(city) if city else None, frozenset(_place(description or '').split())
+        copies = openings.setdefault(_opening(row), [])
+        if kept is None and _opening(row):
+            kept = next((copy.kept for copy in copies if copy.include(row, place, words)), None)
         if kept is None:
             kept = dict(row)
             rows.append(kept)
@@ -97,5 +161,9 @@ def merge_postings(published: list[dict], latest: list[dict]) -> tuple[list[dict
                 kept['market_area'] = row['market_area']
         for key in identities:
             known.setdefault(key, kept)
+        same = next((copy for copy in copies if copy.kept is kept), None)
+        if same is None:
+            copies.append(same := _Copies(kept))
+        same.add(place, words)
         represented_by[row['source_job_id']] = kept['source_job_id']
     return rows, represented_by
