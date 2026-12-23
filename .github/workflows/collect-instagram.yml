@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       full_collect:
-        description: Collect all enabled accounts for today's Toronto slot
+        description: Collect all enabled accounts for the latest due Toronto slot
         type: boolean
         default: false
       reviewed_csv_sha:
@@ -33,9 +33,9 @@ on:
         type: string
         default: ''
   schedule:
-    # 20:17 EST / 21:17 EDT, after the 20:00 Toronto collection slot year-round.
-    - cron: '17 1 * * *'
-    - cron: '37 2 * * *'
+    # Backup for the Cloudflare scheduler in infra/collection-scheduler. These fall
+    # after the 08:00, 12:00, 16:00 and 20:00 Toronto slots in both EST and EDT.
+    - cron: '17 1,13,17,21 * * *'
 
 permissions:
   contents: read
@@ -160,7 +160,7 @@ jobs:
 
           args=(--accounts ds3_utsc)
           if [[ "$FULL_COLLECT" == true ]]; then
-            args=(--scheduled --times 20:00)
+            args=(--scheduled)
             if [[ "$RETRY_FAILED_SLOT" == true ]]; then
               args+=(--retry-failed-slot)
             fi
@@ -199,7 +199,7 @@ jobs:
           case "$status" in
             complete) ;;
             skipped)
-              echo 'Instagram collection skipped because no unclaimed Toronto schedule slot was due.' >> "$GITHUB_STEP_SUMMARY"
+              echo 'Instagram collection skipped because the latest due Toronto schedule slot was already claimed.' >> "$GITHUB_STEP_SUMMARY"
               ;;
             *)
               echo '::error::Unexpected Instagram collection status.'
@@ -328,8 +328,36 @@ jobs:
             echo 'Production changed after this candidate was built. Approval was skipped for the old candidate.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  release_reviewed_candidate:
+  # A run waiting for approval holds the data-release queue. Each candidate is built
+  # from the full saved state against the live baseline, so the newest one replaces it.
+  supersede_older_candidates:
     needs: [collect, check_production_baseline]
+    if: needs.check_production_baseline.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel older Instagram candidates still waiting for approval
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/collect-instagram.yml/runs"
+          for status in pending waiting; do
+            for id in $(gh api "$runs?branch=$GITHUB_REF_NAME&status=$status&per_page=100" --jq ".workflow_runs[].id | select(. < $GITHUB_RUN_ID)"); do
+              # Leave runs that have not finished collecting alone.
+              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" |
+                  jq -e '[.jobs[] | select(.name == "collect")] | length == 1 and .[0].status == "completed"' >/dev/null; then
+                gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" >/dev/null
+                echo "Superseded unapproved candidate from run $id." >> "$GITHUB_STEP_SUMMARY"
+              fi
+            done
+          done
+
+  release_reviewed_candidate:
+    needs: [collect, check_production_baseline, supersede_older_candidates]
     if: needs.check_production_baseline.outputs.current == 'true'
     uses: ./.github/workflows/promote-data.yml
     with:

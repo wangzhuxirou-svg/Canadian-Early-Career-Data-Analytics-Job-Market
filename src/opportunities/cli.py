@@ -59,7 +59,7 @@ def _run(arguments) -> int:
             if arguments.scheduled else None
         )
         if arguments.scheduled and slot is None:
-            print(json.dumps({"status": "skipped", "reason": "No unclaimed slot is due today."}))
+            print(json.dumps({"status": "skipped", "reason": "The latest due slot is already claimed."}))
             return 0
         prior_checks = state.slot_account_checks(slot[0]) if slot else []
         previously_complete = {

@@ -1,0 +1,10 @@
+{
+  "name": "utsc-collection-scheduler",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-23",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Five minutes after 08:00, 12:00, 16:00 and 20:00 Toronto time, in EST and EDT.
+  "triggers": { "crons": ["5 0,1,12,13,16,17,20,21 * * *"] }
+}

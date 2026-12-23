@@ -191,7 +191,7 @@ Show the next Toronto-time poll targets and current coverage:
 .\.venv\Scripts\python.exe -m src.opportunities report
 ```
 
-The default poll target is 20:00 `America/Toronto` each day. IANA
+The default poll targets are 08:00, 12:00, 16:00 and 20:00 `America/Toronto`. IANA
 timezone data handles seasonal time changes. Offline planning makes no
 network calls or success records.
 
@@ -251,13 +251,15 @@ The `schedule` command previews times only. The explicit live entry point is:
 .\.venv\Scripts\python.exe -m src.opportunities run --scheduled
 ```
 
-It claims the most recent due slot on the current Toronto day and checks all
-enabled accounts once. A second invocation for that slot is a no-op. It does
-not backfill missed older slots. Failed or interrupted slots remain claimed;
+It claims the most recent due Toronto slot and checks all enabled accounts
+once. A run that starts after midnight claims the previous evening's slot. A
+second invocation for that slot is a no-op. It does not backfill older slots. Failed or interrupted slots remain claimed;
 inspect the report and lock, then use an explicit manual `run` for a recovery
 check. `--scheduled` cannot be narrowed with `--accounts` or `--limit`.
-For Windows Task Scheduler, create one daily trigger at 20:00 if the machine
-uses Toronto time. Configure the Meta credentials for the task's execution
+For Windows Task Scheduler, create a daily trigger for each default time if the
+machine uses Toronto time. In production, the
+[Cloudflare scheduler](../infra/collection-scheduler/README.md) starts the workflow
+at each slot and the GitHub schedule is the backup. Configure the Meta credentials for the task's execution
 account and select **Do not start a new instance**. Set:
 
 - Program: the absolute path to `.venv\Scripts\python.exe`.
