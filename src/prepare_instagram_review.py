@@ -121,9 +121,21 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         previous = existing.get(key)
         if previous and (previous["source_url"] != url or previous.get("verified_at", "") > incoming["verified_at"]):
             continue
-        if previous and all(previous.get(field) == incoming.get(field) for field in facts):
+        # A freshly consolidated event may subsume public cards from earlier
+        # single-post releases. Only replace them when their entire source
+        # lineage is contained in the current group and their date agrees.
+        source_ids = set(incoming["source_post_ids"])
+        merged_ids = {other_id for other_id, row in existing.items()
+                      if other_id != key and len(source_ids) > 1
+                      and not key.startswith("club_session_") and not other_id.startswith("club_session_")
+                      and row["kind"] == incoming["kind"] == "event"
+                      and row["organizer_id"] == organizer_id
+                      and row.get("start_date") and row["start_date"] == incoming.get("start_date")
+                      and set(row["source_post_ids"]) and set(row["source_post_ids"]) <= source_ids
+                      and row.get("verified_at", "") <= incoming["verified_at"]}
+        if previous and not merged_ids and all(previous.get(field) == incoming.get(field) for field in (*facts, "source_post_ids")):
             continue
-        if any(other_id != key and (
+        if any(other_id != key and other_id not in merged_ids and (
             ((row["source_url"] == url or set(row["source_post_ids"]) & set(incoming["source_post_ids"]))
              and not (row["source_url"] == url and other_id.startswith("club_session_")
                       and key.startswith("club_session_") and (row["title"] != incoming["title"] or row.get("start_date") != incoming.get("start_date")))
@@ -150,6 +162,14 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                 "usage_ref": review_ref,
             })
         organizers[organizer_id] = organizer
+        for merged_id in sorted(merged_ids):
+            old = existing.pop(merged_id)
+            changed_ids.add(merged_id)
+            changes.append({"change": "merged", "source_url": old["source_url"], "before": {field: old.get(field) for field in facts},
+                            "after": {field: incoming.get(field) for field in facts}, "canonical_opportunity_id": key})
+            for source in evidence["sources"]:
+                if source["dataset"] == "opportunities" and merged_id in source["record_ids"]:
+                    source["record_ids"] = list(dict.fromkeys(key if item == merged_id else item for item in source["record_ids"]))
         existing[key] = incoming
         changed_ids.add(key)
         changes.append({"change": "updated" if previous else "added", "source_url": url,
@@ -172,7 +192,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
     bundle["opportunities"] = list(existing.values())
     bundle["organizers"] = list(organizers.values())
     records[:] = [row for row in records if row["opportunity_id"] not in changed_ids]
-    records.extend(by_id[key] for key in sorted(changed_ids))
+    records.extend(by_id[key] for key in sorted(changed_ids) if key in existing)
     return changes
 
 
