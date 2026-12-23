@@ -1,7 +1,7 @@
 import pandas as pd
 from config.settings import PROVINCE_MAP, VALID_CANADIAN_PROVINCES, CITY_NAME_MAP, \
-    MONTREAL_METRO_CITIES, TORONTO_GTA_CITIES, JOB_EMPLOYMENT, MIN_DESCRIPTION_LENGTH, \
-    OLD_POSTING_DAYS
+    JOB_EMPLOYMENT, MIN_DESCRIPTION_LENGTH, OLD_POSTING_DAYS
+from src.market_identity import market_area
 
 
 def clean_text(df: pd.DataFrame) -> pd.DataFrame:
@@ -77,11 +77,10 @@ def clean_locations(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     df.loc[invalid_province, 'location_status'] = 'invalid'
     location_issues = df.loc[invalid_province].copy()
     location_issues['review_reason'] = 'invalid_or_unrecognized_province'
-    df['market_area'] = 'Other Canada'
-    montreal_metro_cities = df['job_city_clean'].isin(MONTREAL_METRO_CITIES)
-    df.loc[montreal_metro_cities, 'market_area'] = 'Montreal Metro'
-    toronto_gta_cities = df['job_city_clean'].isin(TORONTO_GTA_CITIES)
-    df.loc[toronto_gta_cities, 'market_area'] = 'Toronto GTA'
+    df['market_area'] = [
+        market_area(None if pd.isna(province) else province, None if pd.isna(city) else city)
+        for province, city in zip(df['job_province_clean'], df['job_city_clean'])
+    ]
     return df, location_issues
 
 
