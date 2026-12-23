@@ -190,7 +190,7 @@ def test_classifies_career_level_from_description_or_marks_unknown():
 def test_career_level_evidence_does_not_overwrite_provider_source():
     features = classify_career_levels(pd.DataFrame({
         'job_title': ['Data Analyst'],
-        'job_description': ['A role for an internship student.'],
+        'job_description': ['This internship role is for students.'],
         'source': ['jsearch'],
         'is_senior': [False],
     }))
@@ -223,3 +223,28 @@ def test_engineer_features_runs_validation():
 ])
 def test_student_skills_are_recognized(description, expected):
     assert set(extract_skills(description, MARKET_SKILLS_KEYWORDS)) == expected
+
+
+@pytest.mark.parametrize(("title", "description", "expected"), [
+    ("Business Analyst", "We accommodate applicants at any stage of the hiring process.", "unknown"),
+    ("Data Scientist", "Mentor junior data engineers and interns.", "unknown"),
+    ("Data Scientist", "Internship or co-op experience is an asset.", "unknown"),
+    ("Data Engineer", "This entry level role requires 5 years of experience.", "unknown"),
+    ("Data Engineer", "This is a 4- to 8-month or 12-month hybrid co-op/internship role.", "internship"),
+    ("Business Analyst", "Job Type: Student/Coop (Fixed Term)", "internship"),
+    ("Data Analyst", "Seniority Level: Entry level", "entry_level"),
+    ("Data Analyst", "Our program offers new graduates a rotation.", "new_grad"),
+    ("Jr. Data Analyst", None, "entry_level"),
+    ("Stagiaire, analyste de données", None, "internship"),
+    ("Stage - Data Analyst", None, "internship"),
+    ("Finance Student, Winter 2027", None, "internship"),
+    ("Data Analyst, Student Services", None, "unknown"),
+    ("Early Stage Data Analyst", None, "unknown"),
+])
+def test_career_level_needs_wording_about_the_job_itself(title, description, expected):
+    assert classify_one_career_level(title, description)[0] == expected
+
+
+def test_security_operations_are_not_business_operations():
+    assert classify_role_title_details("Cybersecurity Operations Analyst Intern")[0] not in CORE_ROLE_FAMILIES
+    assert classify_role_title_details("Operations Analyst Intern")[0] == "operations_analyst"

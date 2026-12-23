@@ -676,6 +676,32 @@ def _url_candidates(parts: list[dict]) -> list[tuple[str, dict, str]]:
     return candidates
 
 
+ONLINE_PART = re.compile(r"^\W*[A-Za-z][\w '&-]{2,40}:\s*(?:online|virtual|zoom)\b", re.I)
+VENUE_PART = re.compile(
+    r"^\W*(?!location|where|venue|address|meet)[A-Za-z][\w '&-]{2,40}:\s*(?!.*(?:online|virtual|zoom|https?:))[^:\n]{0,60}"
+    r"\b(?:Hall|Building|Room|Centre|Center|Campus|Library|Theatre|Auditorium)\b", re.I)
+
+# Statements about who may take part. Prices, disclaimers and other notes stay private.
+PUBLIC_ELIGIBILITY = re.compile(
+    r"\beligibility\s*:|\bopen (?:exclusively |only )?to (?:all|any|every|current|students?|undergrad|graduate|first|second|third"
+    r"|upper|members?|delegates|u ?of ?t|utsc|the public)|\bexclusively for\b|\bonly (?:open to|for)\b|\brestricted to\b"
+    r"|\bmembers only\b|\bexclusive to\b|\bdesigned specifically for students\b", re.I)
+
+
+def public_eligibility(caption: str, note: str | None) -> str | None:
+    """Return the short statements of who may take part, or nothing when a post has none."""
+    statements = []
+    for line in [*caption.splitlines(), *(note or "").splitlines()]:
+        # Emoji separate statements in captions as often as full stops do.
+        for part in re.split(r"(?<=[.!?])\s+|[\U0001F000-\U0001FAFF\u2300-\u23FF\u2600-\u27BF\uFE0F]+", line):
+            part = part.strip(" \t-–—•*·")
+            if (PUBLIC_ELIGIBILITY.search(part) and len(part) <= 200
+                    and not re.search(r"https?:|www\.|@|\$|\b(?:tickets?|price|discount|disclaimer|discretion|jokes?|offers?|sale)\b", part, re.I)
+                    and not any(part.casefold() in seen.casefold() for seen in statements)):
+                statements.append(part)
+    return "\n".join(statements[:3]) or None
+
+
 def _classified_values(parts: list[dict], rules: dict[str, tuple[str, ...]], matches=_contains_any):
     results = {}
     for value, keywords in rules.items():
@@ -1125,6 +1151,9 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     format_values = _classified_values(format_parts, format_rules)
     format_id = next(iter(format_values)) if len(format_values) == 1 else "unknown"
     hybrid_line = next((line for line in combined_text.splitlines() if re.search(r"\bin[ -]person\b", line, re.I) and re.search(r"\b(?:online|virtual|zoom)\b", line, re.I)), None)
+    # "Simulation: Online" beside "Networking Gala: Seeley Hall" is one activity held in two ways.
+    if not hybrid_line and set(format_values) == {"online"} and any(ONLINE_PART.search(line) for line in combined_text.splitlines()):
+        hybrid_line = next((line for line in combined_text.splitlines() if VENUE_PART.search(line)), None)
     if hybrid_line:
         format_id = "hybrid"
         evidence.extend(_evidence(parts, lambda line: line == hybrid_line, "format", "hybrid", "format.explicit_hybrid"))

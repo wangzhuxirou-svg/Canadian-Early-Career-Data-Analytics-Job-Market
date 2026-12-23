@@ -7,12 +7,12 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from config.settings import MARKET_SKILLS_KEYWORDS
+from config.settings import CORE_CAREER_LEVELS, CORE_ROLE_FAMILIES, MARKET_SKILLS_KEYWORDS
 from src.export_bundle import (
-    D7_CHECKSUM_FILES, RELEASE_ATTESTATION, RELEASE_EVIDENCE, _provenance,
+    D7_CHECKSUM_FILES, RELEASE_ATTESTATION, RELEASE_EVIDENCE, RESOURCES_DIR, _provenance,
     _write_package_files, validate_package,
 )
-from src.feature_engineering import extract_skills
+from src.feature_engineering import classify_one_career_level, classify_role_title_details, extract_skills
 from src.formal_collection import export_completed_round
 from src.history import CollectionHistory
 from src.market_export import MARKET_AREA_IDS, _skill_catalog
@@ -25,33 +25,70 @@ def read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _correct_published(jobs: list[dict], history_path: Path) -> tuple[int, int]:
-    """Apply the current region and skill rules to published jobs, using private history."""
+def _read_history(history_path: Path, wanted: set[str]) -> tuple[dict, dict]:
+    """Return the location of every collected job and the description of the wanted ones."""
+    locations, descriptions = {}, {}
     if not history_path.is_file():
-        return 0, 0
-    published = {job["source_job_id"] for job in jobs}
-    locations, skills = {}, {}
+        return locations, descriptions
     with history_path.open(encoding="utf-8") as file:
         for line in file:
             if line.strip():
                 row = json.loads(line)
                 if "job_city_clean" in row and "job_province_clean" in row:
                     locations[row["source_job_id"]] = row["job_province_clean"], row["job_city_clean"]
-                if row["source_job_id"] in published and row.get("job_description"):
-                    skills[row["source_job_id"]] = sorted(
-                        extract_skills(row["job_description"], MARKET_SKILLS_KEYWORDS)
-                    )
-    areas_corrected = skills_corrected = 0
+                if row["source_job_id"] in wanted and row.get("job_description"):
+                    descriptions[row["source_job_id"]] = row["job_description"]
+    return locations, descriptions
+
+
+def _outside_sample(job: dict, descriptions: dict) -> str | None:
+    """Return why the current rules no longer accept a published job."""
+    description = descriptions.get(job["source_job_id"])
+    if outside_canada(job["job_title"], description):
+        return "outside_canada"
+    if description is None:  # The level cannot be checked again without the description.
+        return None
+    if classify_role_title_details(job["job_title"])[0] not in CORE_ROLE_FAMILIES:
+        return "role"
+    if classify_one_career_level(job["job_title"], description)[0] not in CORE_CAREER_LEVELS:
+        return "career_level"
+    return None
+
+
+def _correct_published(jobs: list[dict], locations: dict, descriptions: dict) -> tuple[int, int, int]:
+    """Apply the current region, level, role and skill rules to published jobs."""
+    areas_corrected = skills_corrected = classes_corrected = 0
     for job in jobs:
         if job["source_job_id"] in locations:
             area = MARKET_AREA_IDS[market_area(*locations[job["source_job_id"]]).lower()]
             areas_corrected += area != job["market_area"]
             job["market_area"] = area
-        found = skills.get(job["source_job_id"])
-        if found is not None and found != sorted(job["technical_skill_ids"]):
+        description = descriptions.get(job["source_job_id"])
+        if description is None:
+            continue
+        found = sorted(extract_skills(description, MARKET_SKILLS_KEYWORDS))
+        if found != sorted(job["technical_skill_ids"]):
             skills_corrected += 1
             job["technical_skill_ids"] = found
-    return areas_corrected, skills_corrected
+        role, subtype = classify_role_title_details(job["job_title"])
+        current = {"career_level": classify_one_career_level(job["job_title"], description)[0],
+                   "role_id": role, "role_subtype": subtype}
+        if any(job[field] != value for field, value in current.items()):
+            classes_corrected += 1
+            job.update(current)
+    return areas_corrected, skills_corrected, classes_corrected
+
+
+def _refresh_resources(bundle: dict) -> int:
+    """Use the current wording and link of resources that are already published."""
+    current = {row["resource_id"]: row for row in read_json(RESOURCES_DIR / "learning_resources.json")}
+    refreshed = 0
+    for index, row in enumerate(bundle["resources"]):
+        replacement = current.get(row["resource_id"])
+        if replacement and replacement != row and replacement["verified_at"] > row["verified_at"]:
+            bundle["resources"][index] = replacement
+            refreshed += 1
+    return refreshed
 
 
 def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
@@ -82,10 +119,18 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
     published = bundle["market_jobs"]
     published_ids = {row["source_job_id"] for row in published}
 
-    in_canada = [dict(row) for row in published if not outside_canada(row["job_title"])]
-    corrected_areas, corrected_skills = _correct_published(in_canada, history_dir / "market_jobs.jsonl")
-    existing, published_as = merge_postings(in_canada, [])
-    merged, represented_by = merge_postings(existing, latest_jobs)
+    locations, descriptions = _read_history(
+        history_dir / "market_jobs.jsonl", published_ids | {row["source_job_id"] for row in latest_jobs}
+    )
+    rejected = {row["job_key"]: reason for row in published if (reason := _outside_sample(row, descriptions))}
+    accepted = [dict(row) for row in published if row["job_key"] not in rejected]
+    corrected_areas, corrected_skills, corrected_classes = _correct_published(accepted, locations, descriptions)
+    refreshed_resources = _refresh_resources(bundle)
+    details = {row["source_job_id"]: (locations.get(row["source_job_id"], (None, None))[1],
+                                      descriptions.get(row["source_job_id"]))
+               for row in [*published, *latest_jobs]}
+    existing, published_as = merge_postings(accepted, [], details)
+    merged, represented_by = merge_postings(existing, latest_jobs, details)
     existing_keys = {row["job_key"] for row in existing}
     # Different titles behind one URL stay out, as before.
     seen_urls = {row["source_url"] for row in existing if row["source_url"]}
@@ -100,7 +145,8 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         additions.append(row)
         if row["source_url"]:
             seen_urls.add(row["source_url"])
-    if not additions and not corrected_areas and not corrected_skills and len(existing) == len(published):
+    corrections = corrected_areas + corrected_skills + corrected_classes + refreshed_resources
+    if not additions and not corrections and len(existing) == len(published):
         return {"added": 0}
 
     kept = [row for row in merged if row["job_key"] in existing_keys] if additions else existing
@@ -156,11 +202,17 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         "added": len(additions), "already_present": sum(
             represented_by[row["source_job_id"]] in published_ids for row in latest_jobs
         ),
-        "repeated_postings_merged": len(in_canada) - len(existing),
+        "repeated_postings_merged": len(accepted) - len(existing),
         "locations_corrected": corrected_areas,
         "skills_corrected": corrected_skills,
+        "classifications_corrected": corrected_classes,
+        "resources_refreshed": refreshed_resources,
         "outside_canada_removed": [
-            row["job_title"] for row in published if outside_canada(row["job_title"])
+            row["job_title"] for row in published if rejected.get(row["job_key"]) == "outside_canada"
+        ],
+        "outside_sample_removed": [
+            {"title": row["job_title"], "employer": row["employer_name"], "reason": rejected[row["job_key"]]}
+            for row in published if rejected.get(row["job_key"]) in {"role", "career_level"}
         ],
         "duplicate_urls_removed": duplicate_urls,
         "possible_duplicate_groups": _duplicates({row["job_key"]: row for row in bundle["market_jobs"]}),

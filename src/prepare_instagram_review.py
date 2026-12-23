@@ -28,7 +28,7 @@ from src.export_bundle import (
 )
 from src.opportunities.drafts import TAG_FIELDS
 from src.opportunities.temporal import expiration_reason
-from src.opportunities.extract import verified_official_activity, verified_open_enrollment
+from src.opportunities.extract import public_eligibility, verified_official_activity, verified_open_enrollment
 from src.opportunities.runner import ORGANIZERS_PATH
 from src.prepare_market_review import read_json
 
@@ -139,7 +139,8 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             previous and incoming["kind"] == "ongoing_opportunity" and previous.get("verified_at", "") < incoming["verified_at"]
             and now - _parse_timestamp(previous["verified_at"], "opportunity.verified_at") >= ONGOING_RENEWAL_AGE
         )
-        if previous and not merged_ids and not renewal_due and all(previous.get(field) == incoming.get(field) for field in (*facts, "source_post_ids", *TAG_FIELDS)):
+        incoming["eligibility_note"] = public_eligibility(caption, incoming.get("eligibility_note"))
+        if previous and not merged_ids and not renewal_due and all(previous.get(field) == incoming.get(field) for field in (*facts, "source_post_ids", "eligibility_note", *TAG_FIELDS)):
             continue
         if any(other_id != key and other_id not in merged_ids and (
             ((row["source_url"] == url or set(row["source_post_ids"]) & set(incoming["source_post_ids"]))
@@ -151,7 +152,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                 and _activity_date(row) == opportunity_date)
         ) for other_id, row in existing.items()):
             continue
-        for field in ("description", "responsibilities", "eligibility_note",
+        for field in ("description", "responsibilities",
                       "start_date_text", "end_date_text", "deadline_date_text"):
             incoming[field] = None
         if not organizers.get(organizer_id, {}).get("last_verified_at"):

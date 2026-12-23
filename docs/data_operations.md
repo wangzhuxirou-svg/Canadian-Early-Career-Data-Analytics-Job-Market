@@ -287,6 +287,9 @@ package should be handed off as verified until the human confirmations above
 are completed and a complete market dataset is available. The package builder
 does not refresh or otherwise change the underlying market collection.
 
+An activity's `eligibility_note` holds only short statements of who may take part,
+taken from its post. Prices, disclaimers, descriptions and other notes stay private.
+
 ## Teammate loading convention
 
 Load `bundle.json` for the shared contract, or its matching sidecar files:

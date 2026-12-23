@@ -7,7 +7,7 @@ from referencing import Registry, Resource
 
 import pytest
 
-from src.opportunities.extract import build_draft, split_exchange_deadline_draft, split_timed_schedule_draft
+from src.opportunities.extract import build_draft, public_eligibility, split_exchange_deadline_draft, split_timed_schedule_draft
 from src.opportunities.temporal import expiration_reason
 
 
@@ -714,3 +714,20 @@ def test_tags_match_whole_words(text, skills, topics):
     parts = [{"text": text, "source_part": "caption", "media_position": None}]
     assert set(extract._skills(parts)) == skills
     assert set(extract._classified_values(parts, extract.TOPIC_RULES, extract._contains_word)) == topics
+
+
+def test_online_activity_with_a_venue_part_is_hybrid(tmp_path):
+    caption = "REVIVE case competition\nSaturday, January 30, 2027\nSimulation: Online\n"
+    assert build_draft(_raw_post(caption + "Networking Gala: Seeley Hall"), tmp_path)["opportunity"]["format"] == "hybrid"
+    assert build_draft(_raw_post(caption + "Networking Gala: Zoom"), tmp_path)["opportunity"]["format"] == "online"
+
+
+@pytest.mark.parametrize(("caption", "expected"), [
+    ("Join us!\n🎓 Exclusively for undergraduate students registered in the PSAP program.", "Exclusively for undergraduate students registered in the PSAP program."),
+    ("👤 Eligibility: Students across Ontario\n🎟️ Ticket price: $39", "Eligibility: Students across Ontario"),
+    ("Register soon ⏳ Event is open to all students outside of UTSC. See you!", "Event is open to all students outside of UTSC."),
+    ("Disclaimer: ticket eligibility: subject to final approval and discretion.", None),
+    ("We are open to feedback.", None),
+])
+def test_public_eligibility_keeps_only_who_may_take_part(caption, expected):
+    assert public_eligibility(caption, None) == expected

@@ -1,6 +1,6 @@
 import pandas as pd
 from config.settings import PROVINCE_MAP, VALID_CANADIAN_PROVINCES, CITY_NAME_MAP, \
-    JOB_EMPLOYMENT, MIN_DESCRIPTION_LENGTH, OLD_POSTING_DAYS
+    EMPLOYMENT_TYPE_MAP, JOB_EMPLOYMENT, MIN_DESCRIPTION_LENGTH, OLD_POSTING_DAYS
 from src.market_identity import market_area
 
 
@@ -86,6 +86,7 @@ def clean_locations(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def clean_employment_types(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     '''Remain the employment types that includes full-time, part-time, contract, internship.'''
+    df['job_employment_type'] = df['job_employment_type'].replace(EMPLOYMENT_TYPE_MAP)
     invalid_employment_type = df['job_employment_type'].notna() & ~df['job_employment_type'].isin(JOB_EMPLOYMENT)
     employment_type_issues = df.loc[invalid_employment_type].copy()
     employment_type_issues['exclusion_reason'] = 'outside_employment'

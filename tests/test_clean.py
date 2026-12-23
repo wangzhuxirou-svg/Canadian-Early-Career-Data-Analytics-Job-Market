@@ -1,5 +1,5 @@
 import pandas as pd
-from src.clean import clean_locations
+from src.clean import clean_employment_types, clean_locations
 
 def test_clean_locations_standardizes_province_and_city():
     jobs = pd.DataFrame({
@@ -32,3 +32,10 @@ def test_clean_locations_marks_missing_values_partial_or_unknown():
     })
     cleaned, _ = clean_locations(jobs)
     assert cleaned['location_status'].tolist() == ['partial', 'partial', 'unknown']
+
+
+def test_employment_labels_with_the_same_meaning_are_kept():
+    jobs = pd.DataFrame({'job_employment_type': ['Contractor', 'Full-time and Internship', 'Volunteer', None]})
+    kept, dropped = clean_employment_types(jobs)
+    assert kept['job_employment_type'].fillna('').tolist() == ['Contract', 'Internship', '']
+    assert dropped['job_employment_type'].tolist() == ['Volunteer']

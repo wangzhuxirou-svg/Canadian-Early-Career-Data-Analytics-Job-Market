@@ -148,6 +148,7 @@ STUDENT_FIELD_EXCLUSIONS = ['developer', 'product owner', 'sales', 'marketing', 
 
 ROLE_KEYWORD_EXCLUSIONS = {
     'bi_analyst': ['financial reporting analyst', 'climate risk analytics'],
+    'operations_analyst': ['security operations', 'cybersecurity', 'cyber security'],
 }
 
 
@@ -186,12 +187,15 @@ ALLOWED_ROLE_FAMILIES = (
 
 CAREER_LEVEL_KEYWORDS = {
     'internship': ['internship',
+                   'internships',
                    'intern',
                    'interns',
                    'co-op',
                    'coop',
                    'student position',
                    'student opportunity',
+                   'student opportunities',
+                   'stagiaire',
                    ],
     'new_grad': ['new grad',
                  'new graduate',
@@ -203,8 +207,15 @@ CAREER_LEVEL_KEYWORDS = {
     'entry_level': ['entry level',
                     'entry-level',
                     'junior',
+                    'jr',
                     ],
 }
+# "Student" and the French "stage" name a level only in some positions of a title.
+INTERNSHIP_TITLE_PATTERN = (
+    r'^stage\b|\bstage$|\bstage (?:en|d|de|été|hiver|automne)\b'
+    r'|\bstudents?\b(?! (?:services?|success|affairs|information|systems?|financial|housing|records?'
+    r'|life|recruitment|experience|engagement|enrol\w*|loans?|aid|support|learning)\b)'
+)
 
 CORE_CAREER_LEVELS = set(CAREER_LEVEL_KEYWORDS)
 CAREER_LEVEL_REVIEW_LABELS = {
@@ -219,53 +230,37 @@ LIST_COLUMNS = [
     'language_requirements',
 ]
 
-CAREER_LEVEL_DESCRIPTION_KEYWORDS = {
+# A description also mentions levels in passing ("at any stage of hiring", "mentor junior
+# engineers", "internship experience is an asset"). These patterns match only wording that
+# describes the job itself, in text whose punctuation has been replaced by spaces.
+_WORK_TERM = r'(?:internship|intern|co op|coop)'
+CAREER_LEVEL_DESCRIPTION_PATTERNS = {
     'internship': [
-        'intern',
-        'interns',
-        'internship',
-        'internship position',
-        'internship opportunity',
-        'internship program',
-        'summer intern',
-        'student intern',
-        'coop',
-        'co-op',
-        'co-op student',
-        'student position',
-        'currently enrolled',
-        'returning to school',
-        'stagiaire',
-        'stage',
+        rf'(?:this|the)(?: \w+){{0,14}} {_WORK_TERM} (?:role|position|opportunity|term|placement)',
+        rf'(?:this|the|your) {_WORK_TERM}(?! (?:experience|students?|team|programs?))',
+        rf'(?:job|position|employment) type (?:\w+ )?(?:student|stage|{_WORK_TERM})',
+        r'(?:analyst|scientist|engineer|analytics|science|engineering|summer|student) (?:intern|co op|coop)',
+        r'student (?:position|opportunity)',
+        r'currently enrolled',
+        r'returning to school',
+        r'stagiaire',
     ],
     'new_grad': [
-        'new grad',
-        'new grads',
-        'new graduate',
-        'new graduates',
-        'recent graduate',
-        'recent graduates',
-        'graduate program',
-        'graduate programme',
-        'graduate role',
-        'campus hire',
-        'campus recruitment',
-        'early career',
-        'jeune diplômé',
+        r'new grad(?:uate)?s?',
+        r'recent graduates?',
+        r'graduate (?:role|rotational program|programme)',
+        r'campus (?:hire|recruitment)',
+        r'early career (?:program|professional|role|position|opportunity|talent)s?',
+        r'jeune diplômé',
     ],
     'entry_level': [
-        'entry level',
-        'entry level position',
-        'entry level role',
-        'entry level opportunity',
-        'junior',
-        'junior position',
-        'junior role',
-        'junior level',
-        'early career',
-        'niveau débutant',
+        r'entry level',
+        r'junior (?:position|role|level)',
+        r'niveau débutant',
     ],
 }
+# Wording in a description cannot outweigh a stated requirement of this many years.
+EXPERIENCED_YEARS = 3
 
 API_FIELDS = [
     'job_id',
@@ -354,18 +349,35 @@ CITY_NAME_MAP = {
     'Toronto On': 'Toronto',
 }
 
+# Accents, hyphens and capitals are ignored when these lists are matched.
 MONTREAL_METRO_CITIES = [
-    'Montreal',
-    'Montreal-Ouest',
-    'Greater Montreal',
-    'Mont-Royal',
+    'Montreal', 'Greater Montreal', 'Montreal-Ouest', 'Montreal West', 'Montreal-Est', 'Montreal East',
+    'Mont-Royal', 'Mount Royal', 'Westmount', 'Hampstead', 'Cote-Saint-Luc', 'Dorval', 'Pointe-Claire',
+    'Kirkland', 'Beaconsfield', 'Dollard-des-Ormeaux',
+    'Ville-Marie', 'Saint-Laurent', 'LaSalle', 'Lachine', 'Verdun', 'Saint-Leonard', 'Anjou',
+    'Laval', 'Longueuil', 'Saint-Hubert', 'Brossard', 'Boucherville', 'Saint-Lambert',
+    'Saint-Bruno-de-Montarville', 'Saint-Bruno', 'La Prairie', 'Candiac', 'Chateauguay', 'Terrebonne',
+    'Repentigny', 'Blainville', 'Boisbriand', 'Mirabel', 'Saint-Eustache', 'Vaudreuil-Dorion',
 ]
 
 TORONTO_GTA_CITIES = [
-    'Toronto',
-    'Mississauga',
-    'Markham',
+    'Toronto', 'Old Toronto', 'Downtown Toronto', 'Greater Toronto Area',
+    'Scarborough', 'North York', 'East York', 'Etobicoke', 'York',
+    'Mississauga', 'Brampton', 'Caledon',
+    'Markham', 'Thornhill', 'Unionville', 'Vaughan', 'Concord', 'Woodbridge', 'Maple', 'Richmond Hill', 'Aurora',
+    'Newmarket', 'King', 'King City', 'Stouffville', 'Whitchurch-Stouffville', 'East Gwillimbury', 'Georgina',
+    'Oakville', 'Burlington', 'Milton', 'Halton Hills', 'Georgetown',
+    'Pickering', 'Ajax', 'Whitby', 'Oshawa', 'Clarington', 'Bowmanville', 'Uxbridge',
 ]
+
+# JSearch labels that mean one of the types below.
+EMPLOYMENT_TYPE_MAP = {
+    'Contractor': 'Contract',
+    'Full-time and Internship': 'Internship',
+    'Part-time and Internship': 'Internship',
+    'Full-time and Part-time': 'Full-time',
+    'Full-time and Contractor': 'Full-time',
+}
 
 JOB_EMPLOYMENT = [
     'Full-time',

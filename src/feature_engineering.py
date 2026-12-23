@@ -2,7 +2,7 @@ import pandas as pd
 import re
 from src.validate import validate_features
 from config.settings import SENIORITY_EXCLUDE_KEYWORDS, ROLE_KEYWORDS, ADJACENT_ROLE_KEYWORDS, CAREER_LEVEL_KEYWORDS, \
-    CAREER_LEVEL_DESCRIPTION_KEYWORDS, OUTSIDE_ROLE_KEYWORDS, MARKET_SKILLS_KEYWORDS, SOFT_SKILL_KEYWORDS, \
+    CAREER_LEVEL_DESCRIPTION_PATTERNS, EXPERIENCED_YEARS, INTERNSHIP_TITLE_PATTERN, OUTSIDE_ROLE_KEYWORDS, MARKET_SKILLS_KEYWORDS, SOFT_SKILL_KEYWORDS, \
     LANGUAGE_KEYWORDS, EDUCATION_CONTEXT_KEYWORDS, MAJOR_KEYWORDS, EXPERIENCE_YEARS_PATTERN, NO_EXPERIENCE_PATTERN, \
     NUMBER_WORDS, ROLE_KEYWORD_EXCLUSIONS, STUDENT_FIELD_EXCLUSIONS, STUDENT_FIELD_KEYWORDS, FINANCIAL_RISK_SUBTYPE_KEYWORDS
 
@@ -66,7 +66,7 @@ def classify_role_title_details(job_title: str) -> tuple[str, str | None]:
     if any(contain_keyword(normalized_title, keyword)
             for keyword in OUTSIDE_ROLE_KEYWORDS):
         return 'outside_scope', None
-    if find_career_level_match(job_title, CAREER_LEVEL_KEYWORDS)[0] and not any(
+    if find_title_career_level(job_title)[0] and not any(
         contain_keyword(normalized_title, keyword) for keyword in STUDENT_FIELD_EXCLUSIONS
     ):
         fields = [
@@ -111,12 +111,33 @@ def find_career_level_match(text: str, keyword_groups: dict):
     return None, None
 
 
+def find_title_career_level(job_title: str):
+    '''Return the career level and wording stated in a title.'''
+    match = re.search(INTERNSHIP_TITLE_PATTERN, normalized_matching_text(job_title))
+    if match:
+        return 'internship', match[0]
+    return find_career_level_match(job_title, CAREER_LEVEL_KEYWORDS)
+
+
+def find_description_career_level(job_description: str):
+    '''Return the career level that a description states for the job itself.'''
+    text = normalized_matching_text(job_description)
+    for career_level, patterns in CAREER_LEVEL_DESCRIPTION_PATTERNS.items():
+        for pattern in patterns:
+            if match := re.search(rf'\b(?:{pattern})\b', text):
+                years = extract_experience_years(job_description)
+                if pd.notna(years) and years >= EXPERIENCED_YEARS:
+                    return None, None
+                return career_level, match[0]
+    return None, None
+
+
 def classify_one_career_level(job_title: str, job_description: str):
     '''Classify one career level using job_title first, then job_description.'''
-    career_level, keyword = find_career_level_match(job_title, CAREER_LEVEL_KEYWORDS)
+    career_level, keyword = find_title_career_level(job_title)
     if career_level is not None:
         return career_level, keyword, 'job_title', 'classified'
-    career_level, keyword = find_career_level_match(job_description, CAREER_LEVEL_DESCRIPTION_KEYWORDS)
+    career_level, keyword = find_description_career_level(job_description)
     if career_level is not None:
         return career_level, keyword, 'job_description', 'classified'
     return 'unknown', pd.NA, 'unknown', 'manual_review'
