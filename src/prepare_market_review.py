@@ -7,7 +7,10 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+import pandas as pd
+
 from config.settings import CORE_CAREER_LEVELS, CORE_ROLE_FAMILIES, MARKET_SKILLS_KEYWORDS
+from src.clean import clean_locations
 from src.export_bundle import (
     D7_CHECKSUM_FILES, RELEASE_ATTESTATION, RELEASE_EVIDENCE, RESOURCES_DIR, _provenance,
     _write_package_files, validate_package,
@@ -39,6 +42,27 @@ def _read_history(history_path: Path, wanted: set[str]) -> tuple[dict, dict]:
                 if row["source_job_id"] in wanted and row.get("job_description"):
                     descriptions[row["source_job_id"]] = row["job_description"]
     return locations, descriptions
+
+
+def _read_raw_batches(raw_dir: Path, wanted: set[str], locations: dict, descriptions: dict) -> None:
+    """Fill what the cumulative history lacks; the October 2026 rounds exist only as raw batches."""
+    found = {}
+    for path in sorted(raw_dir.glob("jobs_*.jsonl")):
+        with path.open(encoding="utf-8") as file:
+            for line in file:
+                if line.strip():
+                    row = json.loads(line)
+                    if row.get("job_id") in wanted:
+                        found[row["job_id"]] = row
+    if not found:
+        return
+    frame = pd.DataFrame([{"job_state": row.get("job_state"), "job_city": row.get("job_city")} for row in found.values()])
+    cleaned = clean_locations(frame)[0]
+    places = zip(cleaned["job_province_clean"], cleaned["job_city_clean"])
+    for (key, row), place in zip(found.items(), places):
+        locations.setdefault(key, tuple(None if pd.isna(value) else value for value in place))
+        if row.get("job_description"):
+            descriptions.setdefault(key, row["job_description"])
 
 
 def _outside_sample(job: dict, descriptions: dict) -> str | None:
@@ -119,9 +143,9 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
     published = bundle["market_jobs"]
     published_ids = {row["source_job_id"] for row in published}
 
-    locations, descriptions = _read_history(
-        history_dir / "market_jobs.jsonl", published_ids | {row["source_job_id"] for row in latest_jobs}
-    )
+    wanted = published_ids | {row["source_job_id"] for row in latest_jobs}
+    locations, descriptions = _read_history(history_dir / "market_jobs.jsonl", wanted)
+    _read_raw_batches(history_dir.parent / "raw", wanted, locations, descriptions)
     rejected = {row["job_key"]: reason for row in published if (reason := _outside_sample(row, descriptions))}
     accepted = [dict(row) for row in published if row["job_key"] not in rejected]
     corrected_areas, corrected_skills, corrected_classes = _correct_published(accepted, locations, descriptions)

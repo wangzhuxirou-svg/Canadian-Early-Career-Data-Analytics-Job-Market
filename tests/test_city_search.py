@@ -54,11 +54,12 @@ def test_unused_quota_is_spread_over_the_month(tmp_path, day, used, provider, ex
     assert history.spare_requests(24, provider) == expected
 
 
-def test_spare_requests_add_missing_toronto_searches_then_second_pages(tmp_path, monkeypatch):
+def test_spare_requests_add_toronto_then_other_wordings_then_second_pages(tmp_path, monkeypatch):
     monkeypatch.setattr(extract, "remaining_provider_requests", lambda: None)
     tasks = weekly_search_queries(MONDAY)
-    local = next(index for index, task in enumerate(tasks) if place(task) == "Toronto")
-    history = history_on(tmp_path, MONDAY, monthly_budget=35, retry_reserve=2)
+    local = next(index for index, task in enumerate(tasks) if place(task) == "Toronto"
+                 and task["role_family"] == "data_engineer")
+    history = history_on(tmp_path, MONDAY, monthly_budget=47, retry_reserve=2)
     calls = []
 
     def fetch(task, number):
@@ -69,15 +70,19 @@ def test_spare_requests_add_missing_toronto_searches_then_second_pages(tmp_path,
     jobs = extract.collect_all_jobs(tasks, 1, 1, 0, history=history, fetch_page=fetch, use_spare_requests=True, run_id="round")
 
     # 8 searches lack Toronto this week; the only full Toronto page then gets its second page.
-    assert len(calls) == 33 and history.request_counts() == (33, 0)
+    # The six scarce roles use another wording for the 12 searches that already covered Toronto.
+    assert len(calls) == 45 and history.request_counts() == (45, 0)
     assert all(query.endswith(" in Toronto") and number == 1 and cursor is None for query, number, cursor in calls[24:32])
     assert not {query for query, _, _ in calls[24:32]} & {task["query"] for task in tasks}
-    assert calls[32] == (tasks[local]["query"], 2, "next")
-    assert len(jobs) == 10 + 23 + 9
+    other = [query for query, number, cursor in calls[32:44] if number == 1 and cursor is None]
+    assert len(set(other)) == 12 and not set(other) & {query for query, _, _ in calls[:32]}
+    assert "product analytics" in other[0] and '"junior"' in other[0]
+    assert calls[44] == (tasks[local]["query"], 2, "next")
+    assert len(jobs) == 10 + 23 + 21
     monkeypatch.setattr("src.formal_collection._select_analysis_jobs", lambda frame: frame.iloc[0:0])
     coverage = json.loads((export_completed_round(history, "usage") / "market-coverage.json").read_text(encoding="utf-8"))
-    assert len(coverage["queries"]) == 24 and coverage["raw_rows"] == 42
-    assert sum(query["attempts"] for query in coverage["queries"]) == 33
+    assert len(coverage["queries"]) == 24 and coverage["raw_rows"] == 54
+    assert sum(query["attempts"] for query in coverage["queries"]) == 45
 
 
 def test_rounds_that_searched_other_cities_can_still_be_exported(tmp_path, monkeypatch):

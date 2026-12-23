@@ -31,6 +31,17 @@ SEARCH_QUERIES = [{
     for career_level, level_query in CAREER_LEVEL_QUERIES.items()
 ]
 
+# Other wordings for roles with few postings. They use requests left over after the 24
+# searches, in place of a second page, which rarely finds a new posting.
+ALTERNATIVE_ROLE_QUERIES = {
+    'product_analyst': '"product analytics" OR "product management analyst" OR "product data analyst"',
+    'bi_analyst': '"business intelligence" OR "power bi analyst" OR "reporting and analytics"',
+    'operations_analyst': '"business operations analyst" OR "operations analytics" OR "operations data analyst"',
+    'data_scientist': '"data science" OR "machine learning scientist" OR "applied scientist"',
+    'data_analyst': '"data analytics" OR "business analytics" OR "analytics analyst"',
+    'business_analyst': '"business systems analyst" OR "business process analyst" OR "business analysis"',
+}
+
 # Official statistics cover market size by region, so these searches only need enough
 # student postings per role: two thirds target Toronto and the rest stay nationwide.
 PRIMARY_LOCATION = 'Toronto'
@@ -100,6 +111,7 @@ ROLE_KEYWORDS = {
                    'reporting analyst',
                    'analyst business intelligence',
                    'analyste bi',
+                   'power bi analyst',
                    'analyste intelligence',
                    ],
     'data_scientist': ['data scientist',
@@ -143,6 +155,7 @@ STUDENT_FIELD_KEYWORDS = {
     'business_analyst': ['business analysis'],
     'bi_analyst': ['business intelligence', 'bi co op', 'bi intern', 'bi internship'],
     'operations_analyst': ['operations analytics'],
+    'product_analyst': ['product analytics'],
 }
 STUDENT_FIELD_EXCLUSIONS = ['developer', 'product owner', 'sales', 'marketing', 'recruiter', 'recruitment']
 
