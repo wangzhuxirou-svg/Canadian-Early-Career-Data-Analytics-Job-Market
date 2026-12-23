@@ -15,6 +15,10 @@ on:
         description: Diagnose one failed query with at most one API attempt
         type: boolean
         default: false
+      compare_locations:
+        description: Compare nationwide and Toronto searches with at most 9 API requests, without publishing
+        type: boolean
+        default: false
   schedule:
     - cron: '37 14 * * 1'
 
@@ -37,9 +41,9 @@ jobs:
       baseline: ${{ steps.release_candidate.outputs.baseline }}
     steps:
       - name: Validate manual collection mode
-        if: inputs.candidate_only && (inputs.collect || inputs.probe_failed)
+        if: (inputs.candidate_only && (inputs.collect || inputs.probe_failed)) || (inputs.compare_locations && (inputs.collect || inputs.candidate_only || inputs.probe_failed))
         run: |
-          echo '::error::candidate_only must be used by itself.'
+          echo '::error::candidate_only and compare_locations must each be used alone.'
           exit 1
       - uses: actions/checkout@v4
         with:
@@ -48,15 +52,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m pytest tests/test_extract.py tests/test_pipeline.py tests/test_market_identity.py -q
+      - run: python -m pytest tests/test_extract.py tests/test_pipeline.py tests/test_market_identity.py tests/test_city_search.py -q
 
       - name: Collect and save private review data
-        if: github.event_name == 'schedule' || inputs.collect || inputs.probe_failed
+        if: github.event_name == 'schedule' || inputs.collect || inputs.probe_failed || inputs.compare_locations
         shell: bash
         env:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
-          JSEARCH_MONTHLY_REQUEST_BUDGET: '150'
-          JSEARCH_RETRY_REQUEST_RESERVE: '30'
+          JSEARCH_MONTHLY_REQUEST_BUDGET: '200'
+          JSEARCH_RETRY_REQUEST_RESERVE: '20'
           JSEARCH_READ_TIMEOUT_SECONDS: '45'
           AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}
@@ -64,6 +68,7 @@ jobs:
           AWS_DEFAULT_REGION: auto
           BUCKET: ${{ vars.JSEARCH_R2_BUCKET }}
           PROBE_FAILED: ${{ inputs.probe_failed }}
+          COMPARE_LOCATIONS: ${{ inputs.compare_locations }}
         run: |
           set -euo pipefail
           : "${JSEARCH_API_KEY:?Missing JSearch credential}"
@@ -90,7 +95,9 @@ jobs:
           test -s data/history/market_jobs.jsonl
 
           result=0
-          if [[ "$PROBE_FAILED" == true ]]; then
+          if [[ "$COMPARE_LOCATIONS" == true ]]; then
+            python -m src.compare_locations > "$RUNNER_TEMP/comparison.md" 2>"$RUNNER_TEMP/collector.log" || result=$?
+          elif [[ "$PROBE_FAILED" == true ]]; then
             python -c 'from src.extract import collect_all_jobs, SEARCH_QUERIES, START_PAGE, MAX_PAGES; collect_all_jobs(SEARCH_QUERIES, START_PAGE, MAX_PAGES, 0, probe_failed=True)' > "$RUNNER_TEMP/collector.log" 2>&1 || result=$?
           else
             python main.py > "$RUNNER_TEMP/collector.log" 2>&1 || result=$?
@@ -98,6 +105,11 @@ jobs:
           tar -czf "$RUNNER_TEMP/history.tar.gz" data/history data/raw
           aws s3 cp "$RUNNER_TEMP/history.tar.gz" "s3://$BUCKET/state/history.tar.gz" --only-show-errors
           aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null
+          if [[ "$COMPARE_LOCATIONS" == true ]]; then
+            cat "$RUNNER_TEMP/comparison.md" >> "$GITHUB_STEP_SUMMARY"
+            (( result == 0 )) || echo '::error::The comparison stopped early. Its requests were recorded in the budget ledger.'
+            exit "$result"
+          fi
           if [[ "$PROBE_FAILED" == true && "$result" == 0 ]]; then
             echo 'Single-query probe passed. Checkpoint saved; no candidate was published.'
             exit 0

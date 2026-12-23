@@ -13,7 +13,7 @@ archived cumulative data, cannot authorize production.
 Run in the controlled environment that holds the authorized JSearch
 credential, existing request ledger, and actual usage/budget evidence.
 See [data collection](data_collection.md) for the 24-task matrix and
-the 150-attempt monthly budget including 30 retry attempts. Confirm the
+the 200-attempt monthly budget including 20 retry attempts. Confirm the
 account balance and provider terms before the first request, and keep a single
 active collector on the existing ledger. Set `JSEARCH_API_KEY` through the
 approved secret store or session environment.
@@ -21,7 +21,7 @@ approved secret store or session environment.
 The configured transport uses the direct JSearch `/search-v2` API and
 `x-api-key` header. If the existing approved plan uses another gateway,
 verify the corresponding endpoint and credential before collecting. The
-matrix reads the first response page per task. [JSearch API](https://www.openwebninja.com/api/jsearch)
+matrix reads the first response page per task and spends spare quota on extra pages. [JSearch API](https://www.openwebninja.com/api/jsearch)
 
 ```powershell
 python -m src.formal_collection --collect --usage-ref "<source-usage-record>"

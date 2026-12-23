@@ -10,11 +10,14 @@ from pathlib import Path
 load_dotenv()
 
 from config.settings import RAW_DATA_DIR, REQUEST_DELAY_SECONDS, MAX_PAGES
-from config.settings import API_FIELDS, SEARCH_QUERIES, COUNTRY, DATE_POST, START_PAGE
+from config.settings import API_FIELDS, SEARCH_QUERIES, COUNTRY, DATE_POST, PRIMARY_LOCATION, START_PAGE
+from config.settings import located_query
 from src.history import CollectionHistory, RequestBudgetExceeded
 
 API_KEY = os.getenv('JSEARCH_API_KEY')
 API_URL = 'https://api.openwebninja.com/jsearch/search-v2'
+USAGE_URL = 'https://api.openwebninja.com/usage'
+FULL_PAGE = 10
 CONNECT_TIMEOUT_SECONDS = float(os.getenv('JSEARCH_CONNECT_TIMEOUT_SECONDS', '5'))
 READ_TIMEOUT_SECONDS = float(os.getenv('JSEARCH_READ_TIMEOUT_SECONDS', '30'))
 MAX_RETRIES = int(os.getenv('JSEARCH_MAX_RETRIES', '2'))
@@ -55,20 +58,27 @@ def add_track_fields(jobs: list[dict], search_task: dict, page_number: int) -> l
         tracked_jobs.append(record)
     return tracked_jobs
 
+class JobsPage(list):
+    '''Jobs from one response and the cursor that leads to the next one.'''
+    cursor: str | None = None
+
+
 def fetch_jobs_page(search_task: dict, page_number: int) -> list[dict]:
-    '''Catch 1 page of jobs use page_number with search_task.'''
+    '''Fetch one page. The API ignores page numbers, so later pages need the previous cursor.'''
     if not API_KEY:
         raise ValueError('API key is not found.')
+    if page_number > 1 and not search_task.get('cursor'):
+        return JobsPage()
     headers = {
         'X-Api-Key': API_KEY,
     }
     params = {
         'query': search_task['query'],
-        'page': page_number,
-        'number_pages': 1,
         'country': COUNTRY,
         'date_posted': DATE_POST,
     }
+    if page_number > 1:
+        params['cursor'] = search_task['cursor']
     response = requests.get(
         API_URL,
         headers=headers,
@@ -88,7 +98,22 @@ def fetch_jobs_page(search_task: dict, page_number: int) -> list[dict]:
         raise TypeError(f'Unexpected API type: {type(data)}')
     if not isinstance(jobs, list) or any(not isinstance(job, dict) for job in jobs):
         raise TypeError('JSearch did not return a job list.')
-    return jobs
+    page = JobsPage(jobs)
+    page.cursor = (data.get('cursor') if isinstance(data, dict) else None) or response_data.get('cursor')
+    return page
+
+
+def remaining_provider_requests() -> int | None:
+    '''Return the unused quota reported by the provider, or None when it cannot be read.'''
+    try:
+        response = requests.get(
+            USAGE_URL, headers={'X-Api-Key': API_KEY}, params={'api_id': 'jsearch'},
+            timeout=(CONNECT_TIMEOUT_SECONDS, READ_TIMEOUT_SECONDS),
+        )
+        response.raise_for_status()
+        return min(int(quota['remaining']) for quota in response.json()['data']['quotas'])
+    except (requests.RequestException, AttributeError, KeyError, TypeError, ValueError):
+        return None
 
 
 def _response_status(error: Exception) -> int | None:
@@ -124,6 +149,45 @@ def _retry_delay(
     return min(MAX_BACKOFF_SECONDS, max(0.0, delay))
 
 
+def _use_spare_requests(search_task, history, fetch_page, request_delay, sleep) -> None:
+    '''Spend this run's share of unused quota without risking the completed round.'''
+    spare = history.spare_requests(len(search_task), remaining_provider_requests())
+    more_results, toronto = [], []
+    for task in search_task:
+        key = history.query_key(task)
+        last_page = max(history.page_counts(key))
+        if last_page > 1:
+            continue  # A resumed round already used its extra search here.
+        local_query = located_query(
+            next(base['query'] for base in SEARCH_QUERIES if history.query_key(base) == key), PRIMARY_LOCATION,
+        )
+        if history.cursor(key) and history.page_counts(key)[last_page] >= FULL_PAGE:
+            more_results.append({**task, 'cursor': history.cursor(key)})
+        elif task['query'] != local_query:
+            toronto.append({**task, 'query': local_query})
+    for task in [*more_results, *toronto][:spare]:
+        # A new search starts without a cursor; only its stored page number continues.
+        request_page = 2 if task.get('cursor') else 1
+        key = history.query_key(task)
+        attempt = history.next_attempt(key, 2)
+        try:
+            history.start_attempt(task, 2, attempt)
+            jobs = add_track_fields(fetch_page(task, request_page), task, 2)
+        except Exception as error:
+            print(f'extra search stopped: {type(error).__name__}')
+            if not isinstance(error, RequestBudgetExceeded):
+                history.finish_attempt(task, 2, attempt, outcome='failed', response_status=_response_status(error),
+                                       error_type=type(error).__name__)
+            history.complete_query(task)
+            return
+        history.write_page(key, 2, jobs)
+        history.finish_attempt(task, 2, attempt, outcome='succeeded', response_status=200, result_count=len(jobs))
+        history.complete_page(task, 2, len(jobs))
+        history.complete_query(task)
+        if request_delay:
+            sleep(request_delay)
+
+
 def collect_all_jobs(
     search_task: list[dict],
     start_page: int,
@@ -137,6 +201,7 @@ def collect_all_jobs(
     sleep=None,
     run_id: str | None = None,
     probe_failed: bool = False,
+    use_spare_requests: bool = False,
 ) -> list[dict]:
     '''Collect each query page with a durable request budget and resume checkpoint.'''
     if max_retries < 0:
@@ -158,6 +223,11 @@ def collect_all_jobs(
     fetch_page = fetch_page or fetch_jobs_page
     sleep = sleep or time.sleep
     run_id = history.begin_run(search_task, start_page, max_page, run_id)
+    # A resumed round keeps the wording and locations it started with.
+    search_task = [
+        {**task, 'query': history.checkpoint['query_specs'][history.query_key(task)]['query']}
+        for task in search_task
+    ]
     if probe_failed:
         failed_queries = history.checkpoint['queries']
         search_task = [
@@ -198,7 +268,7 @@ def collect_all_jobs(
                     history.fail_query(task, page_number, type(error).__name__, str(error))
                     raise CollectionRunIncomplete(run_id, query_key, str(error)) from error
                 try:
-                    jobs = fetch_page(task, page_number)
+                    jobs = fetch_page({**task, 'cursor': history.cursor(query_key)}, page_number)
                 except Exception as error:
                     status = _response_status(error)
                     history.finish_attempt(
@@ -247,7 +317,7 @@ def collect_all_jobs(
                     response_status=200,
                     result_count=len(tracked_jobs),
                 )
-                history.complete_page(task, page_number, len(tracked_jobs))
+                history.complete_page(task, page_number, len(tracked_jobs), getattr(jobs, 'cursor', None))
                 print(f'collected jobs: {len(tracked_jobs)}')
                 if not tracked_jobs:
                     print(f'no jobs found for this page: {page_number}')
@@ -265,6 +335,8 @@ def collect_all_jobs(
         raise CollectionRunIncomplete(run_id, ', '.join(query_keys), ', '.join(reasons))
     if probe_failed:
         return []
+    if use_spare_requests:
+        _use_spare_requests(search_task, history, fetch_page, request_delay, sleep)
     history.complete_run()
     return history.load_run_jobs()
 

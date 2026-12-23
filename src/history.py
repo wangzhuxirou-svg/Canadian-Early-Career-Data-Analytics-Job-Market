@@ -2,14 +2,15 @@ import hashlib
 import json
 import os
 import re
+from calendar import monthrange
 from datetime import datetime, timezone
 from pathlib import Path
 
 from config.settings import PROJECT_ROOT
 
 
-DEFAULT_MONTHLY_REQUEST_BUDGET = 150
-DEFAULT_RETRY_REQUEST_RESERVE = 30
+DEFAULT_MONTHLY_REQUEST_BUDGET = 200
+DEFAULT_RETRY_REQUEST_RESERVE = 20
 
 
 class RequestBudgetExceeded(RuntimeError):
@@ -117,6 +118,31 @@ class CollectionHistory:
     def base_request_capacity(self) -> int:
         return self.monthly_budget - self.retry_reserve
 
+    def spare_requests(self, requests_per_run: int, provider_remaining: int | None = None) -> int:
+        """Share the requests left after this month's scheduled runs between those runs."""
+        left = self.base_request_capacity - self.request_counts()[0]
+        if provider_remaining is not None:
+            left = min(left, provider_remaining - self.retry_reserve)
+        today = self.clock().astimezone(timezone.utc).date()
+        days = monthrange(today.year, today.month)[1]
+        later_runs = sum(
+            today.replace(day=day).weekday() == 0 for day in range(today.day + 1, days + 1)
+        )
+        return max(0, (left - requests_per_run * later_runs) // (later_runs + 1))
+
+    def record_comparison_request(self, run_id: str, query: str) -> None:
+        """Charge a diagnostic request to the monthly budget without touching a collection run."""
+        self.assert_can_attempt(1)
+        self._append_event({
+            'event': 'request_attempt_started',
+            'timestamp': self._now_text(),
+            'month': self.month,
+            'run_id': run_id,
+            'query_key': 'comparison',
+            'search_query': query,
+            'is_retry': False,
+        })
+
     def next_attempt(self, query_key: str, page_number: int) -> int:
         return 1 + sum(
             1
@@ -211,6 +237,12 @@ class CollectionHistory:
     def page_complete(self, query_key: str, page_number: int) -> bool:
         return str(page_number) in self._query_state(query_key)['pages']
 
+    def cursor(self, query_key: str) -> str | None:
+        return self._query_state(query_key).get('cursor')
+
+    def page_counts(self, query_key: str) -> dict[int, int]:
+        return {int(page): count for page, count in self._query_state(query_key)['pages'].items()}
+
     def _page_path(self, query_key: str, page_number: int) -> Path:
         token = hashlib.sha256(f'{self.run_id}:{query_key}:{page_number}'.encode()).hexdigest()
         return self.history_dir / 'jsearch_pages' / self.run_id / f'{token}.json'
@@ -287,9 +319,12 @@ class CollectionHistory:
         task: dict,
         page_number: int,
         result_count: int,
+        cursor: str | None = None,
     ) -> None:
         key = self.query_key(task)
-        self._query_state(key)['pages'][str(page_number)] = result_count
+        state = self._query_state(key)
+        state['pages'][str(page_number)] = result_count
+        state['cursor'] = cursor
         self._save_checkpoint()
 
     def complete_query(self, task: dict, empty_page: bool = False) -> None:
