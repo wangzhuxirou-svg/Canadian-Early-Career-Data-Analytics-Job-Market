@@ -22,6 +22,7 @@ from src.market_export import (
     export_market_history,
     publish_staged_market_outputs,
 )
+from src.market_identity import outside_canada
 from src.review import build_review_queue
 from src.validate import calculate_feature_coverage
 
@@ -55,6 +56,7 @@ def _select_analysis_jobs(df: pd.DataFrame) -> pd.DataFrame:
         & ~df['has_invalid_posting_date'].fillna(False)
         & country.isin(['CA', 'CAN', 'CANADA'])
         & df['location_status'].ne('invalid')
+        & ~df['job_title'].map(outside_canada).astype(bool)
     ).fillna(False)
     return df.loc[eligible].copy()
 

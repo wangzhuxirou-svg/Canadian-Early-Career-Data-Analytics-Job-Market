@@ -1,0 +1,212 @@
+import base64
+import copy
+import json
+from datetime import datetime, timezone
+from hashlib import sha256
+from pathlib import Path
+from types import SimpleNamespace
+from zipfile import ZipFile
+
+import pandas as pd
+import pytest
+
+from config.settings import SEARCH_QUERIES
+from src import prepare_market_review
+from src.clean import clean_locations
+from src.export_bundle import (
+    _candidate_digest, _verify_checksums, build_package, publish_package, validate_package,
+)
+from src.market_identity import merge_postings, outside_canada, posting_id
+
+FIXTURE = Path(__file__).resolve().parents[1] / "contracts/fixtures/valid_bundle.json"
+URL = "https://release-gate-fixture.utoronto.ca/"
+QUERY_VERSION = "jsearch-role-career-matrix-v1"
+
+
+def source_id(posting: str, search: str) -> str:
+    return base64.b64encode(f"{posting:A<22}==::{search}".encode()).decode()
+
+
+def job(posting, search, **changes):
+    row = copy.deepcopy(json.loads(FIXTURE.read_text(encoding="utf-8"))["market_jobs"][0])
+    row["source_job_id"] = source_id(posting, search)
+    row["source_url"] = f"{URL}{posting}"
+    row.update(changes)
+    row["job_key"] = f"jsearch:{row['source_job_id']}"
+    return row
+
+
+@pytest.mark.parametrize(("title", "expected"), [
+    ("Business Analyst - Life Sciences Strategy, NYC", True),
+    ("Growth Strategy Data Analyst Intern in Paris, France", True),
+    ("Junior Data Scientist Opportunity at TensorOps in Pakistan (Remote)", True),
+    ("Online Data Analyst - French Speakers", False),
+    ("Data Analyst Intern - Paris, Ontario", False),
+    ("Junior Analyst, US Equities", False),
+    ("Data Analyst, Toronto or New York City", False),
+    ("Data Analyst Intern", False),
+    (None, False),
+])
+def test_only_titles_that_state_a_foreign_location_are_outside_canada(title, expected):
+    assert outside_canada(title) is expected
+
+
+def test_region_is_unknown_without_a_usable_location():
+    jobs = pd.DataFrame({
+        "job_state": ["Ontario", "Quebec", None, "British Columbia", "Ontario", None],
+        "job_city": [None, None, None, None, "Ottawa", "Toronto"],
+    })
+    assert clean_locations(jobs)[0]["market_area"].tolist() == [
+        "Unknown", "Unknown", "Unknown", "Other Canada", "Other Canada", "Toronto GTA",
+    ]
+
+
+def test_posting_id_ignores_the_part_that_changes_with_each_search():
+    assert posting_id(source_id("a", "one")) == posting_id(source_id("a", "two")) != posting_id(source_id("b", "one"))
+    assert posting_id("demo1") is None
+    assert posting_id(None) is None
+
+
+def test_repeated_postings_keep_the_first_key_and_the_latest_sighting():
+    first = job("a", "one", first_seen_at="2026-10-21T02:00:00Z", market_area="other_canada")
+    repeat = job("a", "two", first_seen_at="2026-10-21T02:00:05.5Z", last_seen_at="2026-12-01T00:00:00Z")
+    other_city = job("b", "one")
+    other_title = job("a", "three", job_title="Senior role", source_url=f"{URL}else")
+
+    rows, represented_by = merge_postings([repeat, other_city, first], [other_title])
+
+    assert {row["job_key"] for row in rows} == {first["job_key"], other_city["job_key"], other_title["job_key"]}
+    kept = next(row for row in rows if row["job_key"] == first["job_key"])
+    assert kept["first_seen_at"] == "2026-10-21T02:00:00Z"
+    assert kept["last_seen_at"] == "2026-12-01T00:00:00Z"
+    assert kept["market_area"] == "toronto_gta"
+    assert represented_by[repeat["source_job_id"]] == first["source_job_id"]
+
+
+def published_baseline(tmp_path, jobs):
+    """Publish the jobs through the real gate and return the ZIP and its pin."""
+    base = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    base.update(opportunities=[], organizers=[], market_jobs=sorted(jobs, key=lambda row: row["job_key"]))
+    base["manifest"].update(query_config_version=QUERY_VERSION, sample_count=len(jobs))
+    for dataset, field in (("courses", "official_url"), ("resources", "source_url")):
+        for row in base[dataset]:
+            row[field] = URL
+    skills = {row["skill_id"]: row for row in base["skills"]}
+    for skill in {skill for row in jobs for skill in row["technical_skill_ids"] + row["soft_skill_ids"]}:
+        skills.setdefault(skill, {"skill_id": skill, "label": skill, "category": "technical", "aliases": [skill]})
+    base["skills"] = sorted(skills.values(), key=lambda row: row["skill_id"])
+    market = tmp_path / "market"
+    market.mkdir()
+    (market / "bundle.json").write_text(json.dumps(base), encoding="utf-8")
+    digest = sha256((market / "bundle.json").read_bytes()).hexdigest()
+    (market / "SHA256SUMS.txt").write_text(f"{digest}  bundle.json\n", encoding="ascii")
+    resources = tmp_path / "resources"
+    resources.mkdir()
+    for name, rows in (("organizers", []), ("courses", base["courses"]), ("learning_resources", base["resources"])):
+        (resources / f"{name}.json").write_text(json.dumps(rows), encoding="utf-8")
+    checked = {"source_url": URL, "checked_at": "2026-10-26T16:00:00Z"}
+    evidence = {
+        "data_mode": "real",
+        "market": coverage(base["manifest"]["collected_from"], base["manifest"]["collected_to"], len(jobs)),
+        "sources": [
+            {"source_id": dataset, "dataset": dataset, "status": "verified_publishable", "usage_ref": "usage",
+             "record_ids": [row[field] for row in base[dataset]], **checked}
+            for dataset, field in (("courses", "course_id"), ("resources", "resource_id"))
+        ] + [{"source_id": "opportunities", "dataset": "opportunities", "status": "checked_no_valid_results",
+              "usage_ref": None, "record_ids": [], **checked}],
+    }
+    (tmp_path / "evidence.json").write_text(json.dumps(evidence), encoding="utf-8")
+    package = build_package(market, tmp_path / "package", dataset_version="2.0.1", data_dir=tmp_path / "none",
+                            resources_dir=resources, release_evidence_path=tmp_path / "evidence.json")
+    published = publish_package(package, tmp_path / "published", attest(tmp_path, package, "2.0.1"))
+    archive_path = tmp_path / "baseline.zip"
+    with ZipFile(archive_path, "w") as archive:
+        for path in published.iterdir():
+            archive.write(path, path.name)
+    pin = tmp_path / "pin.json"
+    pin.write_text(json.dumps({"archiveSha256": sha256(archive_path.read_bytes()).hexdigest(),
+                               "datasetVersion": "2.0.1"}), encoding="utf-8")
+    return archive_path, pin
+
+
+def attest(tmp_path, package, version):
+    path = tmp_path / f"attestation-{version}.json"
+    path.write_text(json.dumps({
+        "dataset_version": version, "candidate_sha256": _candidate_digest(_verify_checksums(package)),
+        "reviewer": "Reviewer", "approval_ref": "approval",
+        "confirmed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "confirmations": {name: True for name in (
+            "role_classifications", "course_evidence", "opportunity_dates", "sources_and_usage")},
+    }), encoding="utf-8")
+    return path
+
+
+def coverage(collected_from, collected_to, rows):
+    return {
+        "run_id": "round", "query_config_version": QUERY_VERSION, "usage_ref": "usage",
+        "collected_from": collected_from, "collected_to": collected_to, "raw_rows": rows, "unique_source_jobs": rows,
+        "queries": [
+            {"role_id": task["role_family"], "career_level": task["search_level"], "attempts": 1,
+             "status": "checked_no_valid_results" if index else "verified_publishable",
+             "result_count": 0 if index else rows}
+            for index, task in enumerate(SEARCH_QUERIES)
+        ],
+    }
+
+
+def prepare(tmp_path, monkeypatch, published, latest, history=()):
+    baseline, pin = published_baseline(tmp_path, published)
+    round_dir = tmp_path / "round"
+    (round_dir / "market").mkdir(parents=True)
+    for name, value in (
+        ("market-coverage.json", coverage("2026-12-01T00:00:00Z", "2026-12-01T01:00:00Z", len(latest))),
+        ("market/market_jobs.json", latest), ("market/skills.json", []),
+    ):
+        (round_dir / name).write_text(json.dumps(value), encoding="utf-8")
+    history_dir = tmp_path / "history"
+    history_dir.mkdir()
+    (history_dir / "market_jobs.jsonl").write_text("".join(json.dumps(row) + "\n" for row in history), encoding="utf-8")
+    monkeypatch.setattr(prepare_market_review, "CollectionHistory",
+                        lambda _: SimpleNamespace(restore_completed_run=lambda _: None))
+    monkeypatch.setattr(prepare_market_review, "export_completed_round", lambda *_: round_dir)
+    report = prepare_market_review.prepare_candidate(baseline, pin, history_dir, "round", "2.0.2", tmp_path / "out")
+    if "sha256" not in report:
+        return report, None
+    candidate = tmp_path / "out/candidate"
+    # The corrected package must still pass the publication gate.
+    return report, validate_package(candidate, for_publication=True,
+                                    attestation_path=attest(tmp_path, candidate, "2.0.2"))
+
+
+def test_published_repeats_are_corrected_without_new_jobs(tmp_path, monkeypatch):
+    first = job("a", "one", first_seen_at="2026-10-21T02:00:00Z", market_area="other_canada")
+    repeat = job("a", "two", first_seen_at="2026-10-21T02:00:05Z", market_area="other_canada")
+    abroad = job("b", "one", job_title="Business Analyst, NYC")
+    history = [{"source_job_id": row["source_job_id"], "job_province_clean": None, "job_city_clean": None}
+               for row in (first, repeat)]
+
+    report, bundle = prepare(tmp_path, monkeypatch, [first, repeat, abroad], [repeat], history)
+
+    assert [row["job_key"] for row in bundle["market_jobs"]] == [first["job_key"]]
+    assert bundle["market_jobs"][0]["market_area"] == "unknown"
+    assert (report["added"], report["repeated_postings_merged"], report["locations_corrected"]) == (0, 1, 2)
+    assert report["outside_canada_removed"] == ["Business Analyst, NYC"]
+
+
+def test_new_round_adds_only_new_postings_and_keeps_saved_keys(tmp_path, monkeypatch):
+    first = job("a", "one")
+    seen_again = job("a", "later", first_seen_at="2026-12-01T00:30:00Z", last_seen_at="2026-12-01T00:30:00Z")
+    new = job("c", "later", first_seen_at="2026-12-01T00:30:00Z", last_seen_at="2026-12-01T00:30:00Z")
+    new_repeat = {**new, "source_job_id": source_id("c", "again"), "job_key": f"jsearch:{source_id('c', 'again')}"}
+
+    report, bundle = prepare(tmp_path, monkeypatch, [first], [seen_again, new, new_repeat])
+
+    rows = {row["job_key"]: row for row in bundle["market_jobs"]}
+    assert len(rows) == 2 and report["added"] == 1
+    assert rows[first["job_key"]]["first_seen_at"] == first["first_seen_at"]
+    assert rows[first["job_key"]]["last_seen_at"] == "2026-12-01T00:30:00Z"
+
+
+def test_unchanged_round_produces_no_candidate(tmp_path, monkeypatch):
+    first = job("a", "one")
+    assert prepare(tmp_path, monkeypatch, [first], [first]) == ({"added": 0}, None)

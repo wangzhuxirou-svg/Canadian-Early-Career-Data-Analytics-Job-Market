@@ -161,7 +161,7 @@ Montreal Metro includes Montreal, Montreal-Ouest, Greater Montreal and Mont-Roya
 | `accepted_majors`         | Fields of study detected in education-related text; not proof that an employer accepts a field           |
 | `language_requirements`   | Languages and bilingual terms detected in the posting text                                               |
 | `stated_experience_years` | One numeric value extracted from the posting text                                                        |
-| `market_area`             | Toronto GTA, Montreal Metro, or Other Canada, based on normalized location                               |
+| `market_area`             | Toronto GTA, Montreal Metro, Other Canada, or Unknown when the source gives no usable location           |
 
 Career-level rules check the title first, then the description if needed. A senior title overrides other matches.
 A junior title can coexist with a five-year experience statement.
