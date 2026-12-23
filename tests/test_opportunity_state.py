@@ -177,6 +177,31 @@ def test_schedule_slot_claim_is_idempotent_and_current_time_based(tmp_path):
     assert second is None
 
 
+@pytest.mark.parametrize(("now", "expected"), [
+    ("2026-12-22T02:34:00-05:00", "2026-12-21T20:00:00-05:00"),
+    ("2026-12-22T19:59:00-05:00", "2026-12-21T20:00:00-05:00"),
+    ("2026-12-22T20:00:00-05:00", "2026-12-22T20:00:00-05:00"),
+    ("2026-03-08T04:26:00-04:00", "2026-03-07T20:00:00-05:00"),
+    ("2027-01-01T01:00:00-05:00", "2026-12-31T20:00:00-05:00"),
+])
+def test_late_run_claims_latest_due_slot(tmp_path, now, expected):
+    state = OpportunityState(tmp_path / "state.sqlite3")
+
+    claimed = claim_current_slot(state, datetime.fromisoformat(now))
+
+    assert claimed is not None
+    assert claimed[1].isoformat() == expected
+
+
+def test_overnight_run_skips_completed_slot_and_leaves_next_one_available(tmp_path):
+    state = OpportunityState(tmp_path / "state.sqlite3")
+    evening = claim_current_slot(state, datetime.fromisoformat("2026-12-21T20:17:00-05:00"))
+    state.finish_schedule_slot(evening[0], "complete")
+
+    assert claim_current_slot(state, datetime.fromisoformat("2026-12-22T02:34:00-05:00"), retry_failed=True) is None
+    assert claim_current_slot(state, datetime.fromisoformat("2026-12-22T20:17:00-05:00")) is not None
+
+
 def test_offline_dry_run_never_mutates_state_or_marks_accounts_success(tmp_path):
     state = OpportunityState(tmp_path / "state.sqlite3")
     result = dry_run(
