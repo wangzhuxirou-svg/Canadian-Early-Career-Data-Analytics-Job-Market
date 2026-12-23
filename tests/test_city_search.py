@@ -19,7 +19,7 @@ def history_on(tmp_path, day, **limits):
 
 
 def place(task):
-    return next((name for name in ("Toronto", "Vancouver", "Montreal") if task["query"].endswith(f" in {name}")), None)
+    return next((name for name in ("Toronto",) if task["query"].endswith(f" in {name}")), None)
 
 
 def page(count, cursor=None, prefix="job"):
@@ -29,14 +29,14 @@ def page(count, cursor=None, prefix="job"):
 
 
 def test_locations_rotate_without_changing_the_search_matrix():
-    weeks = [weekly_search_queries(date.fromordinal(MONDAY.toordinal() + 7 * week)) for week in range(8)]
+    weeks = [weekly_search_queries(date.fromordinal(MONDAY.toordinal() + 7 * week)) for week in range(6)]
     for tasks in weeks:
         counts = Counter(place(task) for task in tasks)
-        assert (counts["Toronto"], counts[None], counts["Vancouver"] + counts["Montreal"]) == (12, 6, 6)
+        assert counts == {"Toronto": 16, None: 8}
         assert [(t["role_family"], t["search_level"]) for t in tasks] == [
             (t["role_family"], t["search_level"]) for t in SEARCH_QUERIES]
     for group in zip(*weeks):
-        assert Counter(map(place, group)) == {"Toronto": 4, None: 2, "Vancouver": 1, "Montreal": 1}
+        assert Counter(map(place, group)) == {"Toronto": 4, None: 2}
     assert weekly_search_queries(date(2027, 1, 3)) == weekly_search_queries(MONDAY)  # Sunday of the same week
 
 
@@ -58,7 +58,7 @@ def test_spare_requests_add_missing_toronto_searches_then_second_pages(tmp_path,
     monkeypatch.setattr(extract, "remaining_provider_requests", lambda: None)
     tasks = weekly_search_queries(MONDAY)
     local = next(index for index, task in enumerate(tasks) if place(task) == "Toronto")
-    history = history_on(tmp_path, MONDAY, monthly_budget=39, retry_reserve=2)
+    history = history_on(tmp_path, MONDAY, monthly_budget=35, retry_reserve=2)
     calls = []
 
     def fetch(task, number):
@@ -68,16 +68,23 @@ def test_spare_requests_add_missing_toronto_searches_then_second_pages(tmp_path,
 
     jobs = extract.collect_all_jobs(tasks, 1, 1, 0, history=history, fetch_page=fetch, use_spare_requests=True, run_id="round")
 
-    # 12 searches lack Toronto this week; the only full Toronto page then gets its second page.
-    assert len(calls) == 37 and history.request_counts() == (37, 0)
-    assert all(query.endswith(" in Toronto") and number == 1 and cursor is None for query, number, cursor in calls[24:36])
-    assert not {query for query, _, _ in calls[24:36]} & {task["query"] for task in tasks}
-    assert calls[36] == (tasks[local]["query"], 2, "next")
-    assert len(jobs) == 10 + 23 + 13
+    # 8 searches lack Toronto this week; the only full Toronto page then gets its second page.
+    assert len(calls) == 33 and history.request_counts() == (33, 0)
+    assert all(query.endswith(" in Toronto") and number == 1 and cursor is None for query, number, cursor in calls[24:32])
+    assert not {query for query, _, _ in calls[24:32]} & {task["query"] for task in tasks}
+    assert calls[32] == (tasks[local]["query"], 2, "next")
+    assert len(jobs) == 10 + 23 + 9
     monkeypatch.setattr("src.formal_collection._select_analysis_jobs", lambda frame: frame.iloc[0:0])
     coverage = json.loads((export_completed_round(history, "usage") / "market-coverage.json").read_text(encoding="utf-8"))
-    assert len(coverage["queries"]) == 24 and coverage["raw_rows"] == 46
-    assert sum(query["attempts"] for query in coverage["queries"]) == 37
+    assert len(coverage["queries"]) == 24 and coverage["raw_rows"] == 42
+    assert sum(query["attempts"] for query in coverage["queries"]) == 33
+
+
+def test_rounds_that_searched_other_cities_can_still_be_exported(tmp_path, monkeypatch):
+    tasks = [{**task, "query": f"{task['query']} in Montreal"} for task in SEARCH_QUERIES]
+    history = history_on(tmp_path, MONDAY)
+    extract.collect_all_jobs(tasks, 1, 1, 0, history=history, fetch_page=lambda *_: page(0), run_id="earlier")
+    assert (export_completed_round(history, "usage") / "market-coverage.json").is_file()
 
 
 def test_failed_extra_search_keeps_the_completed_round(tmp_path, monkeypatch):

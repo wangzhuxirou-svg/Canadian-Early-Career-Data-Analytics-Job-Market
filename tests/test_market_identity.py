@@ -251,3 +251,14 @@ def test_recovered_postings_join_the_published_round_in_cumulative_releases(tmp_
     evidence = json.loads((tmp_path / "two/out/candidate/release_evidence.json").read_text(encoding="utf-8"))
     assert evidence["market_history"]["historical_job_ids"] == [old["source_job_id"]]
     assert set(evidence["market_history"]["latest_job_ids"]) == {latest["source_job_id"], recovered["source_job_id"]}
+
+
+def test_published_skills_follow_the_current_skill_list(tmp_path, monkeypatch):
+    first = job("a", "one", technical_skill_ids=["python"])
+    history = [{"source_job_id": first["source_job_id"], "job_description": "Python, R and Java"}]
+
+    report, bundle = prepare(tmp_path, monkeypatch, [first], [first], history)
+
+    assert (report["added"], report["skills_corrected"]) == (0, 1)
+    assert bundle["market_jobs"][0]["technical_skill_ids"] == ["java", "python", "r"]
+    assert {"java", "python", "r"} <= {row["skill_id"] for row in bundle["skills"]}

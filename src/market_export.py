@@ -12,7 +12,7 @@ from config.settings import (
     CORE_ROLE_FAMILIES,
     MIN_DESCRIPTION_LENGTH,
     SOFT_SKILL_KEYWORDS,
-    TECHNICAL_SKILLS_KEYWORDS,
+    MARKET_SKILLS_KEYWORDS,
 )
 
 
@@ -246,7 +246,7 @@ def _skill_catalog(
     resources: list[dict],
 ) -> list[dict]:
     categories = {
-        **{skill_id: ('technical', aliases) for skill_id, aliases in TECHNICAL_SKILLS_KEYWORDS.items()},
+        **{skill_id: ('technical', aliases) for skill_id, aliases in MARKET_SKILLS_KEYWORDS.items()},
         **{skill_id: ('soft', aliases) for skill_id, aliases in SOFT_SKILL_KEYWORDS.items()},
     }
     used_ids = {
@@ -272,6 +272,20 @@ def _skill_catalog(
         'sql': 'SQL',
         'power_bi': 'Power BI',
         'scikit_learn': 'scikit-learn',
+        'javascript': 'JavaScript',
+        'typescript': 'TypeScript',
+        'node_js': 'Node.js',
+        'html_css': 'HTML / CSS',
+        'cpp': 'C++',
+        'csharp': 'C#',
+        'dotnet': '.NET',
+        'rest_api': 'REST API',
+        'sas': 'SAS',
+        'spss': 'SPSS',
+        'matlab': 'MATLAB',
+        'vba': 'VBA',
+        'siem': 'SIEM',
+        'tcp_ip': 'TCP/IP',
     }
     catalog = []
     for skill_id in sorted(used_ids):

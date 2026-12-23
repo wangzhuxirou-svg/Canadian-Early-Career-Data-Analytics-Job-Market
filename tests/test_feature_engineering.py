@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from config.settings import CORE_ROLE_FAMILIES, ROLE_QUERIES, SEARCH_QUERIES
+from config.settings import CORE_ROLE_FAMILIES, MARKET_SKILLS_KEYWORDS, ROLE_QUERIES, SEARCH_QUERIES
 from src.feature_engineering import (
     classify_one_career_level,
     classify_career_levels,
@@ -9,6 +9,7 @@ from src.feature_engineering import (
     classify_role_title,
     classify_role_title_details,
     engineer_features,
+    extract_skills,
 )
 
 
@@ -206,3 +207,19 @@ def test_engineer_features_runs_validation():
 
     with pytest.raises(ValueError, match='Duplicate job IDs'):
         engineer_features(duplicate_jobs)
+
+
+@pytest.mark.parametrize(('description', 'expected'), [
+    ('Experience with Java, C++ and C#.', {'java', 'cpp', 'csharp'}),
+    ('JavaScript/TypeScript, React.js and Node.js', {'javascript', 'typescript', 'react', 'node_js'}),
+    ('Built with .NET or ASP.NET', {'dotnet'}),
+    ('Knowledge of Python, R, SQL', {'python', 'r', 'sql'}),
+    ('Python/R and SAS or VBA; passed Exam P', {'python', 'r', 'sas', 'vba', 'actuarial_exams'}),
+    ('TCP/IP, Active Directory, Linux', {'tcp_ip', 'active_directory', 'linux'}),
+    # Similar words that name no skill.
+    ('Use Python; R&amp;D and R&D tax credits', {'python'}),
+    ('React quickly to incidents and rest well', set()),
+    ('A company at www.example.net', set()),
+])
+def test_student_skills_are_recognized(description, expected):
+    assert set(extract_skills(description, MARKET_SKILLS_KEYWORDS)) == expected
