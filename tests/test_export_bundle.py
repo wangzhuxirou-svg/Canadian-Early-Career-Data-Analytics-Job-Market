@@ -560,3 +560,15 @@ def test_d7_rejects_incorrect_statistics_with_valid_checksums(d7_candidate, case
 
     with pytest.raises(BundleValidationError, match=message):
         validate_package(d7_candidate)
+
+
+def test_same_named_poster_sessions_on_distinct_dates_are_valid():
+    bundle = read_json(FIXTURES / "valid_bundle.json")
+    first = bundle["opportunities"][0]
+    first["opportunity_id"] = "club_session_physical_1"
+    second = {**first, "opportunity_id": "club_session_physical_2", "start_date": "2026-11-12", "start_date_text": "November 12"}
+    bundle["opportunities"].append(second)
+    validate_bundle(bundle)
+    second["start_date"] = first["start_date"]
+    with pytest.raises(BundleValidationError, match="multiple opportunities"):
+        validate_bundle(bundle)
