@@ -161,11 +161,11 @@ def _use_spare_requests(search_task, history, fetch_page, request_delay, sleep) 
         local_query = located_query(
             next(base['query'] for base in SEARCH_QUERIES if history.query_key(base) == key), PRIMARY_LOCATION,
         )
-        if history.cursor(key) and history.page_counts(key)[last_page] >= FULL_PAGE:
-            more_results.append({**task, 'cursor': history.cursor(key)})
-        elif task['query'] != local_query:
+        if task['query'] != local_query:
             toronto.append({**task, 'query': local_query})
-    for task in [*more_results, *toronto][:spare]:
+        elif history.cursor(key) and history.page_counts(key)[last_page] >= FULL_PAGE:
+            more_results.append({**task, 'cursor': history.cursor(key)})
+    for task in [*toronto, *more_results][:spare]:
         # A new search starts without a cursor; only its stored page number continues.
         request_page = 2 if task.get('cursor') else 1
         key = history.query_key(task)

@@ -55,3 +55,17 @@ Synthetic tests provide at least five positive and three confusable negative
 examples per each of the eight families. This spot-check does not establish
 classification precision, especially for product analyst, which has no real
 positive example in the available archive.
+
+## Student field titles (2026-12-22)
+
+Student postings often name a field instead of a role, such as `Data Analytics
+Intern`. `STUDENT_FIELD_KEYWORDS` accepts these fields only when the title also
+states an internship, new-graduate or entry-level position. Developer, product
+owner, sales, marketing and recruiting titles stay excluded, so the decisions
+above still hold. French role names, `Machine Learning Scientist` and `Software
+Engineer (Data)` were added as direct equivalents.
+
+On the seven archived batches (2026-09-11 to 2026-10-26) the publishable sample
+grows from 157 to 177 distinct
+postings. All 20 additions were checked by title only, no earlier posting was
+lost, and no published posting changed its role.

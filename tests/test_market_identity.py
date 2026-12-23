@@ -1,6 +1,7 @@
 import base64
 import copy
 import json
+import sys
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -40,6 +41,7 @@ def job(posting, search, **changes):
     ("Business Analyst - Life Sciences Strategy, NYC", True),
     ("Growth Strategy Data Analyst Intern in Paris, France", True),
     ("Junior Data Scientist Opportunity at TensorOps in Pakistan (Remote)", True),
+    ("Data Analytics Summer 2027 Internship- Hybrid -Des Moines, Iowa", True),
     ("Online Data Analyst - French Speakers", False),
     ("Data Analyst Intern - Paris, Ontario", False),
     ("Junior Analyst, US Equities", False),
@@ -154,12 +156,13 @@ def coverage(collected_from, collected_to, rows):
     }
 
 
-def prepare(tmp_path, monkeypatch, published, latest, history=()):
+def prepare(tmp_path, monkeypatch, published, latest, history=(),
+            window=("2026-12-01T00:00:00Z", "2026-12-01T01:00:00Z")):
     baseline, pin = published_baseline(tmp_path, published)
     round_dir = tmp_path / "round"
     (round_dir / "market").mkdir(parents=True)
     for name, value in (
-        ("market-coverage.json", coverage("2026-12-01T00:00:00Z", "2026-12-01T01:00:00Z", len(latest))),
+        ("market-coverage.json", coverage(*window, len(latest))),
         ("market/market_jobs.json", latest), ("market/skills.json", []),
     ):
         (round_dir / name).write_text(json.dumps(value), encoding="utf-8")
@@ -210,3 +213,41 @@ def test_new_round_adds_only_new_postings_and_keeps_saved_keys(tmp_path, monkeyp
 def test_unchanged_round_produces_no_candidate(tmp_path, monkeypatch):
     first = job("a", "one")
     assert prepare(tmp_path, monkeypatch, [first], [first]) == ({"added": 0}, None)
+
+
+def test_rule_change_can_add_postings_from_the_published_round(tmp_path, monkeypatch):
+    first, recovered = job("a", "one"), job("d", "one", job_title="Data Analytics Intern")
+    manifest = json.loads(FIXTURE.read_text(encoding="utf-8"))["manifest"]
+
+    report, bundle = prepare(tmp_path, monkeypatch, [first], [first, recovered],
+                             window=(manifest["collected_from"], manifest["collected_to"]))
+
+    assert report["added"] == 1
+    assert {row["job_key"] for row in bundle["market_jobs"]} == {first["job_key"], recovered["job_key"]}
+
+
+def test_recovered_postings_join_the_published_round_in_cumulative_releases(tmp_path, monkeypatch):
+    window = ("2026-12-01T00:00:00Z", "2026-12-01T01:00:00Z")
+    seen = {"first_seen_at": "2026-12-01T00:30:00Z", "last_seen_at": "2026-12-01T00:30:00Z"}
+    old, latest = job("a", "one"), job("c", "one", **seen)
+    recovered = job("d", "one", job_title="Data Analytics Intern", **seen)
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    with monkeypatch.context() as patch:
+        prepare(tmp_path / "one", patch, [old], [latest], window=window)
+    released = publish_package(tmp_path / "one/out/candidate", tmp_path / "released",
+                               tmp_path / "one/attestation-2.0.2.json")
+    archive_path, pin = tmp_path / "released.zip", tmp_path / "released-pin.json"
+    with ZipFile(archive_path, "w") as archive:
+        for path in released.iterdir():
+            archive.write(path, path.name)
+    pin.write_text(json.dumps({"archiveSha256": sha256(archive_path.read_bytes()).hexdigest(),
+                               "datasetVersion": "2.0.2"}), encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "published_baseline", lambda *_: (archive_path, pin))
+
+    report, bundle = prepare(tmp_path / "two", monkeypatch, [], [latest, recovered], window=window)
+
+    assert report["added"] == 1 and len(bundle["market_jobs"]) == 3
+    evidence = json.loads((tmp_path / "two/out/candidate/release_evidence.json").read_text(encoding="utf-8"))
+    assert evidence["market_history"]["historical_job_ids"] == [old["source_job_id"]]
+    assert set(evidence["market_history"]["latest_job_ids"]) == {latest["source_job_id"], recovered["source_job_id"]}

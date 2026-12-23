@@ -54,27 +54,30 @@ def test_unused_quota_is_spread_over_the_month(tmp_path, day, used, provider, ex
     assert history.spare_requests(24, provider) == expected
 
 
-def test_spare_requests_read_second_pages_then_missing_toronto_searches(tmp_path, monkeypatch):
+def test_spare_requests_add_missing_toronto_searches_then_second_pages(tmp_path, monkeypatch):
     monkeypatch.setattr(extract, "remaining_provider_requests", lambda: None)
     tasks = weekly_search_queries(MONDAY)
-    history = history_on(tmp_path, MONDAY, monthly_budget=34, retry_reserve=2)
+    local = next(index for index, task in enumerate(tasks) if place(task) == "Toronto")
+    history = history_on(tmp_path, MONDAY, monthly_budget=39, retry_reserve=2)
     calls = []
 
     def fetch(task, number):
         calls.append((task["query"], number, task.get("cursor")))
-        return page(10, "next") if len(calls) == 1 else page(1, prefix=f"call{len(calls)}")
+        full = task["query"] == tasks[local]["query"] and number == 1
+        return page(10, "next") if full else page(1, prefix=f"call{len(calls)}")
 
     jobs = extract.collect_all_jobs(tasks, 1, 1, 0, history=history, fetch_page=fetch, use_spare_requests=True, run_id="round")
 
-    assert len(calls) == 32 and history.request_counts() == (32, 0)
-    assert calls[24] == (tasks[0]["query"], 2, "next")
-    assert all(query.endswith(" in Toronto") and number == 1 and cursor is None for query, number, cursor in calls[25:])
-    assert not {query for query, _, _ in calls[25:]} & {task["query"] for task in tasks}
-    assert len(jobs) == 10 + 23 + 8
+    # 12 searches lack Toronto this week; the only full Toronto page then gets its second page.
+    assert len(calls) == 37 and history.request_counts() == (37, 0)
+    assert all(query.endswith(" in Toronto") and number == 1 and cursor is None for query, number, cursor in calls[24:36])
+    assert not {query for query, _, _ in calls[24:36]} & {task["query"] for task in tasks}
+    assert calls[36] == (tasks[local]["query"], 2, "next")
+    assert len(jobs) == 10 + 23 + 13
     monkeypatch.setattr("src.formal_collection._select_analysis_jobs", lambda frame: frame.iloc[0:0])
     coverage = json.loads((export_completed_round(history, "usage") / "market-coverage.json").read_text(encoding="utf-8"))
-    assert len(coverage["queries"]) == 24 and coverage["raw_rows"] == 41
-    assert sum(query["attempts"] for query in coverage["queries"]) == 32
+    assert len(coverage["queries"]) == 24 and coverage["raw_rows"] == 46
+    assert sum(query["attempts"] for query in coverage["queries"]) == 37
 
 
 def test_failed_extra_search_keeps_the_completed_round(tmp_path, monkeypatch):
