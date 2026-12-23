@@ -254,28 +254,14 @@ def claim_current_slot(
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware.")
     local_now = now.astimezone(zone)
-    due_slots = [
-        datetime(
-            local_now.year,
-            local_now.month,
-            local_now.day,
-            hour,
-            minute,
-            tzinfo=zone,
-        )
+    # GitHub can start a scheduled run hours late, so the latest due slot may
+    # belong to the previous Toronto day.
+    due = max(
+        slot
+        for day in (local_now.date() - timedelta(days=1), local_now.date())
         for hour, minute in parse_slots(slots)
-        if datetime(
-            local_now.year,
-            local_now.month,
-            local_now.day,
-            hour,
-            minute,
-            tzinfo=zone,
-        ) <= local_now
-    ]
-    if not due_slots:
-        return None
-    due = max(due_slots)
+        if (slot := datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone)) <= local_now
+    )
     identifier = _slot_id(due)
     scheduled_at = due.astimezone(timezone.utc).isoformat(
         timespec="seconds"
