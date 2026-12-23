@@ -131,6 +131,9 @@ def _source_parts(raw_post: dict, ocr_dir: Path) -> list[dict]:
                 "text": result["text"],
                 "qr_urls": result.get("qr_urls", []),
             })
+        elif result.get("status") == "low_confidence" and result.get("verified_critical_text"):
+            parts.append({"source_part": "image_ocr", "media_position": media["position"],
+                          "text": result["verified_critical_text"]})
         if media.get("type") == "image" and result.get("status") != "success" and result.get("qr_urls"):
             parts.append({"source_part": "image_ocr", "media_position": media["position"], "text": "", "qr_urls": result["qr_urls"]})
         if media.get("type") == "video":

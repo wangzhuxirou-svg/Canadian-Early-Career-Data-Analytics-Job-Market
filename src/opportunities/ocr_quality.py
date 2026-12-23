@@ -6,7 +6,7 @@ import re
 import numpy as np
 from PIL import Image, ImageOps
 
-CONFIG = "exif_rgb_critical_fields_deskew_v6"
+CONFIG = "exif_rgb_critical_fields_deskew_v8"
 MONTH = r"(?:JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:TEMBER)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)"
 
 
@@ -158,6 +158,55 @@ def _recover_date_line(image, box, reader):
                        "removed_superscript_components": removed, "field_readings": readings, "boxes": [recovered]}
 
 
+def _reread_clock_word(image, box, reader, corroborating_boxes=()):
+    """Retry an ambiguous clock using its isolated word and independent scales."""
+    words = box["text"].split()
+    clock_word = re.compile(r"@?[0-9ILOSB]{1,2}:[0-9ILOSB]{2}[AP]M[.!]?", re.I)
+    matches = [(index, word) for index, word in enumerate(words) if clock_word.fullmatch(word)
+               and not re.fullmatch(r"@?\d{1,2}:\d{2}[AP]M[.!]?", word, re.I)]
+    if len(matches) != 1 or not date_signature(box["text"]):
+        return None
+    index, original = matches[0]
+    left, top, right, bottom = map(int, _bounds(box))
+    gray = np.asarray(ImageOps.grayscale(image.crop((left, top, right, bottom))))
+    ink = (gray < 100).any(axis=0)
+    columns = np.flatnonzero(ink)
+    if not len(columns) or ink.mean() > 0.95:
+        return None
+    gaps = np.where(np.diff(columns) > max(4, 0.17 * gray.shape[0]) + 1)[0] + 1
+    groups = np.split(columns, gaps)
+    if len(groups) != len(words):
+        return None
+    word = groups[index]
+    readings = []
+    for pad_left, pad_top, pad_right, pad_bottom in ((3, 3, 3, 3), (4, 4, 4, 4), (5, 5, 5, 5), (3, 4, 4, 3)):
+        region = (max(0, left + int(word[0]) - pad_left), max(0, top - pad_top),
+                  min(image.width, left + int(word[-1]) + pad_right + 1), min(image.height, bottom + pad_bottom))
+        crop = ImageOps.grayscale(image.crop(region))
+        for scale in (2, 3):
+            pixels = crop.resize((crop.width * scale, crop.height * scale))
+            result = reader.recognize(np.asarray(pixels), allowlist="@0123456789:APMapm.", detail=1)
+            for _, text, confidence in result:
+                readings.append({"text": str(text), "confidence": float(confidence), "crop": region})
+    votes = [item["text"].strip("@.").upper() for item in readings if item["confidence"] >= 0.5
+             and re.fullmatch(r"@?(?:1[0-2]|[1-9]):[0-5]\d[AP]M\.?", item["text"], re.I)]
+    if len(set(votes)) > 1 and corroborating_boxes:
+        # A separate dated line may confirm the hour and minute while the
+        # isolated clock supplies its explicitly printed meridiem.
+        corroborated = {match.group(0) for other in corroborating_boxes
+                        if other is not box and other["confidence"] >= 0.6
+                        and critical_row(other["text"]) and date_signature(other["text"]) == date_signature(box["text"])
+                        for match in re.finditer(r"(?<![\w:])(?:1[0-2]|[1-9]):[0-5]\d(?!\d|\s*[AP]M\b)", other["text"], re.I)}
+        if len(corroborated) == 1:
+            votes = [vote for vote in votes if vote[:-2] in corroborated]
+    if len(votes) < 2 or len(set(votes)) != 1:
+        return None
+    clock = ("@" if original.startswith("@") else "") + votes[0] + ("." if original.endswith(".") else "")
+    corrected = {**box, "text": box["text"].replace(original, clock, 1)}
+    return corrected, {"pass": "isolated_clock_word", "crop": region,
+                       "field_readings": readings, "boxes": [corrected]}
+
+
 def _reread_critical_box(image, box, reader):
     """Read the detected line directly at native resolution and enlarged scale."""
     if not hasattr(reader, "recognize"):
@@ -208,7 +257,7 @@ def _reread_critical_box(image, box, reader):
                     readings.append({**valid[-1], "terminal_punctuation_components": [[x, y, width, height], list(dots[0][:4])]})
     signatures = {date_signature(item["text"]) for item in valid}
     if len(signatures) != 1 or (original and original not in signatures and box["confidence"] >= 0.8):
-        return None
+        return _reread_clock_word(image, box, reader)
     clocks = {match.group(0).upper().replace(" ", "") for item in valid
               for match in re.finditer(r"\b(?:1[0-2]|[1-9]):[0-5]\d\s*[AP]M\b", normalize_date_spacing(item["text"]), re.I)}
     if len(clocks) > 1:
@@ -233,6 +282,8 @@ def improve_boxes(image, boxes, reader):
         selected = list(boxes)
         for old in weak:
             recovered = _reread_critical_box(image, old, reader)
+            if recovered is None:
+                recovered = _reread_clock_word(image, old, reader, boxes)
             if recovered:
                 replacement, audit = recovered
                 attempts.append(audit)

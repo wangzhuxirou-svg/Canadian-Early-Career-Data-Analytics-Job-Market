@@ -329,3 +329,60 @@ def test_malformed_clock_is_not_parsed_as_shorter_valid_clock():
     from src.opportunities.temporal import deadline_clock
     assert deadline_clock("Apply by August 12th, I1:59pm", "2026-08-12") is None
     assert deadline_clock("Apply by August 12th, 11:59pm", "2026-08-12") == "2026-08-13T03:59:00Z"
+
+
+def test_isolated_clock_recovery_preserves_row_confidence_and_rejects_conflict():
+    from PIL import Image, ImageDraw
+    from src.opportunities.ocr_quality import _reread_clock_word
+
+    image = Image.new("RGB", (210, 40), "white")
+    draw = ImageDraw.Draw(image)
+    for left in (8, 45, 82, 119, 156):
+        draw.rectangle((left, 8, left + 20, 30), fill="black")
+    box = {"text": "Apply by August 12th I1:59pm", "confidence": .58,
+           "polygon": [{"x": x, "y": y} for x, y in ((0, 0), (210, 0), (210, 40), (0, 40))]}
+
+    class Reader:
+        def __init__(self, conflict=False):
+            self.conflict = conflict
+            self.calls = 0
+
+        def recognize(self, *args, **kwargs):
+            self.calls += 1
+            clock = "1:59pm" if self.conflict and self.calls == 2 else "11:59pm"
+            return [(None, clock, .75)]
+
+    result, audit = _reread_clock_word(image, box, Reader())
+    assert result["text"] == "Apply by August 12th 11:59PM"
+    assert result["confidence"] == box["confidence"]
+    assert audit["pass"] == "isolated_clock_word"
+    assert _reread_clock_word(image, box, Reader(conflict=True)) is None
+    corroborating = {**box, "text": "Apply by August 12th 11:59", "confidence": .71}
+    result, _ = _reread_clock_word(image, box, Reader(conflict=True), [box, corroborating])
+    assert result["text"] == "Apply by August 12th 11:59PM"
+
+
+def test_verified_clock_from_low_confidence_image_is_available_for_review(tmp_path, monkeypatch):
+    from src.opportunities import ocr
+    from src.opportunities.extract import build_draft
+    from tests.test_opportunity_extract import _raw_post
+
+    path = tmp_path / "poster.png"
+    Image.new("RGB", (100, 60), color="white").save(path)
+    reader = FakeReader([
+        ([(5, 5), (95, 5), (95, 20), (5, 20)], "Apply by November 17th @LL:S9pm", .58),
+        ([(5, 30), (95, 30), (95, 45), (5, 45)], "Apply by November 17th 11:59", .71),
+    ])
+    def recover(image, boxes, reader):
+        corrected = {**boxes[0], "text": "Apply by November 17th @11:59PM"}
+        return [corrected, boxes[1]], [{"pass": "original", "boxes": boxes},
+                                     {"pass": "isolated_clock_word", "boxes": [corrected]}]
+    monkeypatch.setattr(ocr, "improve_boxes", recover)
+    result = _image_result(path, reader, "test", tmp_path / "ocr", ["en"], ocr.CONFIG, "2026-10-28T12:00:00Z")
+    validate_ocr_result(result)
+    assert result["status"] == "low_confidence"
+    assert result["verified_critical_text"] == "Apply by November 17th @11:59PM"
+    raw = _raw_post("We are hiring! Apply by November 17th 11:59, link in bio!")
+    raw["media"] = [{"type": "image", "position": 1, "download_status": "downloaded", "sha256": result["image_hash"]}]
+    draft = build_draft(raw, tmp_path / "ocr")
+    assert draft["opportunity"]["deadline_at"] == "2026-11-18T04:59:00Z"

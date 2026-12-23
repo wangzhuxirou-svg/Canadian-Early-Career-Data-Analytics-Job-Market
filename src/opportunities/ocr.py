@@ -184,6 +184,22 @@ def _image_result(
                 else "success"
             )
         result = {**base, "status": status, "text": text, "boxes": boxes}
+        if status == "low_confidence" and preprocessing_config in {CONFIG, PREPROCESSING_CONFIG}:
+            # Preserve confirmed fields for review without accepting unrelated
+            # low-confidence text or inflating the original row confidence.
+            verified = []
+            for attempt in attempts:
+                if attempt["pass"] != "isolated_clock_word":
+                    continue
+                for recovered in attempt["boxes"]:
+                    if recovered in boxes and any(
+                        old["polygon"] != recovered["polygon"] and old["confidence"] >= 0.6
+                        and critical_date_row(old["text"]) and date_signature(old["text"]) == date_signature(recovered["text"])
+                        for old in attempts[0]["boxes"]
+                    ):
+                        verified.append(recovered["text"])
+            if verified:
+                result["verified_critical_text"] = "\n".join(dict.fromkeys(verified))
         if preprocessing_config == PREPROCESSING_CONFIG:
             result["qr_urls"] = _decoded_qr_urls(image)
 
