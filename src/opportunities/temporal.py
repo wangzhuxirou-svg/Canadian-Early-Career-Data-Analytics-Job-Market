@@ -98,6 +98,64 @@ def relative_deadline(text: str, posted_at: str | None):
     return None
 
 
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+MONTH_NAME = (r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?"
+              r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+MONTH_DAY = re.compile(
+    rf"\b{MONTH_NAME}\b\.?\s*(\d{{1,2}})(?:st|nd|rd|th)?(?:\s*(?:[-–—]|to)\s*(\d{{1,2}})(?!\d|:|\s*[ap]\.?m))?(?:,?\s*(20\d\d))?(?!\d)"
+    rf"|\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{MONTH_NAME}\b(?:,?\s*(20\d\d))?", re.I)
+MONTH_ONLY = re.compile(rf"\b(?:in|until|till|through|throughout|by|coming|early|mid|late|end of)\s+{MONTH_NAME}\b(?!\.?\s*\d)", re.I)
+SEASON_END = {"winter": (4, 30), "spring": (6, 30), "summer": (8, 31), "fall": (12, 31), "autumn": (12, 31)}
+RECURRING = re.compile(r"\b(?:every|each)\s+(?:day|week|month|other|mon|tue|wed|thu|fri|sat|sun)\w*|\b(?:bi-?)?weekly\b|\bmonthly\b|\bdrop-in\b", re.I)
+
+
+def all_dates_passed(text: str, posted_at: str | None, today, stale_after_days: int = 30) -> bool:
+    """Tell whether an undated activity is certainly over.
+
+    Every date the post mentions must be past. A post without any date counts only
+    after stale_after_days. Anything recurring or possibly later returns False.
+    """
+    if not posted_at or RECURRING.search(text):
+        return False
+    posted = datetime.fromisoformat(posted_at.replace("Z", "+00:00")).astimezone(ZoneInfo("America/Toronto")).date()
+    found = []
+
+    def add(month: str, day: int, year: str | None = None) -> None:
+        number = MONTHS.index(month[:3].lower()) + 1
+        for candidate in ([int(year)] if year else [posted.year - 1, posted.year, posted.year + 1]):
+            try:
+                value = posted.replace(year=candidate, month=number, day=day)
+            except ValueError:
+                continue
+            if year or -60 <= (value - posted).days <= 305:
+                found.append(value)
+
+    for match in MONTH_DAY.finditer(text):
+        if match[1]:
+            for day in filter(None, (match[2], match[3])):
+                add(match[1], int(day), match[4])
+        else:
+            add(match[6], int(match[5]), match[7])
+    for match in MONTH_ONLY.finditer(text):
+        add(match[1], 28)
+    for season, year in re.findall(r"\b(winter|spring|summer|fall|autumn)\s+(20\d\d)\b", text, re.I):
+        found.append(posted.replace(year=int(year), month=SEASON_END[season.lower()][0], day=28))
+    if any(int(year) > today.year for year in re.findall(r"(?<!\d)(20\d\d)(?!\d)", text)):
+        return False
+    for which, name in re.findall(rf"\b(this|next)\s+({'|'.join(WEEKDAYS)})\b", text, re.I):
+        ahead = (WEEKDAYS.index(name.lower()) - posted.weekday()) % 7
+        found.append(posted + timedelta(days=ahead + (7 if which.lower() == "next" else 0)))
+    if re.search(r"\b(?:today|tonight|tomorrow)\b", text, re.I):
+        found.append(posted + timedelta(days=1))
+    if re.search(r"\b(?:this|next)\s+week(?:end)?\b", text, re.I):
+        found.append(posted + timedelta(days=14))
+    found += [posted + timedelta(days=int(days)) for days in re.findall(r"\b(?:in\s+)?(\d{1,2})\s+days?\b", text, re.I)]
+    if not found:
+        return (today - posted).days > stale_after_days
+    return max(found) < today
+
+
 def expiration_reason(opportunity: dict, now: datetime | None = None) -> str | None:
     """Shared D6/D7 expiry policy; date-only values last through Toronto midnight."""
     now = now or datetime.now(timezone.utc)
