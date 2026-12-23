@@ -11,6 +11,7 @@ import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
@@ -246,25 +247,23 @@ def validate_bundle(
         raise BundleValidationError("An opportunity references an unknown organizer.")
 
     assigned_posts = {}
-    assigned_sessions = {}
+    assigned_titles = {}
     for item in bundle["opportunities"]:
         for post_id in item["source_post_ids"]:
             previous = assigned_posts.setdefault(post_id, item)
-            title = item["title"].casefold()
-            day = item.get("start_date")
-            prior_sessions = assigned_sessions.setdefault(post_id, set())
-            distinct_session = all(prior_title != title or (day and prior_day and day != prior_day)
-                                   for prior_title, prior_day in prior_sessions)
+            # The website rejects the whole release when two sessions of one post
+            # share a title, whatever their dates. Keep this rule identical to its
+            # checkCrossRecords so a mismatch stops here, before approval.
             if previous is not item and not (
                 previous["opportunity_id"].startswith("club_session_")
                 and item["opportunity_id"].startswith("club_session_")
                 and item["source_post_ids"] == previous["source_post_ids"] == [post_id]
                 and item["source_url"] == previous["source_url"]
                 and item["organizer_id"] == previous["organizer_id"]
-                and distinct_session
+                and item["title"].lower() not in assigned_titles[post_id]
             ):
                 raise BundleValidationError("A source post is assigned to multiple opportunities.")
-            prior_sessions.add((title, day))
+            assigned_titles.setdefault(post_id, set()).add(item["title"].lower())
     for opportunity in bundle["opportunities"]:
         if opportunity["review_status"] != "approved" or opportunity["change_pending"]:
             raise BundleValidationError(
@@ -692,6 +691,38 @@ def _publishable_instagram_drafts(data_dir: Path):
                 yield candidate
 
 
+def session_name(title: str) -> str:
+    """The activity name without the date label added by _separate_session_titles."""
+    return re.sub(r" — [A-Z][a-z]{2} \d{1,2}(?:, \d{2}:\d{2})?$", "", title.strip()).casefold()
+
+
+def _separate_session_titles(opportunities: list[dict]) -> None:
+    """Add the date (and time if needed) to same-named sessions of one post."""
+
+    def day(item):
+        return f"{date.fromisoformat(item['start_date']):%b} {int(item['start_date'][8:])}" if item.get("start_date") else None
+
+    def day_and_time(item):
+        if not item.get("start_at") or not day(item):
+            return None
+        local = _parse_timestamp(item["start_at"], "opportunity.start_at").astimezone(ZoneInfo("America/Toronto"))
+        return f"{day(item)}, {local:%H:%M}"
+
+    groups = {}
+    for item in opportunities:
+        if item["opportunity_id"].startswith("club_session_"):
+            groups.setdefault((item["source_url"], item["title"].lower()), []).append(item)
+    for sessions in groups.values():
+        if len(sessions) < 2:
+            continue
+        for label in (day, day_and_time):
+            labels = [label(item) for item in sessions]
+            if None not in labels and len(set(labels)) == len(labels):
+                for item, text in zip(sessions, labels):
+                    item["title"] = f"{item['title']} — {text}"
+                break
+
+
 def _current_opportunities(data_dir: Path, organizers: list[dict]) -> tuple[list[dict], list[dict]]:
     from src.opportunities.drafts import has_usable_evidence
 
@@ -752,6 +783,7 @@ def _current_opportunities(data_dir: Path, organizers: list[dict]) -> tuple[list
                 "eligibility": candidate["eligibility"],
             }
         )
+    _separate_session_titles(approved)
     return approved, collection_rows
 
 
