@@ -94,7 +94,7 @@ jobs:
   collect:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !inputs.diagnose && (github.event_name == 'workflow_dispatch' || vars.INSTAGRAM_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     concurrency:
       group: instagram-collection
       cancel-in-progress: false
@@ -166,7 +166,9 @@ jobs:
             fi
           fi
           result=0
-          env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities run "${args[@]}" > "$RUNNER_TEMP/instagram-result.json" 2>"$RUNNER_TEMP/instagram-stderr.log" || result=$?
+          # Stop before the job limit so finished accounts and OCR results are still saved.
+          timeout --signal=INT --kill-after=2m 120m \
+            env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities run "${args[@]}" > "$RUNNER_TEMP/instagram-result.json" 2>"$RUNNER_TEMP/instagram-stderr.log" || result=$?
 
           python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=rw", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
           tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
