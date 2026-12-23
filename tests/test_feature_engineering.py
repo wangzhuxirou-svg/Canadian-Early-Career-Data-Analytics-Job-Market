@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from config.settings import CORE_ROLE_FAMILIES, ROLE_QUERIES, SEARCH_QUERIES
+from config.settings import CORE_ROLE_FAMILIES, MARKET_SKILLS_KEYWORDS, ROLE_QUERIES, SEARCH_QUERIES
 from src.feature_engineering import (
     classify_one_career_level,
     classify_career_levels,
@@ -9,6 +9,7 @@ from src.feature_engineering import (
     classify_role_title,
     classify_role_title_details,
     engineer_features,
+    extract_skills,
 )
 
 
@@ -102,6 +103,39 @@ def test_rejects_confusable_role_examples(role_family, title):
     assert classify_role_title(title) != role_family
 
 
+@pytest.mark.parametrize(('title', 'expected'), [
+    ('Winter Co-op 2027 - Data & Analytics', 'data_analyst'),
+    ('Business Analytics Intern', 'data_analyst'),
+    ('New Grad - Business Analysis & Quality Assurance', 'business_analyst'),
+    ('Business Intelligence Co-op', 'bi_analyst'),
+    ('BI Co-op: Data Insights & Dashboards Intern', 'bi_analyst'),
+    ('Operations Analytics Co-op/Intern', 'operations_analyst'),
+    # The field alone does not identify a role without a student level.
+    ('Data & Analytics Lead', 'other'),
+    ('Product Owner Data & Analytics Practice', 'other'),
+    ('Business Intelligence Professional', 'other'),
+    # Other occupations in the same field stay out at every level.
+    ('Business Intelligence (BI) Developer Intern', 'other'),
+    ('Data Analytics Sales Intern', 'other'),
+    ('Marketing Analytics Intern', 'other'),
+    ('Data Entry Intern - Data Analytics', 'outside_scope'),
+    ('Data Analytics and Business Intelligence Intern', 'hybrid'),
+])
+def test_field_titles_count_only_for_student_positions(title, expected):
+    assert classify_role_title(title) == expected
+
+
+@pytest.mark.parametrize(('title', 'expected'), [
+    ('Analyste de données', 'data_analyst'),
+    ("Analyste d’affaires", 'business_analyst'),
+    ('Ingénieur de données junior', 'data_engineer'),
+    ('Software Engineer (Data)', 'data_engineer'),
+    ('Applied Machine Learning Scientist Co-op', 'data_scientist'),
+])
+def test_equivalent_role_names_are_recognized(title, expected):
+    assert classify_role_title(title) == expected
+
+
 def test_role_query_matrix_covers_eight_families_and_three_levels():
     assert len(CORE_ROLE_FAMILIES) == 8
     assert len(SEARCH_QUERIES) == 24
@@ -173,3 +207,19 @@ def test_engineer_features_runs_validation():
 
     with pytest.raises(ValueError, match='Duplicate job IDs'):
         engineer_features(duplicate_jobs)
+
+
+@pytest.mark.parametrize(('description', 'expected'), [
+    ('Experience with Java, C++ and C#.', {'java', 'cpp', 'csharp'}),
+    ('JavaScript/TypeScript, React.js and Node.js', {'javascript', 'typescript', 'react', 'node_js'}),
+    ('Built with .NET or ASP.NET', {'dotnet'}),
+    ('Knowledge of Python, R, SQL', {'python', 'r', 'sql'}),
+    ('Python/R and SAS or VBA; passed Exam P', {'python', 'r', 'sas', 'vba', 'actuarial_exams'}),
+    ('TCP/IP, Active Directory, Linux', {'tcp_ip', 'active_directory', 'linux'}),
+    # Similar words that name no skill.
+    ('Use Python; R&amp;D and R&D tax credits', {'python'}),
+    ('React quickly to incidents and rest well', set()),
+    ('A company at www.example.net', set()),
+])
+def test_student_skills_are_recognized(description, expected):
+    assert set(extract_skills(description, MARKET_SKILLS_KEYWORDS)) == expected

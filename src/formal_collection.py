@@ -4,11 +4,15 @@ import argparse
 import json
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 
-from config.settings import MAX_PAGES, REQUEST_DELAY_SECONDS, SEARCH_QUERIES, START_PAGE
+from config.settings import (
+    EARLIER_LOCATIONS, MAX_PAGES, PRIMARY_LOCATION, REQUEST_DELAY_SECONDS, SEARCH_QUERIES, START_PAGE,
+    located_query, weekly_search_queries,
+)
 from src.clean import clean_jobs
 from src.extract import API_KEY, CollectionRunIncomplete, collect_all_jobs
 from src.feature_engineering import engineer_features
@@ -31,7 +35,8 @@ def export_completed_round(history: CollectionHistory, usage_ref: str) -> Path:
     for key, task in expected.items():
         spec = checkpoint["query_specs"][key]
         query = checkpoint["queries"][key]
-        if spec["query"] != task["query"] or query["status"] != "complete":
+        allowed = {located_query(task["query"], place) for place in (None, PRIMARY_LOCATION, *EARLIER_LOCATIONS)}
+        if spec["query"] not in allowed or query["status"] != "complete":
             raise ValueError("The saved checkpoint does not match the configured query matrix.")
         count = query["record_count"]
         queries.append({
@@ -119,8 +124,8 @@ def main() -> int:
     try:
         if args.collect:
             collect_all_jobs(
-                SEARCH_QUERIES, START_PAGE, MAX_PAGES, REQUEST_DELAY_SECONDS,
-                history=history, run_id=args.run_id,
+                weekly_search_queries(datetime.now(timezone.utc).date()), START_PAGE, MAX_PAGES,
+                REQUEST_DELAY_SECONDS, history=history, run_id=args.run_id, use_spare_requests=True,
             )
         else:
             if not args.run_id:

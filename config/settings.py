@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +30,26 @@ SEARCH_QUERIES = [{
     for role_family, role_query in ROLE_QUERIES.items()
     for career_level, level_query in CAREER_LEVEL_QUERIES.items()
 ]
+
+# Official statistics cover market size by region, so these searches only need enough
+# student postings per role: two thirds target Toronto and the rest stay nationwide.
+PRIMARY_LOCATION = 'Toronto'
+EARLIER_LOCATIONS = ('Vancouver', 'Montreal')  # Rounds collected before 2027 may contain them.
+
+
+def located_query(query: str, location: str | None) -> str:
+    return f'{query} in {location}' if location else query
+
+
+def weekly_search_queries(day: date) -> list[dict]:
+    '''Return the 24 searches with the locations scheduled for the week of day.'''
+    week = (day.toordinal() - 1) // 7
+    scheduled = []
+    for number, task in enumerate(SEARCH_QUERIES):
+        location = None if (week + number) % 3 == 0 else PRIMARY_LOCATION
+        scheduled.append({**task, 'query': located_query(task['query'], location)})
+    return scheduled
+
 
 COUNTRY = 'ca'
 DATE_POST = 'month'
@@ -64,12 +85,14 @@ ROLE_KEYWORDS = {
     'data_analyst': ['data analyst',
                      'junior data analyst',
                      'data analytics analyst',
+                     'analyste de données',
                      ],
     'business_analyst': ['business analyst',
                          'junior business analyst',
                          'business system analyst',
                          'business systems analyst',
                          'business process analyst',
+                         "analyste d'affaires",
                          'analyst product management',
                          ],
     'bi_analyst': ['bi analyst',
@@ -83,6 +106,8 @@ ROLE_KEYWORDS = {
                        'junior data scientist',
                        'applied data scientist',
                        'data science',
+                       'machine learning scientist',
+                       'scientifique de données',
                        ],
     'data_engineer': ['data engineer',
                       'junior data engineer',
@@ -92,6 +117,8 @@ ROLE_KEYWORDS = {
                       'data engineering developer',
                       'data engineering',
                       'data platform engineer',
+                      'software engineer data',
+                      'ingénieur de données',
                       ],
     'product_analyst': ['product analyst',
                         'product insights analyst',
@@ -108,6 +135,16 @@ ROLE_KEYWORDS = {
         for keyword in keywords
     ],
 }
+
+# Student postings often name a field instead of a role. These keywords count only
+# when the title also states an internship, new-graduate or entry-level position.
+STUDENT_FIELD_KEYWORDS = {
+    'data_analyst': ['data analytics', 'business analytics'],
+    'business_analyst': ['business analysis'],
+    'bi_analyst': ['business intelligence', 'bi co op', 'bi intern', 'bi internship'],
+    'operations_analyst': ['operations analytics'],
+}
+STUDENT_FIELD_EXCLUSIONS = ['developer', 'product owner', 'sales', 'marketing', 'recruiter', 'recruitment']
 
 ROLE_KEYWORD_EXCLUSIONS = {
     'bi_analyst': ['financial reporting analyst', 'climate risk analytics'],
@@ -362,6 +399,41 @@ TECHNICAL_SKILLS_KEYWORDS = {
     'snowflake': ['snowflake'],
     'databricks': ['databricks'],
     'git': ['git', 'github', 'gitlab'],
+}
+
+# Job descriptions are matched by whole words. Instagram extraction matches substrings,
+# so it keeps the shorter list above.
+MARKET_SKILLS_KEYWORDS = {
+    **TECHNICAL_SKILLS_KEYWORDS,
+    'r': ['r programming', 'r language', 'r studio', 'rstudio', 'r shiny', 'tidyverse', 'ggplot2',
+          'python r', 'r python', 'python or r', 'r or python', 'python and r', 'r and python',
+          'sql r', 'r sql', 'sql or r', 'r or sql', 'sql and r', 'r and sql', 'sas r', 'r sas',
+          'sas or r', 'r or sas', 'sas and r', 'r and sas', 'r matlab', 'matlab r', 'r stata', 'stata r',
+          'r spss', 'spss r', 'r excel', 'excel r', 'r tableau', 'tableau r'],
+    'java': ['java'],
+    'javascript': ['javascript', 'ecmascript'],
+    'typescript': ['typescript'],
+    'react': ['reactjs', 'react js', 'react native', 'javascript react', 'typescript react', 'react typescript',
+              'react javascript', 'react angular', 'angular react', 'react vue', 'react node', 'react redux'],
+    'node_js': ['node.js', 'nodejs'],
+    'html_css': ['html', 'html5', 'css', 'css3'],
+    'cpp': ['c++'],
+    'csharp': ['c#'],
+    'dotnet': ['.net', 'asp.net'],
+    'linux': ['linux', 'unix'],
+    'docker': ['docker'],
+    'kubernetes': ['kubernetes', 'k8s'],
+    'rest_api': ['rest api', 'rest apis', 'restful'],
+    'sas': ['sas'],
+    'stata': ['stata'],
+    'spss': ['spss'],
+    'matlab': ['matlab'],
+    'vba': ['vba', 'visual basic for applications'],
+    'actuarial_exams': ['actuarial exam', 'actuarial exams', 'exam p', 'exam fm', 'society of actuaries',
+                        'casualty actuarial society'],
+    'siem': ['siem', 'splunk'],
+    'active_directory': ['active directory'],
+    'tcp_ip': ['tcp/ip'],
 }
 
 SOFT_SKILL_KEYWORDS = {

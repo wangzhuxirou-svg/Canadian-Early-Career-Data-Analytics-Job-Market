@@ -3,18 +3,31 @@
 ## Request schedule and budget
 
 The configured search matrix has 8 role families × 3 career levels = 24
-queries. `MAX_PAGES=1`, so one complete weekly collection run makes 24 initial
-requests; five weekly runs use 120 base requests. The configured monthly limit
-is 150 request attempts, with 30 reserved exclusively for retries. The user
-confirmed these request-count limits on 2026-10-27. They do not establish the
-provider's credit or monetary billing; verify that separately with JSearch
-before enabling collection.
+queries. One weekly run makes 24 initial requests, so five weekly runs use 120.
+Each week 16 searches target Toronto and 8 are nationwide; the locations rotate, so
+every search is nationwide every third week. The nationwide share keeps remote
+postings and postings without a location. Market size, trends and wages come from
+official statistics, so the postings only need to show which skills students need.
+
+The configured monthly limit is 200 request attempts, with 20 reserved for
+retries. After the 24 searches, a run divides the requests that later Monday
+runs will not need and spends its share on Toronto searches missing from that
+week, then on second pages of full results. In the first live comparison, three
+Toronto searches found 9 new publishable postings and three second pages found 1. It uses the lower of the local
+ledger and the quota reported by the provider's `/usage` endpoint. A failed
+extra search ends the extras and does not invalidate the round.
+
+`/search-v2` ignores page numbers. Later pages require the cursor returned with
+the previous page.
+
+The `compare_locations` workflow input measures nationwide, Toronto and Toronto
+second-page results with at most 9 requests. It reports counts only.
 
 Override the limits in `.env` or the process environment:
 
 ```text
-JSEARCH_MONTHLY_REQUEST_BUDGET=150
-JSEARCH_RETRY_REQUEST_RESERVE=30
+JSEARCH_MONTHLY_REQUEST_BUDGET=200
+JSEARCH_RETRY_REQUEST_RESERVE=20
 ```
 
 The base pool is the monthly budget less the retry reserve. A request attempt
@@ -191,7 +204,7 @@ Show the next Toronto-time poll targets and current coverage:
 .\.venv\Scripts\python.exe -m src.opportunities report
 ```
 
-The default poll target is 20:00 `America/Toronto` each day. IANA
+The default poll targets are 08:00, 12:00, 16:00 and 20:00 `America/Toronto`. IANA
 timezone data handles seasonal time changes. Offline planning makes no
 network calls or success records.
 
@@ -251,13 +264,15 @@ The `schedule` command previews times only. The explicit live entry point is:
 .\.venv\Scripts\python.exe -m src.opportunities run --scheduled
 ```
 
-It claims the most recent due slot on the current Toronto day and checks all
-enabled accounts once. A second invocation for that slot is a no-op. It does
-not backfill missed older slots. Failed or interrupted slots remain claimed;
+It claims the most recent due Toronto slot and checks all enabled accounts
+once. A run that starts after midnight claims the previous evening's slot. A
+second invocation for that slot is a no-op. It does not backfill older slots. Failed or interrupted slots remain claimed;
 inspect the report and lock, then use an explicit manual `run` for a recovery
 check. `--scheduled` cannot be narrowed with `--accounts` or `--limit`.
-For Windows Task Scheduler, create one daily trigger at 20:00 if the machine
-uses Toronto time. Configure the Meta credentials for the task's execution
+For Windows Task Scheduler, create a daily trigger for each default time if the
+machine uses Toronto time. In production, the
+[Cloudflare scheduler](../infra/collection-scheduler/README.md) starts the workflow
+at each slot and the GitHub schedule is the backup. Configure the Meta credentials for the task's execution
 account and select **Do not start a new instance**. Set:
 
 - Program: the absolute path to `.venv\Scripts\python.exe`.

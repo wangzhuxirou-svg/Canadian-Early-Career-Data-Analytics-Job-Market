@@ -2,9 +2,9 @@ import pandas as pd
 import re
 from src.validate import validate_features
 from config.settings import SENIORITY_EXCLUDE_KEYWORDS, ROLE_KEYWORDS, ADJACENT_ROLE_KEYWORDS, CAREER_LEVEL_KEYWORDS, \
-    CAREER_LEVEL_DESCRIPTION_KEYWORDS, OUTSIDE_ROLE_KEYWORDS, TECHNICAL_SKILLS_KEYWORDS, SOFT_SKILL_KEYWORDS, \
+    CAREER_LEVEL_DESCRIPTION_KEYWORDS, OUTSIDE_ROLE_KEYWORDS, MARKET_SKILLS_KEYWORDS, SOFT_SKILL_KEYWORDS, \
     LANGUAGE_KEYWORDS, EDUCATION_CONTEXT_KEYWORDS, MAJOR_KEYWORDS, EXPERIENCE_YEARS_PATTERN, NO_EXPERIENCE_PATTERN, \
-    NUMBER_WORDS, ROLE_KEYWORD_EXCLUSIONS, FINANCIAL_RISK_SUBTYPE_KEYWORDS
+    NUMBER_WORDS, ROLE_KEYWORD_EXCLUSIONS, STUDENT_FIELD_EXCLUSIONS, STUDENT_FIELD_KEYWORDS, FINANCIAL_RISK_SUBTYPE_KEYWORDS
 
 
 def normalized_matching_text(value: str) -> str:
@@ -66,6 +66,15 @@ def classify_role_title_details(job_title: str) -> tuple[str, str | None]:
     if any(contain_keyword(normalized_title, keyword)
             for keyword in OUTSIDE_ROLE_KEYWORDS):
         return 'outside_scope', None
+    if find_career_level_match(job_title, CAREER_LEVEL_KEYWORDS)[0] and not any(
+        contain_keyword(normalized_title, keyword) for keyword in STUDENT_FIELD_EXCLUSIONS
+    ):
+        fields = [
+            role_family for role_family, keywords in STUDENT_FIELD_KEYWORDS.items()
+            if any(contain_keyword(normalized_title, keyword) for keyword in keywords)
+        ]
+        if fields:
+            return (fields[0] if len(fields) == 1 else 'hybrid'), None
     return 'other', None
 
 
@@ -171,12 +180,24 @@ def add_majors_column(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def skill_matching_text(value: str) -> str:
+    '''Keep names that plain normalization would shorten or confuse, such as C++ and R&D.'''
+    if pd.isna(value):
+        return ''
+    text = str(value).lower()
+    text = re.sub(r'(?<!\w)c\+\+', ' cplusplus ', text)
+    text = re.sub(r'(?<!\w)c#', ' csharp ', text)
+    text = re.sub(r'(?<!\w)(?:asp)?\.net\b', ' dotnet ', text)
+    text = re.sub(r'\br\s*&(?:amp;)?\s*d\b', ' research development ', text)
+    return normalized_matching_text(text)
+
+
 def extract_skills(job_description: str, keywords_dictionary: dict[str, list[str]]) -> list[str]:
     '''Extract skills from job description.'''
-    normalized_description = normalized_matching_text(job_description)
+    normalized_description = skill_matching_text(job_description)
     skills_found = []
     for skill, keywords in keywords_dictionary.items():
-        if any(contain_keyword(normalized_description, keyword) for keyword in keywords):
+        if any(contain_keyword(normalized_description, skill_matching_text(keyword)) for keyword in keywords):
             skills_found.append(skill)
     return skills_found
 
@@ -184,7 +205,7 @@ def extract_skills(job_description: str, keywords_dictionary: dict[str, list[str
 def add_skills_column(df: pd.DataFrame) -> pd.DataFrame:
     '''Add a column of skills extracted from job description.'''
     df = df.copy()
-    df['technical_skills'] = df['job_description'].apply(lambda x: extract_skills(x, TECHNICAL_SKILLS_KEYWORDS))
+    df['technical_skills'] = df['job_description'].apply(lambda x: extract_skills(x, MARKET_SKILLS_KEYWORDS))
     df['soft_skills'] = df['job_description'].apply(lambda x: extract_skills(x, SOFT_SKILL_KEYWORDS))
     df['language_requirements'] = df['job_description'].apply(lambda x: extract_skills(x, LANGUAGE_KEYWORDS))
     return df

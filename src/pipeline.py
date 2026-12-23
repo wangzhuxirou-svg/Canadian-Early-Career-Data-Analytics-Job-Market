@@ -11,8 +11,8 @@ from config.settings import (
     MAX_PAGES,
     PROJECT_ROOT,
     REQUEST_DELAY_SECONDS,
-    SEARCH_QUERIES,
     START_PAGE,
+    weekly_search_queries,
 )
 from src.clean import clean_jobs, combine_issues
 from src.extract import collect_all_jobs, save_raw_jobs
@@ -22,6 +22,7 @@ from src.market_export import (
     export_market_history,
     publish_staged_market_outputs,
 )
+from src.market_identity import outside_canada
 from src.review import build_review_queue
 from src.validate import calculate_feature_coverage
 
@@ -55,6 +56,7 @@ def _select_analysis_jobs(df: pd.DataFrame) -> pd.DataFrame:
         & ~df['has_invalid_posting_date'].fillna(False)
         & country.isin(['CA', 'CAN', 'CANADA'])
         & df['location_status'].ne('invalid')
+        & ~df['job_title'].map(outside_canada).astype(bool)
     ).fillna(False)
     return df.loc[eligible].copy()
 
@@ -168,11 +170,12 @@ def run_pipeline(
     if jobs is None:
         LOGGER.info('Collecting jobs from the API')
         jobs = collect_all_jobs(
-            SEARCH_QUERIES,
+            weekly_search_queries(datetime.now(timezone.utc).date()),
             START_PAGE,
             MAX_PAGES,
             REQUEST_DELAY_SECONDS,
             run_id=collection_run_id,
+            use_spare_requests=True,
         )
     else:
         LOGGER.info('Running pipeline on %s supplied raw rows', len(jobs))
