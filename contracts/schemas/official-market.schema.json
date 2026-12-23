@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://utsc.example/contracts/v1/official-market.schema.json",
+  "title": "Official labour market reference data. Not part of the release bundle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "retrieved_on",
+    "sources",
+    "trend_display_from",
+    "occupations",
+    "vacancies",
+    "toronto"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "retrieved_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "title",
+          "url",
+          "released_on",
+          "reference_period",
+          "licence"
+        ],
+        "properties": {
+          "source_id": {
+            "enum": [
+              "statcan_job_vacancies",
+              "job_bank_outlook",
+              "job_bank_wages",
+              "noc_2021",
+              "statcan_graduate_jobs"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://"
+          },
+          "released_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "reference_period": {
+            "type": "string",
+            "minLength": 1
+          },
+          "licence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "trend_display_from": {
+      "type": "string",
+      "pattern": "^20[0-9]{2}-Q[1-4]$"
+    },
+    "occupations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "noc_2021",
+          "name_en",
+          "name_zh",
+          "major_mapping_status",
+          "direct_majors",
+          "related_majors",
+          "major_note_zh",
+          "major_note_en"
+        ],
+        "properties": {
+          "noc_2021": {
+            "type": "string",
+            "pattern": "^[0-9]{5}$"
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name_zh": {
+            "type": "string",
+            "minLength": 1
+          },
+          "major_mapping_status": {
+            "enum": [
+              "draft",
+              "source_checked",
+              "reviewed"
+            ]
+          },
+          "direct_majors": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "computer_science",
+                "mathematics",
+                "statistics"
+              ]
+            }
+          },
+          "related_majors": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "computer_science",
+                "mathematics",
+                "statistics"
+              ]
+            }
+          },
+          "major_note_zh": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "major_note_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "vacancies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "noc_2021",
+          "region",
+          "vacancies_last_4_quarters",
+          "vacancies_previous_4_quarters",
+          "change_percent",
+          "average_offered_hourly_wage",
+          "average_offered_hourly_wage_quality",
+          "entry_level_offered_hourly_wage",
+          "quarters"
+        ],
+        "properties": {
+          "noc_2021": {
+            "type": "string",
+            "pattern": "^[0-9]{5}$"
+          },
+          "region": {
+            "enum": [
+              "Canada",
+              "Ontario"
+            ]
+          },
+          "vacancies_last_4_quarters": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "vacancies_previous_4_quarters": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "change_percent": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "average_offered_hourly_wage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "average_offered_hourly_wage_quality": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F"
+            ]
+          },
+          "entry_level_offered_hourly_wage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "quarters": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "quarter",
+                "vacancies",
+                "quality"
+              ],
+              "properties": {
+                "quarter": {
+                  "type": "string",
+                  "pattern": "^20[0-9]{2}-Q[1-4]$"
+                },
+                "vacancies": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "quality": {
+                  "type": "string",
+                  "enum": [
+                    "A",
+                    "B",
+                    "C",
+                    "D",
+                    "E",
+                    "F"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "toronto": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "noc_2021",
+          "outlook_rating",
+          "outlook_label_en",
+          "hourly_wage_low",
+          "hourly_wage_median",
+          "hourly_wage_high",
+          "employed"
+        ],
+        "properties": {
+          "noc_2021": {
+            "type": "string",
+            "pattern": "^[0-9]{5}$"
+          },
+          "outlook_rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "outlook_label_en": {
+            "enum": [
+              "very_limited",
+              "limited",
+              "moderate",
+              "good",
+              "very_good"
+            ]
+          },
+          "hourly_wage_low": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "hourly_wage_median": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "hourly_wage_high": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "employed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}
