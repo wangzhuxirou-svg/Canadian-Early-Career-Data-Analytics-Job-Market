@@ -367,3 +367,39 @@ def test_import_validates_full_opportunity_date_precision_constraints(
     )
     assert "Updated opportunity contract invalid" in report["errors"][0]["errors"][0]
     assert not review.OVERRIDES_DIR.exists()
+
+
+def test_approval_survives_tag_corrections_and_renews_only_with_a_deadline(monkeypatch, tmp_path):
+    from src.opportunities.drafts import track_source, store_draft
+    draft, drafts_dir, data_dir = _setup_review_workspace(monkeypatch, tmp_path)
+    raw_path = data_dir / "review_post.json"
+    raw = json.loads(raw_path.read_text())
+    store_draft(data_dir, raw, draft, track_source(data_dir, raw))
+    row = _read_rows(review.export_review()[0])[0]
+    row.update(review_status="approved", reviewer="tester", reviewed_at="2026-10-28T12:00:00Z", reason="Checked source")
+    csv_path = tmp_path / "reviewed.csv"
+    _write_rows(csv_path, [row])
+    review.import_review(csv_path)
+    current = lambda: json.loads((drafts_dir / "review_post.json").read_text())
+    revision = current()["opportunity"]["content_revision"]
+
+    draft["opportunity"]["skill_ids"] = ["python"]
+    draft["opportunity"]["topic_ids"] = ["community"]
+    store_draft(data_dir, raw, draft, track_source(data_dir, raw))
+    assert current()["opportunity"]["content_revision"] == revision
+    assert current()["opportunity"]["skill_ids"] == ["python"]
+    assert review.effective_approved_opportunity(current())["verified_at"] == "2026-10-28T12:00:00Z"
+
+    raw["last_seen_at"] = raw["last_fetched_at"] = "2026-11-20T12:00:00Z"
+    raw_path.write_text(json.dumps(raw))
+    assert review.effective_approved_opportunity(current())["verified_at"] == "2026-10-28T12:00:00Z"
+    ledger_path = next(review.OVERRIDES_DIR.glob("*.json"))
+    ledger = json.loads(ledger_path.read_text())
+    ledger["field_overrides"].update(deadline_date="2027-01-15", deadline_precision="date")
+    ledger_path.write_text(json.dumps(ledger))
+    assert review.effective_approved_opportunity(current())["verified_at"] == "2026-11-20T12:00:00Z"
+
+    draft["opportunity"]["title"] = "A different workshop"
+    store_draft(data_dir, raw, draft, track_source(data_dir, raw))
+    assert current()["opportunity"]["content_revision"] == revision + 1
+    assert review.effective_approved_opportunity(current()) is None

@@ -172,14 +172,16 @@ The builder re-evaluates D6 eligibility using the current source versions and
 merged event records. It includes automatic candidates and current human-approved
 records; secondary duplicate posts, rejected/held records, stale approvals and
 expired opportunities are omitted. Partial snapshots with usable caption/OCR
-evidence are allowed under D6 rules. Missing or disabled organizers are omitted;
-missing organizer verification is retained as a warning for internal integration
-and still blocks formal publication.
+evidence are allowed under D6 rules. Missing or disabled organizers are omitted.
+Every enabled account in `resources/organizers.json` was confirmed by the project
+owner as an official UTSC account and needs no separate verification; an empty
+`last_verified_at` is published as the time its post was read. Add only official accounts.
 
 Formal publication additionally requires individual current human approval for
 each included opportunity, including Instagram. A newer source revision or a
 verification in the future blocks publication. Ongoing records must have been
-verified within 30 days. Registration URLs, when provided, require public HTTPS.
+verified within 30 days. Re-reading an unchanged post renews records with a
+deadline; records without one still need a person to confirm they are open. Registration URLs, when provided, require public HTTPS.
 
 For compatibility with the shared v1 bundle, exported `review_status: approved`
 means **accepted for the package**, not necessarily reviewed by a human. The

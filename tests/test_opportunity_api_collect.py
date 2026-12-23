@@ -111,3 +111,22 @@ def test_video_media_download_and_carousel(monkeypatch):
     assert calls == [(row["media_url"], 1), (row["media_url"], 1)]
     assert media[1]["download_status"] == "metadata_only"
     assert errors == [api_collect.VIDEO_URL_MISSING]
+
+
+@pytest.mark.parametrize(("opportunity", "expected"), [
+    ({"kind": "event", "start_date": "2027-01-30"}, True),
+    ({"kind": "event", "start_date": "2026-12-01"}, False),
+    ({"kind": "event"}, False),
+    ({"kind": "ongoing_opportunity", "deadline_date": "2027-01-13"}, True),
+    ({"kind": "ongoing_opportunity", "deadline_date": "2026-12-02"}, False),
+    ({"kind": "ongoing_opportunity"}, True),
+])
+def test_older_posts_are_reread_only_while_the_activity_is_ahead(monkeypatch, tmp_path, opportunity, expected):
+    monkeypatch.setattr(api_collect, "DATA_DIR", tmp_path)
+    now = datetime(2026, 12, 23, tzinfo=timezone.utc)
+    assert not api_collect._still_open("post", now)
+    atomic_json(tmp_path / "post.json", {})
+    atomic_json(tmp_path / "drafts" / "post.json", {"opportunity": opportunity})
+    assert api_collect._still_open("post", now) is expected
+    atomic_json(tmp_path / "drafts" / "post.json", {"opportunity": opportunity, "exclusion_reason": "recap"})
+    assert not api_collect._still_open("post", now)

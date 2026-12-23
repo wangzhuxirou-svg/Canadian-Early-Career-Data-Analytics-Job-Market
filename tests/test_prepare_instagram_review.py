@@ -161,12 +161,13 @@ def test_consolidated_event_replaces_older_cards_and_preserves_deadline(tmp_path
     assert all(row["record_ids"] == ["club_current"] for row in evidence["sources"])
 
 
-@pytest.mark.parametrize(("kind", "live_verified", "renewed"), [
-    ("ongoing_opportunity", "2026-11-29T00:00:00Z", True),
-    ("ongoing_opportunity", "2026-12-20T00:00:00Z", False),
-    ("event", "2026-11-29T00:00:00Z", False),
+@pytest.mark.parametrize(("kind", "live_verified", "live_skills", "renewed"), [
+    ("ongoing_opportunity", "2026-11-29T00:00:00Z", [], True),
+    ("ongoing_opportunity", "2026-12-20T00:00:00Z", [], False),
+    ("event", "2026-11-29T00:00:00Z", [], False),
+    ("event", "2026-12-20T00:00:00Z", ["git"], True),  # A corrected tag must reach the site.
 ])
-def test_unchanged_ongoing_listing_is_renewed_before_it_expires(tmp_path, monkeypatch, kind, live_verified, renewed):
+def test_unchanged_ongoing_listing_is_renewed_before_it_expires(tmp_path, monkeypatch, kind, live_verified, live_skills, renewed):
     archive = tmp_path / "state.tar.gz"
     with open_tar(archive, "w:gz"):
         pass
@@ -175,8 +176,8 @@ def test_unchanged_ongoing_listing_is_renewed_before_it_expires(tmp_path, monkey
     incoming = {"opportunity_id": "club_current", "organizer_id": "ds3_utsc", "kind": kind, "title": "Fellowship",
                 "source_url": "https://www.instagram.com/p/current/", "source_post_id": "current",
                 "source_post_ids": ["current"], "start_date": "2027-01-15" if kind == "event" else None,
-                "deadline_date": "2027-01-15", "verified_at": "2026-12-23T00:00:00Z", "registration_url": None}
-    live = {**incoming, "verified_at": live_verified}
+                "deadline_date": "2027-01-15", "verified_at": "2026-12-23T00:00:00Z", "registration_url": None, "skill_ids": []}
+    live = {**incoming, "verified_at": live_verified, "skill_ids": live_skills}
     provenance = {"opportunity_id": "club_current", "eligibility": {"decision": "human_approved"}}
     monkeypatch.setattr(prepare_instagram_review, "_current_opportunities", lambda *_: ([incoming], [provenance]))
     bundle = {"organizers": [organizer], "opportunities": [live]}
@@ -185,3 +186,32 @@ def test_unchanged_ongoing_listing_is_renewed_before_it_expires(tmp_path, monkey
         "https://github.com/owner/repo/actions/runs/1", datetime(2026, 12, 24, tzinfo=timezone.utc))
     assert [row["change"] for row in changes] == (["updated"] if renewed else [])
     assert bundle["opportunities"][0]["verified_at"] == (incoming if renewed else live)["verified_at"]
+
+
+def test_enabled_account_publishes_without_separate_verification(tmp_path, monkeypatch):
+    archive = tmp_path / "state.tar.gz"
+    with open_tar(archive, "w:gz"):
+        pass
+    monkeypatch.setattr("src.opportunities.triage.reprocess", lambda *_: None)
+    registry = tmp_path / "organizers.json"
+    registry.write_text(json.dumps([
+        {"organizer_id": key, "enabled": enabled, "last_verified_at": None, "profile_url": f"https://www.instagram.com/{key}/"}
+        for key, enabled in (("create_uoft", True), ("closed_club", False))]), encoding="utf-8")
+    monkeypatch.setattr(prepare_instagram_review, "ORGANIZERS_PATH", registry)
+    rows = [{"opportunity_id": f"{key}_{n}", "organizer_id": key, "kind": "event", "title": f"Workshop {n}",
+             "source_url": f"https://www.instagram.com/p/{key}{n}/", "source_post_id": f"{key}{n}",
+             "source_post_ids": [f"{key}{n}"], "start_date": f"2027-01-1{n}", "deadline_date": None,
+             "verified_at": f"2026-12-23T0{n}:00:00Z", "registration_url": None}
+            for key in ("create_uoft", "closed_club") for n in (1, 2)]
+    records = [{"opportunity_id": row["opportunity_id"], "eligibility": {"decision": "auto_candidate"}} for row in rows]
+    monkeypatch.setattr(prepare_instagram_review, "_current_opportunities", lambda *_: (rows, records))
+    bundle, evidence = {"organizers": [], "opportunities": []}, {"sources": []}
+    changes = prepare_instagram_review.merge_instagram_activities(
+        bundle, [], evidence, archive, tmp_path / "extracted",
+        "https://github.com/owner/repo/actions/runs/1", datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert [row["opportunity_id"] for row in bundle["opportunities"]] == ["create_uoft_1", "create_uoft_2"]
+    assert len(changes) == 2
+    assert [(row["organizer_id"], row["last_verified_at"]) for row in bundle["organizers"]] == [
+        ("create_uoft", "2026-12-23T01:00:00Z")]
+    organizer_sources = [row for row in evidence["sources"] if row["dataset"] == "organizers"]
+    assert [row["source_url"] for row in organizer_sources] == ["https://www.instagram.com/create_uoft/"]

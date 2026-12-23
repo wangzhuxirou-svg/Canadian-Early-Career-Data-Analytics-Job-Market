@@ -96,7 +96,9 @@ Each account starts with the latest page (12 posts by default). Eligible
 first-seen or changed posts fetch media details on demand. API-confirmed
 unchanged image posts reuse their local media. Poster images fetched from
 Meta CDN go through the existing OCR and review pipeline. A feed window
-without a known post or lookback boundary is reported as partial.
+without a known post or lookback boundary is reported as partial. Posts older
+than the lookback are re-read while their activity is still ahead, so a changed
+date or closed call is noticed.
 
 Snapshots, API observations, media, OCR results and review state are private
 under `data/opportunities/`. Historical snapshots remain readable for audit.
