@@ -6,7 +6,7 @@ import re
 import numpy as np
 from PIL import Image, ImageOps
 
-CONFIG = "exif_rgb_critical_fields_deskew_v8"
+CONFIG = "exif_rgb_critical_fields_deskew_v11"
 MONTH = r"(?:JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:TEMBER)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)"
 
 
@@ -61,12 +61,53 @@ def _overlap(a, b):
     return intersection / max(1, min((ar - ax) * (ab - ay), (br - bx) * (bb - by)))
 
 
+def verified_critical_rows(boxes, attempts):
+    """Accept field-specific evidence while retaining the original OCR scores."""
+    verified = []
+    for attempt in attempts:
+        if attempt["pass"] not in {"isolated_clock_word", "isolated_date_word"}:
+            continue
+        if len(attempt.get("field_readings", [])) < 2:
+            continue
+        for recovered in attempt["boxes"]:
+            if recovered not in boxes or not date_signature(recovered["text"]):
+                continue
+            date = date_signature(recovered["text"])
+            same_role = critical_row(recovered["text"])
+            year = set(re.findall(r"\b20\d{2}\b", recovered["text"]))
+            peers = [old for old in boxes if old is not recovered and _overlap(old, recovered) < 0.1
+                     and old["confidence"] >= 0.5 and date_signature(old["text"]) == date
+                     and critical_row(old["text"]) == same_role
+                     and (not year or not re.search(r"\b20\d{2}\b", old["text"]) or year == set(re.findall(r"\b20\d{2}\b", old["text"])))]
+            if not peers:
+                continue
+            if attempt["pass"] == "isolated_clock_word":
+                clock_pattern = r"(?<![\w:])((?:1[0-2]|[1-9]):[0-5]\d)\s*([AP]M)?\b"
+                target = re.search(clock_pattern, recovered["text"], re.I)
+                if not target or not target[2]:
+                    continue
+                compatible = []
+                conflict = False
+                for peer in peers:
+                    clocks = list(re.finditer(clock_pattern, peer["text"], re.I))
+                    if any(clock[1] != target[1] or (clock[2] and clock[2].upper() != target[2].upper()) for clock in clocks):
+                        conflict = True
+                    elif not re.search(r"[0-9ILOSB]{1,2}:[0-9ILOSB]{2}\s*[AP]M", peer["text"], re.I) or clocks:
+                        compatible.append(peer)
+                if conflict or not compatible:
+                    continue
+                verified.extend(compatible)
+            verified.append(recovered)
+    return verified
+
+
 def unresolved_critical_rows(boxes, attempts):
     original = attempts[0]["boxes"] if attempts else boxes
+    verified = verified_critical_rows(boxes, attempts)
     weak = [box for box in original if critical_date_row(box["text"]) and
             (box["confidence"] < 0.8 or date_signature(box["text"]) is None)]
-    return any(not any(_overlap(old, new) > 0.4 and critical_date_row(new["text"])
-                       and date_signature(new["text"]) and new["confidence"] >= 0.8
+    return any(not any(_overlap(old, new) > 0.4 and (critical_date_row(new["text"]) or new in verified)
+                       and date_signature(new["text"]) and (new["confidence"] >= 0.8 or new in verified)
                        for new in boxes) for old in weak)
 
 
@@ -207,6 +248,42 @@ def _reread_clock_word(image, box, reader, corroborating_boxes=()):
                        "field_readings": readings, "boxes": [corrected]}
 
 
+def _reread_date_word(image, box, reader):
+    """Read a visually isolated ambiguous ordinal without replacing its year."""
+    words = box["text"].split()
+    matches = [index for index, word in enumerate(words) if index and re.fullmatch(MONTH, words[index - 1], re.I)
+               and re.fullmatch(r"[0-9ILHOZSB]{1,2}(?:ST|ND|RD|TH)", word, re.I)
+               and not re.fullmatch(r"\d{1,2}(?:ST|ND|RD|TH)", word, re.I)]
+    if len(matches) != 1 or date_signature(box["text"]):
+        return None
+    left, top, right, bottom = map(int, _bounds(box))
+    gray = np.asarray(ImageOps.grayscale(image.crop((left, top, right, bottom))))
+    columns = np.flatnonzero((gray < 100).any(axis=0))
+    if not len(columns):
+        return None
+    groups = np.split(columns, np.where(np.diff(columns) > max(4, round(0.075 * gray.shape[0])))[0] + 1)
+    groups = [group for group in groups if group[-1] - group[0] + 1 > max(2, 0.04 * gray.shape[0])]
+    if len(groups) != len(words):
+        return None
+    index = matches[0]
+    word = groups[index]
+    readings = []
+    for pad in (2, 4, 6):
+        region = (max(0, left + int(word[0]) - pad), max(0, top - 4),
+                  min(image.width, left + int(word[-1]) + pad + 1), min(image.height, bottom + 4))
+        crop = ImageOps.grayscale(image.crop(region))
+        for scale in (2, 3):
+            pixels = crop.resize((crop.width * scale, crop.height * scale))
+            for _, text, confidence in reader.recognize(np.asarray(pixels), allowlist="0123456789STNDRH", detail=1):
+                readings.append({"text": str(text), "confidence": float(confidence), "crop": region})
+    votes = [item["text"].upper() for item in readings if item["confidence"] >= 0.8
+             and re.fullmatch(r"(?:[1-9]|[12]\d|3[01])(?:ST|ND|RD|TH)", item["text"], re.I)]
+    if len(votes) < 2 or len(set(votes)) != 1:
+        return None
+    replacement = {**box, "text": box["text"].replace(words[index], votes[0], 1)}
+    return replacement, {"pass": "isolated_date_word", "crop": region, "field_readings": readings, "boxes": [replacement]}
+
+
 def _reread_critical_box(image, box, reader):
     """Read the detected line directly at native resolution and enlarged scale."""
     if not hasattr(reader, "recognize"):
@@ -282,6 +359,8 @@ def improve_boxes(image, boxes, reader):
         selected = list(boxes)
         for old in weak:
             recovered = _reread_critical_box(image, old, reader)
+            if recovered is None:
+                recovered = _reread_date_word(image, old, reader)
             if recovered is None:
                 recovered = _reread_clock_word(image, old, reader, boxes)
             if recovered:

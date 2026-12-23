@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 from src.opportunities.drafts import atomic_json
-from src.opportunities.ocr_quality import CONFIG, critical_date_row, date_signature, improve_boxes, unresolved_critical_rows
+from src.opportunities.ocr_quality import CONFIG, critical_date_row, date_signature, improve_boxes, unresolved_critical_rows, verified_critical_rows
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -160,9 +160,11 @@ def _image_result(
             if str(text).strip()
         ]
         unresolved_critical = False
+        verified = []
         if preprocessing_config in {CONFIG, PREPROCESSING_CONFIG}:
             boxes, attempts = improve_boxes(image, boxes, reader)
             unresolved_critical = unresolved_critical_rows(boxes, attempts)
+            verified = verified_critical_rows(boxes, attempts)
             attempts_dir = cache_dir / "attempts"
             attempts_dir.mkdir(parents=True, exist_ok=True)
             (attempts_dir / f"{cache_key}.json").write_text(json.dumps({
@@ -177,7 +179,7 @@ def _image_result(
             mean_confidence = sum(box["confidence"] for box in boxes) / len(boxes)
             weak_critical = any(critical_date_row(box["text"]) and
                                 (box["confidence"] < 0.8 or date_signature(box["text"]) is None)
-                                for box in boxes)
+                                and box not in verified for box in boxes)
             status = (
                 "low_confidence"
                 if mean_confidence < LOW_CONFIDENCE_MEAN_THRESHOLD or weak_critical or unresolved_critical

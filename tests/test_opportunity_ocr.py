@@ -386,3 +386,50 @@ def test_verified_clock_from_low_confidence_image_is_available_for_review(tmp_pa
     raw["media"] = [{"type": "image", "position": 1, "download_status": "downloaded", "sha256": result["image_hash"]}]
     draft = build_draft(raw, tmp_path / "ocr")
     assert draft["opportunity"]["deadline_at"] == "2026-11-18T04:59:00Z"
+
+
+def test_corroborated_field_verification_resolves_weak_rows_without_changing_scores():
+    from src.opportunities.ocr_quality import verified_critical_rows, unresolved_critical_rows
+
+    def box(text, confidence, y):
+        return {"text": text, "confidence": confidence,
+                "polygon": [{"x": x, "y": z} for x, z in ((0, y), (100, y), (100, y+10), (0, y+10))]}
+
+    original = box("RSVP by November 17th @LL:S9pm", .59, 0)
+    peer = box("RSVP by November 17th 11:59", .71, 20)
+    fixed = {**original, "text": "RSVP by November 17th @11:59PM"}
+    attempts = [{"pass": "original", "boxes": [original, peer]},
+                {"pass": "isolated_clock_word", "boxes": [fixed],
+                 "field_readings": [{"text": "11:59pm", "confidence": .7}, {"text": "11:59pm", "confidence": .8}]}]
+    assert verified_critical_rows([fixed, peer], attempts) == [peer, fixed]
+    assert not unresolved_critical_rows([fixed, peer], attempts)
+    assert fixed["confidence"] == .59 and peer["confidence"] == .71
+    conflict = {**peer, "text": "RSVP by November 17th 11:59AM"}
+    assert not verified_critical_rows([fixed, conflict], attempts)
+    assert unresolved_critical_rows([fixed, conflict], attempts)
+
+
+def test_isolated_ordinal_recovery_preserves_year_and_requires_matching_date():
+    from PIL import Image, ImageDraw
+    from src.opportunities.ocr_quality import _reread_date_word, verified_critical_rows, unresolved_critical_rows
+
+    image = Image.new("RGB", (150, 40), "white")
+    draw = ImageDraw.Draw(image)
+    for left in (8, 60, 110):
+        draw.rectangle((left, 8, left + 20, 30), fill="black")
+    box = {"text": "NOVEMBER I8TH 2026", "confidence": .65,
+           "polygon": [{"x": x, "y": y} for x, y in ((0, 0), (150, 0), (150, 40), (0, 40))]}
+
+    class Reader:
+        def recognize(self, *args, **kwargs):
+            return [(None, "18TH", .92)]
+
+    fixed, audit = _reread_date_word(image, box, Reader())
+    assert fixed["text"] == "NOVEMBER 18TH 2026"
+    assert fixed["confidence"] == box["confidence"]
+    assert not verified_critical_rows([fixed], [audit])
+    peer = {"text": "November 18th", "confidence": .51,
+            "polygon": [{"x": x, "y": y} for x, y in ((0, 60), (150, 60), (150, 100), (0, 100))]}
+    assert verified_critical_rows([fixed, peer], [audit]) == [fixed]
+    assert not unresolved_critical_rows([fixed, peer], [{"pass": "original", "boxes": [box, peer]}, audit])
+    assert not verified_critical_rows([fixed, {**peer, "text": "November 18th 2027"}], [audit])
