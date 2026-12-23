@@ -161,8 +161,8 @@ def test_toronto_schedule_respects_dst_and_does_not_duplicate_slots():
     before_spring_forward = datetime.fromisoformat("2026-03-08T01:30:00-05:00")
     slots = next_schedule_slots(before_spring_forward, count=2)
 
-    assert slots[0].isoformat() == "2026-03-08T20:00:00-04:00"
-    assert slots[1].isoformat() == "2026-03-09T20:00:00-04:00"
+    assert slots[0].isoformat() == "2026-03-08T08:00:00-04:00"
+    assert slots[1].isoformat() == "2026-03-08T12:00:00-04:00"
 
 
 def test_schedule_slot_claim_is_idempotent_and_current_time_based(tmp_path):
@@ -179,7 +179,8 @@ def test_schedule_slot_claim_is_idempotent_and_current_time_based(tmp_path):
 
 @pytest.mark.parametrize(("now", "expected"), [
     ("2026-12-22T02:34:00-05:00", "2026-12-21T20:00:00-05:00"),
-    ("2026-12-22T19:59:00-05:00", "2026-12-21T20:00:00-05:00"),
+    ("2026-12-22T07:59:00-05:00", "2026-12-21T20:00:00-05:00"),
+    ("2026-12-22T15:59:00-05:00", "2026-12-22T12:00:00-05:00"),
     ("2026-12-22T20:00:00-05:00", "2026-12-22T20:00:00-05:00"),
     ("2026-03-08T04:26:00-04:00", "2026-03-07T20:00:00-05:00"),
     ("2027-01-01T01:00:00-05:00", "2026-12-31T20:00:00-05:00"),

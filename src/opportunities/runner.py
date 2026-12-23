@@ -13,7 +13,7 @@ from src.opportunities.state import OpportunityState, RunLockedError
 ROOT = Path(__file__).resolve().parents[2]
 ORGANIZERS_PATH = ROOT / "resources" / "organizers.json"
 API_ACCOUNTS_PATH = ROOT / "resources" / "instagram_api_accounts.json"
-DEFAULT_SLOTS = ("20:00",)
+DEFAULT_SLOTS = ("08:00", "12:00", "16:00", "20:00")
 LOCAL_TIMEZONE = "America/Toronto"
 STALE_AFTER = timedelta(hours=24)
 

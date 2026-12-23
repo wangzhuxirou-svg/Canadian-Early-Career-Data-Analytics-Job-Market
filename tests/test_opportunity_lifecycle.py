@@ -100,7 +100,7 @@ def test_coverage_retains_success_after_later_partial_and_counts_checks(tmp_path
     assert report["accounts"][0]["stale"] is False
     assert report["successful_account_checks_last_24h"] == 2
     assert report["accounts_with_success_last_24h"] == 1
-    assert report["daily_account_target"] == 1
+    assert report["daily_account_target"] == 4
 
 
 @pytest.mark.parametrize("status, expected", [("complete", 0), ("partial", 1), ("failed", 2)])
