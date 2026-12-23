@@ -562,13 +562,36 @@ def test_d7_rejects_incorrect_statistics_with_valid_checksums(d7_candidate, case
         validate_package(d7_candidate)
 
 
-def test_same_named_poster_sessions_on_distinct_dates_are_valid():
+def _poster_sessions(*starts):
+    first = read_json(FIXTURES / "valid_bundle.json")["opportunities"][0]
+    return [{**first, "opportunity_id": f"club_session_{number}", "title": "Kickoff Seminars",
+             "start_date": start[:10], "start_at": start, "end_date": None, "end_at": None,
+             "date_precision": "datetime", "start_precision": "datetime"}
+            for number, start in enumerate(starts)]
+
+
+def test_same_named_poster_sessions_get_titles_the_website_accepts():
+    from src.export_bundle import _separate_session_titles, session_name
+
+    sessions = _poster_sessions("2027-01-07T19:30:00Z", "2027-01-12T18:30:00Z", "2027-01-13T18:30:00Z")
     bundle = read_json(FIXTURES / "valid_bundle.json")
-    first = bundle["opportunities"][0]
-    first["opportunity_id"] = "club_session_physical_1"
-    second = {**first, "opportunity_id": "club_session_physical_2", "start_date": "2026-11-12", "start_date_text": "November 12"}
-    bundle["opportunities"].append(second)
-    validate_bundle(bundle)
-    second["start_date"] = first["start_date"]
+    bundle["opportunities"] = sessions
+    # The website refuses the whole release here, so the package must be refused too.
     with pytest.raises(BundleValidationError, match="multiple opportunities"):
         validate_bundle(bundle)
+    _separate_session_titles(sessions)
+    assert [item["title"] for item in sessions] == [
+        "Kickoff Seminars — Jan 7", "Kickoff Seminars — Jan 12", "Kickoff Seminars — Jan 13"]
+    assert {session_name(item["title"]) for item in sessions} == {"kickoff seminars"}
+    validate_bundle(bundle)
+
+
+def test_session_titles_use_toronto_time_within_a_day_and_leave_single_sessions_alone():
+    from src.export_bundle import _separate_session_titles
+
+    same_day = _poster_sessions("2027-01-07T15:00:00Z", "2027-01-07T19:30:00Z")
+    _separate_session_titles(same_day)
+    assert [item["title"] for item in same_day] == ["Kickoff Seminars — Jan 7, 10:00", "Kickoff Seminars — Jan 7, 14:30"]
+    single = _poster_sessions("2027-01-07T15:00:00Z")
+    _separate_session_titles(single)
+    assert single[0]["title"] == "Kickoff Seminars"

@@ -23,6 +23,7 @@ from src.export_bundle import (
     _public_source_url,
     _validate_release_evidence,
     _write_package_files,
+    session_name,
     validate_package,
 )
 from src.opportunities.temporal import expiration_reason
@@ -141,7 +142,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                       and key.startswith("club_session_") and (row["title"] != incoming["title"] or row.get("start_date") != incoming.get("start_date")))
              and not (row["source_url"] == url and row["kind"] != incoming["kind"] and (key.startswith("club_session_") or other_id.startswith("club_session_"))))
             or (row["organizer_id"] == incoming["organizer_id"]
-                and row["title"].strip().casefold() == incoming["title"].strip().casefold()
+                and session_name(row["title"]) == session_name(incoming["title"])
                 and _activity_date(row) == opportunity_date)
         ) for other_id, row in existing.items()):
             continue
