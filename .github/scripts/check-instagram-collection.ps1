@@ -6,7 +6,8 @@ $api = "https://api.github.com/repos/$repository/actions"
 $workflow = 'collect-instagram.yml'
 $toronto = [TimeZoneInfo]::FindSystemTimeZoneById('Eastern Standard Time')
 $now = [TimeZoneInfo]::ConvertTime([DateTimeOffset]::UtcNow, $toronto)
-$start = [TimeZoneInfo]::ConvertTimeToUtc($now.Date, $toronto).ToString('yyyy-MM-ddTHH:mm:ssZ')
+# Runs created before 20:00 can only serve the previous day's slot.
+$start = [TimeZoneInfo]::ConvertTimeToUtc($now.Date.AddHours(20), $toronto).ToString('yyyy-MM-ddTHH:mm:ssZ')
 $created = [Uri]::EscapeDataString(">=$start")
 $runs = (Invoke-RestMethod "$api/workflows/$workflow/runs?branch=main&created=$created&per_page=100").workflow_runs
 
