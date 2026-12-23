@@ -438,6 +438,14 @@ MARKET_SKILLS_KEYWORDS = {
     'java': ['java'],
     'javascript': ['javascript', 'ecmascript'],
     'typescript': ['typescript'],
+    'sql': [*TECHNICAL_SKILLS_KEYWORDS['sql'], 'mysql', 'postgresql', 'postgres'],
+    'gcp': [*TECHNICAL_SKILLS_KEYWORDS['gcp'], 'google cloud'],
+    'powerpoint': ['powerpoint'],
+    'jira': ['jira'],
+    'etl': ['etl', 'elt'],
+    'airflow': ['airflow'],
+    'dbt': ['dbt'],
+    'bigquery': ['bigquery'],
     'react': ['reactjs', 'react js', 'react native', 'javascript react', 'typescript react', 'react typescript',
               'react javascript', 'react angular', 'angular react', 'react vue', 'react node', 'react redux'],
     'node_js': ['node.js', 'nodejs'],
@@ -577,14 +585,14 @@ NUMBER_WORDS = {
 }
 
 EXPERIENCE_YEARS_PATTERN = (
-    r'\b(?:(?:a\s+)?minimum\s+of\s+|at\s+least\s+)?'
-    r'(?P<min_years>\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)'
+    r'(?<![\d.])\b(?:(?:a\s+)?minimum\s+of\s+|at\s+least\s+)?'
+    r'(?P<min_years>\d+(?:\.\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten)'
     r'(?:\s*(?:-|–|—|to)\s*'
-    r'(?P<max_years>\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten))?'
+    r'(?P<max_years>\d+(?:\.\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten))?'
     r'\s*\+?\s*(?:years?|yrs?)\b'
     r'(?:\s*(?:of\s+)?'
     r'(?:relevant\s+|professional\s+|work\s+|industry\s+|related\s+)?'
-    r'experience\b|\s+(?:as|in)\b)'
+    r'experience\b|\s+(?:as|in)\b(?!\s+(?:college|university|school|business)\b))'
 )
 
 NO_EXPERIENCE_PATTERN = (

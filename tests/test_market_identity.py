@@ -17,7 +17,7 @@ from src.clean import clean_locations
 from src.export_bundle import (
     _candidate_digest, _verify_checksums, build_package, publish_package, validate_package,
 )
-from src.market_identity import market_area, merge_postings, outside_canada, posting_id
+from src.market_identity import clean_employer, past_season, market_area, merge_postings, outside_canada, posting_id
 
 FIXTURE = Path(__file__).resolve().parents[1] / "contracts/fixtures/valid_bundle.json"
 URL = "https://release-gate-fixture.utoronto.ca/"
@@ -339,3 +339,27 @@ def test_jobs_known_only_from_raw_batches_are_corrected_too(tmp_path, monkeypatc
     assert [row["job_title"] for row in bundle["market_jobs"]] == ["Junior Data Analyst"]
     assert bundle["market_jobs"][0]["market_area"] == "toronto_gta"
     assert [row["reason"] for row in report["outside_sample_removed"]] == ["career_level"]
+
+
+def test_identical_texts_join_across_employer_names_but_sister_postings_do_not():
+    words = [f"word{number}" for number in range(200)]
+    text, sister, short = " ".join(words), " ".join(words[:190] + [f"other{n}" for n in range(10)]), "Same short text"
+    names = {"bank": ("Bank of Montreal", text), "agency": ("Randstad Canada", text), "sister": ("Bank of Montreal", sister),
+             "short": ("One", short), "short_copy": ("Two", short)}
+    rows = {name: job(name[:4] + str(n), "one", employer_name=employer, posted_date="2026-11-01", job_title=f"Data Analyst {name}")
+            for n, (name, (employer, _)) in enumerate(names.items())}
+    details = {row["source_job_id"]: ("Toronto", names[name][1]) for name, row in rows.items()}
+
+    merged, represented_by = merge_postings(list(rows.values()), [], details)
+
+    assert len(merged) == 4
+    assert represented_by[rows["bank"]["source_job_id"]] == represented_by[rows["agency"]["source_job_id"]]
+
+
+def test_past_seasons_and_page_text_are_recognized():
+    assert past_season("Data Analyst Intern - SUMMER 2025", "2026-11-20")
+    assert not past_season("Data Analyst Intern - Fall 2026 / Winter 2027", "2026-11-20")
+    assert not past_season("Data Analyst 2025", "2026-11-20")
+    assert clean_employer("UMC Inc.   This link will open in a new window") == "UMC Inc."
+    assert clean_employer("Posting Date:03/ 12/2026") is None
+    assert clean_employer("Kiewit") == "Kiewit"

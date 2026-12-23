@@ -19,7 +19,7 @@ from src.feature_engineering import classify_one_career_level, classify_role_tit
 from src.formal_collection import export_completed_round
 from src.history import CollectionHistory
 from src.market_export import MARKET_AREA_IDS, _skill_catalog
-from src.market_identity import market_area, merge_postings, outside_canada
+from src.market_identity import clean_employer, market_area, merge_postings, outside_canada, past_season
 from src.opportunities.temporal import expiration_reason
 from src.review_market_changes import _duplicates
 
@@ -70,6 +70,8 @@ def _outside_sample(job: dict, descriptions: dict) -> str | None:
     description = descriptions.get(job["source_job_id"])
     if outside_canada(job["job_title"], description):
         return "outside_canada"
+    if past_season(job["job_title"], job.get("posted_date")):
+        return "past_season"
     if description is None:  # The level cannot be checked again without the description.
         return None
     if classify_role_title_details(job["job_title"])[0] not in CORE_ROLE_FAMILIES:
@@ -87,6 +89,10 @@ def _correct_published(jobs: list[dict], locations: dict, descriptions: dict) ->
             area = MARKET_AREA_IDS[market_area(*locations[job["source_job_id"]]).lower()]
             areas_corrected += area != job["market_area"]
             job["market_area"] = area
+        employer = clean_employer(job["employer_name"])
+        if employer != job["employer_name"]:
+            classes_corrected += 1
+            job["employer_name"] = employer
         description = descriptions.get(job["source_job_id"])
         if description is None:
             continue
@@ -236,7 +242,7 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         ],
         "outside_sample_removed": [
             {"title": row["job_title"], "employer": row["employer_name"], "reason": rejected[row["job_key"]]}
-            for row in published if rejected.get(row["job_key"]) in {"role", "career_level"}
+            for row in published if rejected.get(row["job_key"]) in {"role", "career_level", "past_season"}
         ],
         "duplicate_urls_removed": duplicate_urls,
         "possible_duplicate_groups": _duplicates({row["job_key"]: row for row in bundle["market_jobs"]}),

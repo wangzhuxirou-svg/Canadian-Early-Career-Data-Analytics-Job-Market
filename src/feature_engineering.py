@@ -213,6 +213,10 @@ def skill_matching_text(value: str) -> str:
     return normalized_matching_text(text)
 
 
+# A capital R standing alone is the language; "R&D" and initials such as "R." are not.
+STANDALONE_R = re.compile(r"(?<![\w&.'’\-])R(?![\w'’&]|\s*&|\s*[-–]\s*\d|\.\s?[A-Z])")
+
+
 def extract_skills(job_description: str, keywords_dictionary: dict[str, list[str]]) -> list[str]:
     '''Extract skills from job description.'''
     normalized_description = skill_matching_text(job_description)
@@ -220,6 +224,8 @@ def extract_skills(job_description: str, keywords_dictionary: dict[str, list[str
     for skill, keywords in keywords_dictionary.items():
         if any(contain_keyword(normalized_description, skill_matching_text(keyword)) for keyword in keywords):
             skills_found.append(skill)
+    if 'r' in keywords_dictionary and 'r' not in skills_found and STANDALONE_R.search(str(job_description)):
+        skills_found.append('r')
     return skills_found
 
 
@@ -245,7 +251,7 @@ def extract_experience_years(job_description: str):
     matches = EXPERIENCE_YEARS_REGEX.finditer(description)
 
     def to_years(value: str) -> int:
-        return int(value) if value.isdigit() else NUMBER_WORDS[value.lower()]
+        return int(float(value)) if value[0].isdigit() else NUMBER_WORDS[value.lower()]
 
     minimum_years_found = [
         to_years(match.group('min_years'))

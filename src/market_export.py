@@ -14,6 +14,7 @@ from config.settings import (
     SOFT_SKILL_KEYWORDS,
     MARKET_SKILLS_KEYWORDS,
 )
+from src.market_identity import clean_employer
 
 
 MARKET_AREA_IDS = {
@@ -143,7 +144,7 @@ def to_market_job(record: dict) -> dict:
         'source': source,
         'source_job_id': source_job_id,
         'job_title': job_title,
-        'employer_name': record.get('employer_name'),
+        'employer_name': clean_employer(record.get('employer_name')),
         'source_url': record.get('source_url') or record.get('job_apply_link'),
         'role_id': role_id,
         'role_subtype': role_subtype,
@@ -268,6 +269,10 @@ def _skill_catalog(
         'aws': 'AWS',
         'bi': 'BI',
         'gcp': 'Google Cloud Platform',
+        'powerpoint': 'PowerPoint',
+        'etl': 'ETL',
+        'dbt': 'dbt',
+        'bigquery': 'BigQuery',
         'r': 'R',
         'sql': 'SQL',
         'power_bi': 'Power BI',

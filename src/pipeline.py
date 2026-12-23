@@ -22,7 +22,7 @@ from src.market_export import (
     export_market_history,
     publish_staged_market_outputs,
 )
-from src.market_identity import outside_canada
+from src.market_identity import outside_canada, past_season
 from src.review import build_review_queue
 from src.validate import calculate_feature_coverage
 
@@ -57,6 +57,7 @@ def _select_analysis_jobs(df: pd.DataFrame) -> pd.DataFrame:
         & country.isin(['CA', 'CAN', 'CANADA'])
         & df['location_status'].ne('invalid')
         & ~pd.Series(map(outside_canada, df['job_title'], df['job_description']), index=df.index, dtype=bool)
+        & ~pd.Series(map(past_season, df['job_title'], df['job_posted_at_datetime_utc'].astype('string')), index=df.index, dtype=bool)
     ).fillna(False)
     return df.loc[eligible].copy()
 
