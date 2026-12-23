@@ -1,4 +1,7 @@
+import subprocess
+import sys
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -306,3 +309,39 @@ def test_runner_stops_all_accounts_after_access_restriction(tmp_path):
     assert result["status"] == "partial"
     assert result["results"][0]["status"] == "blocked"
     assert len(state.report()["accounts"]) == 1
+
+
+def test_killed_run_is_recovered_and_its_slot_resumes_finished_accounts(tmp_path):
+    path = tmp_path / "state.sqlite3"
+    child = """
+import os, sys
+from pathlib import Path
+from src.opportunities.runner import claim_current_slot, run_account_checks
+from src.opportunities.state import OpportunityState
+
+def check(account):
+    if account["organizer_id"] == "second":
+        os._exit(9)
+    return {"status": "success", "coverage_status": "complete"}
+
+state = OpportunityState(Path(sys.argv[1]))
+claim_current_slot(state)
+run_account_checks(check, [{"organizer_id": "first"}, {"organizer_id": "second"}], state=state)
+"""
+    root = Path(__file__).resolve().parents[1]
+    assert subprocess.run([sys.executable, "-c", child, str(path)], cwd=root).returncode == 9
+
+    state = OpportunityState(path)
+    checker = lambda _: {"status": "success", "coverage_status": "complete"}
+    assert run_account_checks(checker, [{"organizer_id": "x"}], state=state)["status"] == "failed"
+    assert claim_current_slot(state, retry_failed=True) is None
+
+    # The same command the workflow runs, and safe to repeat when nothing is open.
+    command = [sys.executable, "-m", "src.opportunities", "recover-interrupted", "--state-db", str(path)]
+    assert "Recovered" in subprocess.run(command, cwd=root, capture_output=True, text=True, check=True).stdout
+    assert "No interrupted run" in subprocess.run(command, cwd=root, capture_output=True, text=True, check=True).stdout
+    slot = claim_current_slot(state, retry_failed=True)
+    assert slot is not None
+    assert [(item["organizer_id"], item["status"]) for item in state.slot_account_checks(slot[0])] == [
+        ("first", "success"), ("second", "failed")]
+    assert run_account_checks(checker, [{"organizer_id": "x"}], state=state)["status"] == "complete"

@@ -157,6 +157,8 @@ jobs:
           aws s3 cp "s3://$BUCKET/state/opportunities.tar.gz" "$RUNNER_TEMP/opportunities.tar.gz" --only-show-errors
           tar -xzf "$RUNNER_TEMP/opportunities.tar.gz"
           python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=ro", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
+          # The claim above proves no other run is using this state.
+          python -m src.opportunities recover-interrupted
 
           args=(--accounts ds3_utsc)
           if [[ "$FULL_COLLECT" == true ]]; then
@@ -187,6 +189,9 @@ jobs:
                 "- Full coverage: \(.completed_accounts)/\(.expected_accounts) accounts"
               else empty end),
               "- Account checks this run: \(.results | length)",
+              (if (.ocr_upgrades_deferred // 0) > 0 then
+                "- Older posts still waiting for the new OCR version: \(.ocr_upgrades_deferred)"
+              else empty end),
               ((.prior_checks // []) | group_by(.organizer_id)[] | last | incomplete |
                 "- Previous: \(.organizer_id) — \(.status) — \(safe_reason)"),
               (.results[] | incomplete |
