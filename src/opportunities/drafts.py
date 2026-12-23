@@ -59,6 +59,9 @@ def track_source(data_dir: Path, post: dict, revision: int | None = None) -> dic
     return record
 
 
+TAG_FIELDS = ("skill_ids", "activity_type_ids", "topic_ids")
+
+
 def store_draft(data_dir: Path, post: dict, draft: dict | None, version: dict,
                 reason: str | None = None) -> str:
     path = data_dir / "drafts" / f"{post['source_post_id']}.json"
@@ -75,7 +78,21 @@ def store_draft(data_dir: Path, post: dict, draft: dict | None, version: dict,
             for key in ("verified_at", "content_revision", "change_pending", "review_status"):
                 value["opportunity"].pop(key, None)
             return value
-        if comparable(previous) == comparable(draft):
+        def without_tags(value):
+            value = comparable(value)
+            value.pop("classification_reasons", None)
+            for key in TAG_FIELDS:
+                value["opportunity"].pop(key, None)
+            value["evidence"] = [item for item in value["evidence"] if item["field"] not in TAG_FIELDS]
+            return value
+        same = comparable(previous) == comparable(draft)
+        if same or without_tags(previous) == without_tags(draft):
+            if not same:
+                # Search tags are not reviewed facts, so correcting them keeps the revision and its approval.
+                retagged = copy.deepcopy(draft)
+                for key in ("verified_at", "content_revision", "change_pending", "review_status"):
+                    retagged["opportunity"][key] = previous["opportunity"][key]
+                atomic_json(path, retagged)
             metadata.update(ready=not bool(draft.get("exclusion_reason")), reason=draft.get("exclusion_reason"))
             atomic_json(data_dir / "draft_versions" / path.name, metadata)
             return "existing_draft_preserved"

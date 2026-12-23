@@ -97,6 +97,12 @@ def _contains_any(text: str, terms: tuple[str, ...]) -> bool:
     return any(term in lowered for term in terms)
 
 
+def _contains_word(text: str, terms: tuple[str, ...]) -> bool:
+    """Match whole words, so that "digital" is not Git and "designed" is not design."""
+    lowered = " ".join(text.casefold().split())
+    return any(re.search(rf"(?<!\w){re.escape(term.strip())}(?:s|ship|ial)?(?!\w)", lowered) for term in terms)
+
+
 def _source_parts(raw_post: dict, ocr_dir: Path) -> list[dict]:
     parts = []
     caption = raw_post.get("caption_raw")
@@ -670,12 +676,12 @@ def _url_candidates(parts: list[dict]) -> list[tuple[str, dict, str]]:
     return candidates
 
 
-def _classified_values(parts: list[dict], rules: dict[str, tuple[str, ...]]):
+def _classified_values(parts: list[dict], rules: dict[str, tuple[str, ...]], matches=_contains_any):
     results = {}
     for value, keywords in rules.items():
         hits = []
         for part in parts:
-            if _contains_any(part["text"], keywords):
+            if matches(part["text"], keywords):
                 hits.append({
                     "field": "",
                     "candidate_value": value,
@@ -696,7 +702,7 @@ def _skills(parts: list[dict]) -> dict[str, list[dict]]:
             matching_lines = [
                 line.strip()
                 for line in part["text"].splitlines()
-                if _contains_any(line, tuple(keywords))
+                if _contains_word(line, tuple(keywords))
             ]
             if matching_lines:
                 results[skill_id] = [{
@@ -987,7 +993,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             "rule_id": f"activity.{activity_id}.keyword",
         } for item in hits)
 
-    topic_values = _classified_values(parts, TOPIC_RULES)
+    topic_values = _classified_values(parts, TOPIC_RULES, _contains_word)
     topic_ids = sorted(topic_values)
     for topic_id, hits in topic_values.items():
         evidence.extend({

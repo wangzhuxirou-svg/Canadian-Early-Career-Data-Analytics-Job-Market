@@ -446,6 +446,19 @@ def _validate_date_order(opportunity: dict) -> None:
             raise ValueError("Updated opportunity end must not precede its start.")
 
 
+def _verified_when_reread(opportunity: dict, source_dir: Path) -> str:
+    """Advance the check time when every source post was read again, unchanged."""
+    read_at = []
+    for post_id in opportunity.get("source_post_ids") or [opportunity["source_post_id"]]:
+        path = source_dir / f"{post_id}.json"
+        fetched = _load_json(path).get("last_fetched_at") if path.is_file() else None
+        if not fetched:
+            return opportunity["verified_at"]
+        read_at.append(fetched)
+    return max(opportunity["verified_at"], min(read_at),
+               key=lambda value: datetime.fromisoformat(value.replace("Z", "+00:00")))
+
+
 def effective_approved_opportunity(draft: dict, data_dir: Path | None = None) -> dict | None:
     """D7 handoff: return only the current, explicitly approved effective record."""
     opportunity = draft["opportunity"]
@@ -467,6 +480,9 @@ def effective_approved_opportunity(draft: dict, data_dir: Path | None = None) ->
     # Validate the actual effective record even when a ledger was edited manually.
     updated = {**opportunity, **ledger["field_overrides"], "review_status": "approved",
                "change_pending": False, "verified_at": ledger["updated_at"]}
+    if updated.get("deadline_date"):
+        # Without a deadline, only a person can confirm that a call is still open.
+        updated["verified_at"] = _verified_when_reread(updated, source_dir)
     _validator("opportunity").validate(updated)
     _validate_date_order(updated)
     organizers = {item["organizer_id"] for item in _load_json(ORGANIZERS_PATH)}
@@ -502,6 +518,7 @@ def effective_publishable_opportunity(draft: dict, data_dir: Path | None = None,
         return {"opportunity": approved, "eligibility": {**decision, "decision": "human_approved", "reasons": ["current_human_approval"]}}
     if decision["decision"] == "auto_candidate":
         opportunity = candidate_projection(draft)
+        opportunity["verified_at"] = _verified_when_reread(opportunity, source_dir)
         _validator("opportunity").validate(opportunity)
         return {"opportunity": opportunity, "eligibility": decision}
     return None

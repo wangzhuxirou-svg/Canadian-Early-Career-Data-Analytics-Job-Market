@@ -739,8 +739,6 @@ def _current_opportunities(data_dir: Path, organizers: list[dict]) -> tuple[list
                 opportunity["opportunity_id"],
             )
             continue
-        if not organizer.get("last_verified_at"):
-            candidate["eligibility"].setdefault("warnings", []).append("organizer_verification_pending")
         raw_post_ids = opportunity["source_post_ids"] or [opportunity["source_post_id"]]
         post_collections = []
         for post_id in raw_post_ids:

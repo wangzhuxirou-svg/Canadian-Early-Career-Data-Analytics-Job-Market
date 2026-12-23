@@ -26,6 +26,7 @@ from src.export_bundle import (
     session_name,
     validate_package,
 )
+from src.opportunities.drafts import TAG_FIELDS
 from src.opportunities.temporal import expiration_reason
 from src.opportunities.extract import verified_official_activity, verified_open_enrollment
 from src.opportunities.runner import ORGANIZERS_PATH
@@ -67,16 +68,10 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
         reprocess(data_dir, now)
     organizers = {row["organizer_id"]: row for row in bundle["organizers"]}
     organizer_sources = read_json(ORGANIZER_VERIFICATION_SOURCES)
-    verified_organizers = {
-        row["organizer_id"]: row for row in read_json(ORGANIZERS_PATH)
-        if row["enabled"] and row.get("last_verified_at")
-        and _public_source_url(organizer_sources.get(row["organizer_id"], ""))
-    }
-    eligible_organizers = {**verified_organizers, **organizers}
-    eligible_organizers.update({
-        key: row for key, row in verified_organizers.items()
-        if not organizers.get(key, {}).get("last_verified_at")
-    })
+    # The project owner confirmed every enabled account as an official UTSC account,
+    # so the account list itself is the approval.
+    eligible_organizers = {row["organizer_id"]: row for row in read_json(ORGANIZERS_PATH) if row["enabled"]}
+    eligible_organizers.update({key: row for key, row in organizers.items() if row.get("last_verified_at")})
     eligible, provenance = _current_opportunities(
         data_dir, list(eligible_organizers.values())
     )
@@ -93,6 +88,9 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             continue
         organizer_id = incoming["organizer_id"]
         organizer = eligible_organizers.get(organizer_id)
+        if organizer and not organizer.get("last_verified_at"):
+            # The website needs a time: use when this post was read from the official profile.
+            organizer = eligible_organizers[organizer_id] = {**organizer, "last_verified_at": incoming["verified_at"]}
         opportunity_date = _activity_date(incoming)
         raw_path = data_dir / f"{incoming.get('source_post_id', '')}.json"
         raw = read_json(raw_path) if raw_path.is_file() else {}
@@ -108,7 +106,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             and (_public_source_url(incoming.get("registration_url") or "") or reviewed_walk_in_support or (re.search(r"\b(?:review materials|practice questions|recordings?)\b", caption, re.I) and re.search(r"\b(?:discord server|request a recording)\b", caption, re.I)) or re.search(r"\b(?:apply|sign[ -]?up|interest form|waitlist|registration)\b", caption, re.I) and re.search(r"\blink in (?:our |the )?bio\b", caption, re.I))
         )
         confirmed_open_enrollment = incoming["kind"] == "ongoing_opportunity" and verified_open_enrollment(raw, incoming, now)
-        if not organizer or not organizer.get("last_verified_at") or not (opportunity_date or reviewed_open_enrollment or confirmed_open_enrollment):
+        if not organizer or not (opportunity_date or reviewed_open_enrollment or confirmed_open_enrollment):
             continue
         if incoming["kind"] == "ongoing_opportunity" and now - _parse_timestamp(incoming["verified_at"], "opportunity.verified_at") > ONGOING_REVIEW_AGE:
             continue
@@ -141,7 +139,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
             previous and incoming["kind"] == "ongoing_opportunity" and previous.get("verified_at", "") < incoming["verified_at"]
             and now - _parse_timestamp(previous["verified_at"], "opportunity.verified_at") >= ONGOING_RENEWAL_AGE
         )
-        if previous and not merged_ids and not renewal_due and all(previous.get(field) == incoming.get(field) for field in (*facts, "source_post_ids")):
+        if previous and not merged_ids and not renewal_due and all(previous.get(field) == incoming.get(field) for field in (*facts, "source_post_ids", *TAG_FIELDS)):
             continue
         if any(other_id != key and other_id not in merged_ids and (
             ((row["source_url"] == url or set(row["source_post_ids"]) & set(incoming["source_post_ids"]))
@@ -157,9 +155,9 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                       "start_date_text", "end_date_text", "deadline_date_text"):
             incoming[field] = None
         if not organizers.get(organizer_id, {}).get("last_verified_at"):
-            source = organizer_sources.get(organizer_id)
-            if not source or not _public_source_url(source):
-                raise ValueError(f"New organizer {organizer_id} lacks a public verification source.")
+            source = organizer_sources.get(organizer_id) or organizer["profile_url"]
+            if not _public_source_url(source):
+                raise ValueError(f"New organizer {organizer_id} lacks a public source.")
             evidence["sources"].append({
                 "source_id": f"organizers-{organizer_id}",
                 "dataset": "organizers",

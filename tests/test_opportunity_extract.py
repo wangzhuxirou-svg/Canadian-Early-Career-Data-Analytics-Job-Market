@@ -5,6 +5,8 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
+import pytest
+
 from src.opportunities.extract import build_draft, split_exchange_deadline_draft, split_timed_schedule_draft
 from src.opportunities.temporal import expiration_reason
 
@@ -699,3 +701,16 @@ def test_open_enrollment_requires_current_independent_confirmation(monkeypatch):
     assert extract.verified_open_enrollment(raw, item, datetime(2026, 12, 23, 5, tzinfo=timezone.utc))
     assert not extract.verified_open_enrollment(raw, item, datetime(2026, 12, 27, tzinfo=timezone.utc))
     assert not extract.verified_open_enrollment(raw, {"registration_url": "https://example.org/other"}, datetime(2026, 12, 23, 5, tzinfo=timezone.utc))
+
+
+@pytest.mark.parametrize(("text", "skills", "topics"), [
+    ("Digital Tamil Studies Symposium starts here, designed for happy students", set(), set()),
+    ("Paws for a break with the law society: laws and excellence", set(), set()),
+    ("Learn Git, Python and Excel in our arts & culture workshop", {"git", "python", "excel"}, {"arts_culture"}),
+    ("Entrepreneurship and business networking", set(), {"business"}),
+])
+def test_tags_match_whole_words(text, skills, topics):
+    from src.opportunities import extract
+    parts = [{"text": text, "source_part": "caption", "media_position": None}]
+    assert set(extract._skills(parts)) == skills
+    assert set(extract._classified_values(parts, extract.TOPIC_RULES, extract._contains_word)) == topics

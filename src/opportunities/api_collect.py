@@ -19,6 +19,7 @@ from src.opportunities.drafts import atomic_json, track_source
 from src.opportunities.runner import AccountCollectorUnavailable, run_account_checks
 from src.opportunities.scan import opportunity_relevance, PROMOTION_TERMS, RETROSPECTIVE_TERMS
 from src.opportunities.content import exclusion_reason
+from src.opportunities.temporal import expiration_reason
 from src.opportunities.triage import VIDEO_GAP_WARNINGS, VIDEO_URL_MISSING, process_local_post, reprocess
 
 ROOT = DATA_DIR.parents[1]
@@ -207,7 +208,8 @@ class InstagramApiCollector:
             matched_target = bool(self.post_id)
             if not matched_target and posted_at < now - self.lookback:
                 known_boundary = True
-                continue
+                if not _still_open(post_id, now):
+                    continue
             caption = row.get("caption")
             if not isinstance(caption, str):
                 caption = None
@@ -339,6 +341,18 @@ class InstagramApiCollector:
                 "coverage_status": "partial", "stop_run": error.requires_auth or error.rate_limited,
                 "error": str(error),
             }
+
+
+def _still_open(post_id: str, now: datetime) -> bool:
+    """Keep re-reading an older post while its activity is ahead, to catch changes."""
+    path = DATA_DIR / "drafts" / f"{post_id}.json"
+    if not path.is_file() or not (DATA_DIR / f"{post_id}.json").is_file():
+        return False
+    draft = json.loads(path.read_text(encoding="utf-8"))
+    opportunity = draft["opportunity"]
+    dated = any(opportunity.get(f"{key}_{kind}") for key in ("start", "end", "deadline") for kind in ("date", "at"))
+    return (not draft.get("exclusion_reason") and expiration_reason(opportunity, now) is None
+            and (dated or opportunity["kind"] == "ongoing_opportunity"))
 
 
 def run_api_collection(accounts, state, lookback_days=DEFAULT_LOOKBACK_DAYS, max_posts=DEFAULT_MAX_POSTS, post_id=None):
