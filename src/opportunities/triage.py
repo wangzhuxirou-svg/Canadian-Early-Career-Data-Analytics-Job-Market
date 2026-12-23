@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from src.opportunities.drafts import atomic_json, has_usable_evidence, source_is_current, store_draft, track_source
-from src.opportunities.extract import DATA_DIR, _source_parts, build_draft, verified_official_activity, verified_open_enrollment
+from src.opportunities.extract import DATA_DIR, _ocr_results, _source_parts, build_draft, verified_official_activity, verified_open_enrollment
 
 POLICY_VERSION = "opportunity_triage_v2"
 ZONE = ZoneInfo("America/Toronto")
@@ -26,6 +26,7 @@ REASON_LABELS = {
     "current_human_approval": "当前版本已经人工批准",
     "human_rejected": "当前版本已被人工排除",
     "deadline_updated_by_later_posts": "后续帖子更新了截止日期；旧日期和各帖来源均保留",
+    "expired_all_dates": "帖子提到的日期都已过，或发布超过 30 天且没有日期",
     "expired_relative_window": "按发帖时间判断，相对日期所指的活动时段已过",
     "ocr_failed_this_run": "本轮 OCR 失败，使用已取得的正文，图片信息未确认",
     "verified_closed_enrollment": "官方报名页面已明确关闭",
@@ -114,10 +115,14 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
         else:
             decision.update(decision="excluded", reasons=["no_actionable_opportunity"])
         return decision
-    from src.opportunities.temporal import expiration_reason
+    from src.opportunities.temporal import all_dates_passed, expiration_reason
     expired = expiration_reason(opportunity, now)
     if expired:
         decision.update(decision="excluded", reasons=[expired])
+        return decision
+    if opportunity["kind"] == "event" and not opportunity.get("start_date") and all_dates_passed(
+            text, raw.get("posted_at"), today):
+        decision.update(decision="excluded", reasons=["expired_all_dates"])
         return decision
     if not source_is_current(data_dir, opportunity):
         reasons.append("source_version_not_current")
@@ -189,8 +194,7 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     for media in raw.get("media", []):
         if media.get("type") not in {"image", "video"}:
             continue
-        results = [json.loads(path.read_text(encoding="utf-8")) for path in (data_dir / "ocr").glob("*.json")]
-        matching = [result for result in results if result.get("image_hash") == media.get("sha256")]
+        matching = _ocr_results(data_dir / "ocr", media.get("sha256"))
         if media.get("download_status") != "downloaded" or not matching or max(matching, key=lambda result: result.get("processed_at", "")).get("status") != "success":
             warnings.append("video_text_needs_confirmation" if media.get("type") == "video" else "unresolved_image_text")
     try:
@@ -262,7 +266,7 @@ def reprocess(data_dir: Path = DATA_DIR, now=None) -> dict:
     by_id = {item["source_post_id"]: item for item in records}
     available = []
     # Expired posts can supply dates to undated reminders before group assessment.
-    temporal_exclusions = {"expired_deadline", "expired_start", "expired_end"}
+    temporal_exclusions = {"expired_deadline", "expired_start", "expired_end", "expired_all_dates"}
     for post_id, raw in raw_posts.items():
         path = data_dir / "drafts" / f"{post_id}.json"
         reasons = set(by_id[post_id]["reasons"])

@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -83,6 +84,7 @@ class ReviewImportError(ValueError):
         self.report_path = report_path
 
 
+@lru_cache(maxsize=1)
 def _schemas_and_registry() -> tuple[dict, Registry]:
     schemas = {
         path.name.removesuffix(".schema.json"): json.loads(
@@ -97,6 +99,7 @@ def _schemas_and_registry() -> tuple[dict, Registry]:
     return schemas, registry
 
 
+@lru_cache
 def _validator(schema_name: str) -> Draft202012Validator:
     schemas, registry = _schemas_and_registry()
     return Draft202012Validator(

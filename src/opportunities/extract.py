@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -103,6 +104,27 @@ def _contains_word(text: str, terms: tuple[str, ...]) -> bool:
     return any(re.search(rf"(?<!\w){re.escape(term.strip())}(?:s|ship|ial)?(?!\w)", lowered) for term in terms)
 
 
+_OCR_FILES: dict[str, tuple[int, int, dict]] = {}
+
+
+def _ocr_results(ocr_dir: Path, image_hash: str) -> list[dict]:
+    """Return the saved results of one image, reading each result file once until it changes."""
+    results = []
+    if not ocr_dir.is_dir():
+        return results
+    for entry in os.scandir(ocr_dir):
+        if not entry.name.endswith(".json"):
+            continue
+        state = entry.stat()
+        saved = _OCR_FILES.get(entry.path)
+        if saved is None or saved[:2] != (state.st_mtime_ns, state.st_size):
+            result = json.loads(Path(entry.path).read_text(encoding="utf-8"))
+            saved = _OCR_FILES[entry.path] = (state.st_mtime_ns, state.st_size, result)
+        if saved[2].get("image_hash") == image_hash:
+            results.append(saved[2])
+    return results
+
+
 def _source_parts(raw_post: dict, ocr_dir: Path) -> list[dict]:
     parts = []
     caption = raw_post.get("caption_raw")
@@ -115,11 +137,7 @@ def _source_parts(raw_post: dict, ocr_dir: Path) -> list[dict]:
         image_hash = media.get("sha256")
         if not image_hash:
             continue
-        results = []
-        for result_path in ocr_dir.glob("*.json"):
-            result = json.loads(result_path.read_text(encoding="utf-8"))
-            if result.get("image_hash") == image_hash:
-                results.append(result)
+        results = _ocr_results(ocr_dir, image_hash)
         if not results:
             continue
         result = max(results, key=lambda item: item.get("processed_at", ""))

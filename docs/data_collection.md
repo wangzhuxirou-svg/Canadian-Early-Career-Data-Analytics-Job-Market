@@ -392,6 +392,10 @@ existing contract still requires `approved`. Do not concatenate this private
 candidate file directly into a public bundle or treat cached decisions as
 permanent approvals.
 
+An event without a start date leaves the review list once every date it mentions has
+passed, or 30 days after posting when it mentions none. Recurring activities and posts
+that name a later date, term or year stay for review. This rule never publishes anything.
+
 ## D6 v2: caption intent, clocks, and one card per activity
 
 The caption decides whether a call is still open. A thank-you to people who
