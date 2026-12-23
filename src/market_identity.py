@@ -15,7 +15,12 @@ FOREIGN_PLACE = re.compile(
     r'\bNYC\b|\bNew York City\b|\bNew York,\s*(?:NY|USA?)\b'
     r'|(?:\bin\s+|,\s*|\(\s*|\s[-–—|]\s*)'
     r'(?:United States|USA|United Kingdom|UK|Ireland|France|Germany|Spain|Italy|Netherlands|Poland'
-    r'|India|Pakistan|Bangladesh|Philippines|Singapore|Hong Kong|China|Japan|Australia|Brazil|Mexico)\b',
+    r'|India|Pakistan|Bangladesh|Philippines|Singapore|Hong Kong|China|Japan|Australia|Brazil|Mexico'
+    r'|Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho'
+    r'|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota'
+    r'|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York'
+    r'|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina'
+    r'|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)\b',
     re.I,
 )
 CANADIAN_PLACE = re.compile(

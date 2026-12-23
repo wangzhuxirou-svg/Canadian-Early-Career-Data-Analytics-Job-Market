@@ -102,6 +102,39 @@ def test_rejects_confusable_role_examples(role_family, title):
     assert classify_role_title(title) != role_family
 
 
+@pytest.mark.parametrize(('title', 'expected'), [
+    ('Winter Co-op 2027 - Data & Analytics', 'data_analyst'),
+    ('Business Analytics Intern', 'data_analyst'),
+    ('New Grad - Business Analysis & Quality Assurance', 'business_analyst'),
+    ('Business Intelligence Co-op', 'bi_analyst'),
+    ('BI Co-op: Data Insights & Dashboards Intern', 'bi_analyst'),
+    ('Operations Analytics Co-op/Intern', 'operations_analyst'),
+    # The field alone does not identify a role without a student level.
+    ('Data & Analytics Lead', 'other'),
+    ('Product Owner Data & Analytics Practice', 'other'),
+    ('Business Intelligence Professional', 'other'),
+    # Other occupations in the same field stay out at every level.
+    ('Business Intelligence (BI) Developer Intern', 'other'),
+    ('Data Analytics Sales Intern', 'other'),
+    ('Marketing Analytics Intern', 'other'),
+    ('Data Entry Intern - Data Analytics', 'outside_scope'),
+    ('Data Analytics and Business Intelligence Intern', 'hybrid'),
+])
+def test_field_titles_count_only_for_student_positions(title, expected):
+    assert classify_role_title(title) == expected
+
+
+@pytest.mark.parametrize(('title', 'expected'), [
+    ('Analyste de données', 'data_analyst'),
+    ("Analyste d’affaires", 'business_analyst'),
+    ('Ingénieur de données junior', 'data_engineer'),
+    ('Software Engineer (Data)', 'data_engineer'),
+    ('Applied Machine Learning Scientist Co-op', 'data_scientist'),
+])
+def test_equivalent_role_names_are_recognized(title, expected):
+    assert classify_role_title(title) == expected
+
+
 def test_role_query_matrix_covers_eight_families_and_three_levels():
     assert len(CORE_ROLE_FAMILIES) == 8
     assert len(SEARCH_QUERIES) == 24

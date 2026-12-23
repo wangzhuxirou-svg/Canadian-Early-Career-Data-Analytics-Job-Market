@@ -92,8 +92,8 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
     if not additions and not corrected_areas and len(existing) == len(published):
         return {"added": 0}
 
-    if additions:
-        kept = [row for row in merged if row["job_key"] in existing_keys]
+    kept = [row for row in merged if row["job_key"] in existing_keys] if additions else existing
+    if additions and manifest["collected_to"] != market["collected_to"]:
         evidence["market_history"] = {
             "archive_sha256": pin["archiveSha256"],
             "usage_ref": evidence["market"]["usage_ref"],
@@ -104,11 +104,16 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         }
         evidence["market"] = market
     else:
-        # A correction of published rows keeps the evidence of the round they came from.
-        kept = existing
+        # Corrections keep the evidence of the published round. Postings that changed
+        # rules recover from that same round join its latest IDs.
+        if additions:
+            evidence["market"] = market
         if recorded := evidence.get("market_history"):
             for field in ("historical_job_ids", "latest_job_ids"):
                 recorded[field] = sorted({published_as[key] for key in recorded[field] if key in published_as})
+            recorded["latest_job_ids"] = sorted(
+                {*recorded["latest_job_ids"], *(row["source_job_id"] for row in additions)}
+            )
     bundle["market_jobs"] = sorted([*kept, *additions], key=lambda row: row["job_key"])
     skills = {row["skill_id"]: row for row in bundle["skills"]}
     added_skills = {skill for row in additions

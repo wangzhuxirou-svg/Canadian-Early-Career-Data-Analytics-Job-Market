@@ -86,12 +86,14 @@ ROLE_KEYWORDS = {
     'data_analyst': ['data analyst',
                      'junior data analyst',
                      'data analytics analyst',
+                     'analyste de données',
                      ],
     'business_analyst': ['business analyst',
                          'junior business analyst',
                          'business system analyst',
                          'business systems analyst',
                          'business process analyst',
+                         "analyste d'affaires",
                          'analyst product management',
                          ],
     'bi_analyst': ['bi analyst',
@@ -105,6 +107,8 @@ ROLE_KEYWORDS = {
                        'junior data scientist',
                        'applied data scientist',
                        'data science',
+                       'machine learning scientist',
+                       'scientifique de données',
                        ],
     'data_engineer': ['data engineer',
                       'junior data engineer',
@@ -114,6 +118,8 @@ ROLE_KEYWORDS = {
                       'data engineering developer',
                       'data engineering',
                       'data platform engineer',
+                      'software engineer data',
+                      'ingénieur de données',
                       ],
     'product_analyst': ['product analyst',
                         'product insights analyst',
@@ -130,6 +136,16 @@ ROLE_KEYWORDS = {
         for keyword in keywords
     ],
 }
+
+# Student postings often name a field instead of a role. These keywords count only
+# when the title also states an internship, new-graduate or entry-level position.
+STUDENT_FIELD_KEYWORDS = {
+    'data_analyst': ['data analytics', 'business analytics'],
+    'business_analyst': ['business analysis'],
+    'bi_analyst': ['business intelligence', 'bi co op', 'bi intern', 'bi internship'],
+    'operations_analyst': ['operations analytics'],
+}
+STUDENT_FIELD_EXCLUSIONS = ['developer', 'product owner', 'sales', 'marketing', 'recruiter', 'recruitment']
 
 ROLE_KEYWORD_EXCLUSIONS = {
     'bi_analyst': ['financial reporting analyst', 'climate risk analytics'],
