@@ -57,7 +57,7 @@
       ],
       "major_note_zh": "数学专业需要另外积累较多编程经验。",
       "major_note_en": "Mathematics graduates need substantial programming experience.",
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21231",
@@ -70,7 +70,7 @@
       "related_majors": [],
       "major_note_zh": null,
       "major_note_en": null,
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21222",
@@ -82,7 +82,7 @@
       "related_majors": [],
       "major_note_zh": null,
       "major_note_en": null,
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "22221",
@@ -94,7 +94,7 @@
       "related_majors": [],
       "major_note_zh": "官方要求的是大专学历。",
       "major_note_en": "The usual requirement is a college program, not a university degree.",
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "11101",
@@ -107,7 +107,7 @@
       ],
       "major_note_zh": "官方要求商科、会计、金融或经济学位，通常还需要 CFA 等证书。",
       "major_note_en": "Usually requires a commerce, accounting, finance or economics degree and a designation such as the CFA.",
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21211",
@@ -121,7 +121,7 @@
       "related_majors": [],
       "major_note_zh": "量化分析师也归在这一类。官方写明通常还需要硕士或博士学位。",
       "major_note_en": "Includes quantitative analysts. A master's or doctoral degree is usually required.",
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21221",
@@ -136,7 +136,7 @@
       ],
       "major_note_zh": "数学和统计适合商业智能分析师、业务数据分析师；业务系统分析师主要要求计算机、信息系统或商科。",
       "major_note_en": "Mathematics and statistics fit business intelligence and business data analysts; business systems analysts mainly need computer science, information systems or business.",
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21223",
@@ -151,7 +151,7 @@
       ],
       "major_note_zh": "统计适合偏数据分析、数据质量的职位；数据库管理员、数据库架构师主要要求计算机背景。",
       "major_note_en": "Statistics fits data analysis and data quality titles; database administrators and architects mainly need computer science.",
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21220",
@@ -163,7 +163,7 @@
       "related_majors": [],
       "major_note_zh": null,
       "major_note_en": null,
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21234",
@@ -175,7 +175,7 @@
       "related_majors": [],
       "major_note_zh": null,
       "major_note_en": null,
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21230",
@@ -187,7 +187,7 @@
       "related_majors": [],
       "major_note_zh": null,
       "major_note_en": null,
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "21210",
@@ -200,7 +200,7 @@
       "related_majors": [],
       "major_note_zh": "数学家和统计学家通常需要研究生学位；精算师需要通过专业考试。",
       "major_note_en": "Mathematicians and statisticians usually need a graduate degree; actuaries must pass professional exams.",
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     },
     {
       "noc_2021": "41220",
@@ -212,7 +212,7 @@
       ],
       "major_note_zh": "还需要教育学位和省级教师资格证。",
       "major_note_en": "Also requires an education degree and a provincial teaching certificate.",
-      "major_mapping_status": "source_checked"
+      "major_mapping_status": "reviewed"
     }
   ],
   "vacancies": [
