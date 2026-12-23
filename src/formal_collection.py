@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from config.settings import (
-    MAX_PAGES, OTHER_LOCATIONS, PRIMARY_LOCATION, REQUEST_DELAY_SECONDS, SEARCH_QUERIES, START_PAGE,
+    EARLIER_LOCATIONS, MAX_PAGES, PRIMARY_LOCATION, REQUEST_DELAY_SECONDS, SEARCH_QUERIES, START_PAGE,
     located_query, weekly_search_queries,
 )
 from src.clean import clean_jobs
@@ -35,7 +35,7 @@ def export_completed_round(history: CollectionHistory, usage_ref: str) -> Path:
     for key, task in expected.items():
         spec = checkpoint["query_specs"][key]
         query = checkpoint["queries"][key]
-        allowed = {located_query(task["query"], place) for place in (None, PRIMARY_LOCATION, *OTHER_LOCATIONS)}
+        allowed = {located_query(task["query"], place) for place in (None, PRIMARY_LOCATION, *EARLIER_LOCATIONS)}
         if spec["query"] not in allowed or query["status"] != "complete":
             raise ValueError("The saved checkpoint does not match the configured query matrix.")
         count = query["record_count"]

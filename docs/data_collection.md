@@ -4,9 +4,10 @@
 
 The configured search matrix has 8 role families × 3 career levels = 24
 queries. One weekly run makes 24 initial requests, so five weekly runs use 120.
-Each week 12 searches target Toronto, 6 are nationwide and 6 target Vancouver or
-Montreal; the locations rotate, so every search covers Toronto every other week.
-The nationwide share keeps remote postings and postings without a location.
+Each week 16 searches target Toronto and 8 are nationwide; the locations rotate, so
+every search is nationwide every third week. The nationwide share keeps remote
+postings and postings without a location. Market size, trends and wages come from
+official statistics, so the postings only need to show which skills students need.
 
 The configured monthly limit is 200 request attempts, with 20 reserved for
 retries. After the 24 searches, a run divides the requests that later Monday

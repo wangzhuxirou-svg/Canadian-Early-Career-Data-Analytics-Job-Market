@@ -31,10 +31,10 @@ SEARCH_QUERIES = [{
     for career_level, level_query in CAREER_LEVEL_QUERIES.items()
 ]
 
-# Each week half of the searches target Toronto, a quarter stay nationwide so that
-# remote and unlocated postings are kept, and a quarter target another city.
+# Official statistics cover market size by region, so these searches only need enough
+# student postings per role: two thirds target Toronto and the rest stay nationwide.
 PRIMARY_LOCATION = 'Toronto'
-OTHER_LOCATIONS = ('Vancouver', 'Montreal')
+EARLIER_LOCATIONS = ('Vancouver', 'Montreal')  # Rounds collected before 2027 may contain them.
 
 
 def located_query(query: str, location: str | None) -> str:
@@ -46,8 +46,7 @@ def weekly_search_queries(day: date) -> list[dict]:
     week = (day.toordinal() - 1) // 7
     scheduled = []
     for number, task in enumerate(SEARCH_QUERIES):
-        cycle, turn = divmod(week + number, 4)
-        location = (PRIMARY_LOCATION, None, PRIMARY_LOCATION, OTHER_LOCATIONS[cycle % len(OTHER_LOCATIONS)])[turn]
+        location = None if (week + number) % 3 == 0 else PRIMARY_LOCATION
         scheduled.append({**task, 'query': located_query(task['query'], location)})
     return scheduled
 
@@ -400,6 +399,41 @@ TECHNICAL_SKILLS_KEYWORDS = {
     'snowflake': ['snowflake'],
     'databricks': ['databricks'],
     'git': ['git', 'github', 'gitlab'],
+}
+
+# Job descriptions are matched by whole words. Instagram extraction matches substrings,
+# so it keeps the shorter list above.
+MARKET_SKILLS_KEYWORDS = {
+    **TECHNICAL_SKILLS_KEYWORDS,
+    'r': ['r programming', 'r language', 'r studio', 'rstudio', 'r shiny', 'tidyverse', 'ggplot2',
+          'python r', 'r python', 'python or r', 'r or python', 'python and r', 'r and python',
+          'sql r', 'r sql', 'sql or r', 'r or sql', 'sql and r', 'r and sql', 'sas r', 'r sas',
+          'sas or r', 'r or sas', 'sas and r', 'r and sas', 'r matlab', 'matlab r', 'r stata', 'stata r',
+          'r spss', 'spss r', 'r excel', 'excel r', 'r tableau', 'tableau r'],
+    'java': ['java'],
+    'javascript': ['javascript', 'ecmascript'],
+    'typescript': ['typescript'],
+    'react': ['reactjs', 'react js', 'react native', 'javascript react', 'typescript react', 'react typescript',
+              'react javascript', 'react angular', 'angular react', 'react vue', 'react node', 'react redux'],
+    'node_js': ['node.js', 'nodejs'],
+    'html_css': ['html', 'html5', 'css', 'css3'],
+    'cpp': ['c++'],
+    'csharp': ['c#'],
+    'dotnet': ['.net', 'asp.net'],
+    'linux': ['linux', 'unix'],
+    'docker': ['docker'],
+    'kubernetes': ['kubernetes', 'k8s'],
+    'rest_api': ['rest api', 'rest apis', 'restful'],
+    'sas': ['sas'],
+    'stata': ['stata'],
+    'spss': ['spss'],
+    'matlab': ['matlab'],
+    'vba': ['vba', 'visual basic for applications'],
+    'actuarial_exams': ['actuarial exam', 'actuarial exams', 'exam p', 'exam fm', 'society of actuaries',
+                        'casualty actuarial society'],
+    'siem': ['siem', 'splunk'],
+    'active_directory': ['active directory'],
+    'tcp_ip': ['tcp/ip'],
 }
 
 SOFT_SKILL_KEYWORDS = {

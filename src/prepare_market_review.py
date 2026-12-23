@@ -7,13 +7,15 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from config.settings import MARKET_SKILLS_KEYWORDS
 from src.export_bundle import (
     D7_CHECKSUM_FILES, RELEASE_ATTESTATION, RELEASE_EVIDENCE, _provenance,
     _write_package_files, validate_package,
 )
+from src.feature_engineering import extract_skills
 from src.formal_collection import export_completed_round
 from src.history import CollectionHistory
-from src.market_export import MARKET_AREA_IDS
+from src.market_export import MARKET_AREA_IDS, _skill_catalog
 from src.market_identity import market_area, merge_postings, outside_canada
 from src.opportunities.temporal import expiration_reason
 from src.review_market_changes import _duplicates
@@ -23,24 +25,33 @@ def read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _correct_areas(jobs: list[dict], history_path: Path) -> int:
-    """Recompute published regions from the city and province kept in private history."""
+def _correct_published(jobs: list[dict], history_path: Path) -> tuple[int, int]:
+    """Apply the current region and skill rules to published jobs, using private history."""
     if not history_path.is_file():
-        return 0
-    locations = {}
+        return 0, 0
+    published = {job["source_job_id"] for job in jobs}
+    locations, skills = {}, {}
     with history_path.open(encoding="utf-8") as file:
         for line in file:
             if line.strip():
                 row = json.loads(line)
                 if "job_city_clean" in row and "job_province_clean" in row:
                     locations[row["source_job_id"]] = row["job_province_clean"], row["job_city_clean"]
-    corrected = 0
+                if row["source_job_id"] in published and row.get("job_description"):
+                    skills[row["source_job_id"]] = sorted(
+                        extract_skills(row["job_description"], MARKET_SKILLS_KEYWORDS)
+                    )
+    areas_corrected = skills_corrected = 0
     for job in jobs:
         if job["source_job_id"] in locations:
             area = MARKET_AREA_IDS[market_area(*locations[job["source_job_id"]]).lower()]
-            corrected += area != job["market_area"]
+            areas_corrected += area != job["market_area"]
             job["market_area"] = area
-    return corrected
+        found = skills.get(job["source_job_id"])
+        if found is not None and found != sorted(job["technical_skill_ids"]):
+            skills_corrected += 1
+            job["technical_skill_ids"] = found
+    return areas_corrected, skills_corrected
 
 
 def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
@@ -72,7 +83,7 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
     published_ids = {row["source_job_id"] for row in published}
 
     in_canada = [dict(row) for row in published if not outside_canada(row["job_title"])]
-    corrected_areas = _correct_areas(in_canada, history_dir / "market_jobs.jsonl")
+    corrected_areas, corrected_skills = _correct_published(in_canada, history_dir / "market_jobs.jsonl")
     existing, published_as = merge_postings(in_canada, [])
     merged, represented_by = merge_postings(existing, latest_jobs)
     existing_keys = {row["job_key"] for row in existing}
@@ -89,7 +100,7 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         additions.append(row)
         if row["source_url"]:
             seen_urls.add(row["source_url"])
-    if not additions and not corrected_areas and len(existing) == len(published):
+    if not additions and not corrected_areas and not corrected_skills and len(existing) == len(published):
         return {"added": 0}
 
     kept = [row for row in merged if row["job_key"] in existing_keys] if additions else existing
@@ -116,11 +127,7 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
             )
     bundle["market_jobs"] = sorted([*kept, *additions], key=lambda row: row["job_key"])
     skills = {row["skill_id"]: row for row in bundle["skills"]}
-    added_skills = {skill for row in additions
-                    for field in ("technical_skill_ids", "soft_skill_ids") for skill in row[field]}
-    for skill in read_json(latest / "market" / "skills.json"):
-        if skill["skill_id"] in added_skills:
-            skills.setdefault(skill["skill_id"], skill)
+    skills.update({row["skill_id"]: row for row in _skill_catalog(bundle["market_jobs"], [], [])})
     bundle["skills"] = sorted(skills.values(), key=lambda row: row["skill_id"])
     dates = [row["posted_date"] for row in bundle["market_jobs"] if row["posted_date"]]
     now = datetime.now(timezone.utc)
@@ -151,6 +158,7 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         ),
         "repeated_postings_merged": len(in_canada) - len(existing),
         "locations_corrected": corrected_areas,
+        "skills_corrected": corrected_skills,
         "outside_canada_removed": [
             row["job_title"] for row in published if outside_canada(row["job_title"])
         ],
