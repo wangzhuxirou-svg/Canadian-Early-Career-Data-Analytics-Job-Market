@@ -78,7 +78,8 @@ The key includes `source`, so equal IDs from different sources are not merged.
 No cross-source deduplication is implemented. In a release, copies of one JSearch
 opening on several job sites become one row when title and employer match, posting
 dates are at most 35 days apart, and either the city matches or, if a city is
-missing, the descriptions share at least 90% of their words.
+missing, the descriptions share at least 90% of their words. Under another employer
+spelling or title, a description of 100 or more different words must match by 97%.
 
 A description sets the career level only when it describes the job itself and asks
 for less than three years of experience. Passing mentions such as "at any stage of

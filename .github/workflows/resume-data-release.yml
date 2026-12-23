@@ -2,7 +2,7 @@ name: Resume approved website data release
 
 on:
   schedule:
-    - cron: '19 */6 * * *'
+    - cron: '19 * * * *'
   workflow_dispatch:
     inputs:
       batch:

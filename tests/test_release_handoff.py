@@ -206,6 +206,22 @@ class ReleaseHandoffTests(unittest.TestCase):
         self.assertEqual(self.site.pr_creations, ["staging", "production"])
         self.assertFalse(self.site.prs["production"]["draft"])
 
+    def test_manual_run_waits_for_the_staging_deployment(self):
+        self.save_intent()
+        self.resume()
+        self.site.merge_staging()
+        self.site.deploy(STAGING_OLD)
+        with patch.object(handoff.time, "sleep", side_effect=lambda _: self.site.deploy()) as sleep:
+            outcome = handoff.resume_after_deployment(self.store, self.site, BATCH)
+        self.assertIn("Review production PR", outcome)
+        sleep.assert_called_once_with(handoff.DEPLOYMENT_CHECK_SECONDS)
+
+    def test_manual_run_does_not_wait_for_a_review(self):
+        self.save_intent()
+        with patch.object(handoff.time, "sleep") as sleep:
+            self.assertIn("Pending staging review", handoff.resume_after_deployment(self.store, self.site, BATCH))
+        sleep.assert_not_called()
+
     def test_staging_pr_created_before_binding_crash_reuses_same_pr(self):
         self.save_intent()
         self.site.ensure_pr("staging", INTENT, lambda: None)

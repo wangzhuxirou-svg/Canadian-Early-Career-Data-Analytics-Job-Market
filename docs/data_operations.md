@@ -105,8 +105,8 @@ through the website's staging rules. The website runs its existing checks on
 both branches. Review the production PR separately when the continuation links
 it in its Summary.
 
-The data repository checks handoffs at 00:19, 06:19, 12:19 and 18:19 UTC. A
-batch can wait across runs for the staging merge and Cloudflare deployment.
+The data repository checks handoffs every hour. A manual run for one batch waits up to
+ten minutes for Cloudflare to deploy a staging merge that was just made. A batch can wait across runs for the staging merge and Cloudflare deployment.
 The check ties the live staging commit and data digests to the original staging
 PR. It only advances while the production branch commit, full pin, and live
 production metadata still match the approval-time baseline. If production

@@ -9,6 +9,7 @@ from src.feature_engineering import (
     classify_role_title,
     classify_role_title_details,
     engineer_features,
+    extract_experience_years,
     extract_skills,
 )
 
@@ -261,3 +262,24 @@ def test_bi_and_product_titles_with_other_wordings(title, role):
 
 def test_other_wordings_belong_to_searched_roles():
     assert set(ALTERNATIVE_ROLE_QUERIES) < set(ROLE_QUERIES)
+
+
+@pytest.mark.parametrize(("description", "years"), [
+    ("0–1.5 years of experience in business analysis", 0),
+    ("2.5+ years of experience", 2),
+    ("3-5 years of relevant experience", 3),
+    ("Already spent 4 years in college", None),
+])
+def test_experience_years_read_decimals_and_ignore_schooling(description, years):
+    found = extract_experience_years(description)
+    assert (None if pd.isna(found) else found) == years
+
+
+@pytest.mark.parametrize(("description", "expected"), [
+    ("Azure, R, AWS", {"r", "azure", "aws"}),
+    ("Python and/or R", {"python", "r"}),
+    ("R&D team led by R. Smith; R & D budget", set()),
+    ("MySQL, Google Cloud, PowerPoint and Jira", {"sql", "gcp", "powerpoint", "jira"}),
+])
+def test_skill_names_in_lists_and_product_names(description, expected):
+    assert set(extract_skills(description, MARKET_SKILLS_KEYWORDS)) == expected

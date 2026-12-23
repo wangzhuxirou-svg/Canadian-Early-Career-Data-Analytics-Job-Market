@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -21,6 +22,8 @@ STORE_PREFIX = "handoffs/v1/"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 COMMIT = r"[a-f0-9]{40}"
 SHA256 = r"[a-f0-9]{64}"
+# A manual run waits up to ten minutes, which fits the 15-minute job limit.
+DEPLOYMENT_CHECKS, DEPLOYMENT_CHECK_SECONDS = 20, 30
 RECEIPT_FIELDS = ("datasetVersion", "contractCommit", "bundleSha256", "inventorySha256")
 
 
@@ -353,6 +356,16 @@ def resume(store, website, batch):
     return f"Review production PR {pr_link(production)} after staging {pr_link(staging)}."
 
 
+def resume_after_deployment(store, website, batch):
+    """Wait for the staging site to finish deploying a merge that was just made."""
+    for _ in range(DEPLOYMENT_CHECKS):
+        outcome = resume(store, website, batch)
+        if not outcome.startswith(("Pending staging deployment", "Pending live")):
+            break
+        time.sleep(DEPLOYMENT_CHECK_SECONDS)
+    return outcome
+
+
 def require_staging(website, intent, staging):
     merge = checked(staging["merge_commit_sha"], COMMIT, "staging merge commit")
     if website.pin(merge) != intent["pin"]:
@@ -413,7 +426,8 @@ def main():
             failed = False
             for batch in batches:
                 try:
-                    summary(f"- **{batch}** — {resume(store, website, batch)}")
+                    check = resume if args.batch is None else resume_after_deployment
+                    summary(f"- **{batch}** — {check(store, website, batch)}")
                 except Blocked as exc:
                     summary(f"- **{batch}** — Stopped. {exc}")
                     failed |= args.batch is not None

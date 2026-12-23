@@ -39,6 +39,10 @@ LABELLED_LOCATION = re.compile(
 EMPLOYER_SUFFIX = re.compile(r'\b(?:inc|incorporated|ltd|limited|corp|corporation|llc|llp|lp|co|company)$')
 # Share of words that copies of one description have in common; sites reformat the text.
 SAME_DESCRIPTION = 0.9
+# A long text this similar is the same opening even under another employer spelling or title.
+# Sister postings for different languages share about 95%.
+IDENTICAL_DESCRIPTION, LONG_DESCRIPTION = 0.97, 100
+PAST_SEASON = re.compile(r'\b(?:spring|summer|fall|autumn|winter)\s+(20\d\d)\b', re.I)
 
 
 def outside_canada(title: object, description: object = None) -> bool:
@@ -48,6 +52,20 @@ def outside_canada(title: object, description: object = None) -> bool:
         return True
     location = LABELLED_LOCATION.search(description) if isinstance(description, str) else None
     return bool(location) and not CANADIAN_PLACE.search(location[1])
+
+
+def past_season(title: object, posted: object) -> bool:
+    """Tell whether a title names only work terms of a year before the posting date."""
+    years = [int(year) for year in PAST_SEASON.findall(title)] if isinstance(title, str) else []
+    return bool(years) and str(posted)[:4].isdigit() and max(years) < int(str(posted)[:4])
+
+
+def clean_employer(name: object) -> str | None:
+    """Drop page text that job sites leave in the employer field."""
+    if not isinstance(name, str):
+        return None
+    name = re.split(r'\s*This link will open\b', name)[0].strip()
+    return None if not name or re.match(r'Posting Date\b', name, re.I) else name
 
 
 def _place(name: str) -> str:
@@ -114,12 +132,18 @@ class _Copies:
         self.places |= {place} if place else set()
         self.texts += [words] if words else []
 
-    def include(self, row: dict, place: str | None, words: frozenset) -> bool:
+    def include(self, row: dict, place: str | None, words: frozenset, same_name: bool) -> bool:
         if _days_apart(self.kept, row) > OLD_POSTING_DAYS:
             return False
         if place and self.places:  # The same job in another city is another opening.
-            return place in self.places
-        return any(len(words & text) >= SAME_DESCRIPTION * len(words | text) for text in self.texts if words)
+            if place not in self.places:
+                return False
+            if same_name:
+                return True
+        if not same_name and len(words) < LONG_DESCRIPTION:
+            return False
+        needed = SAME_DESCRIPTION if same_name else IDENTICAL_DESCRIPTION
+        return any(len(words & text) >= needed * len(words | text) for text in self.texts if words)
 
 
 def _days_apart(first: dict, second: dict) -> int:
@@ -143,15 +167,17 @@ def merge_postings(published: list[dict], latest: list[dict],
     def order(row):
         return _time(row['first_seen_at']), row['job_key']
 
-    rows, known, represented_by, openings = [], {}, {}, {}
+    rows, known, represented_by, openings, copies_of = [], {}, {}, {}, {}
     for row in [*sorted(published, key=order), *sorted(latest, key=order)]:
         identities = _identities(row)
         kept = next((known[key] for key in identities if key in known), None)
         city, description = (details or {}).get(row['source_job_id'], (None, None))
         place, words = _place(city) if city else None, frozenset(_place(description or '').split())
-        copies = openings.setdefault(_opening(row), [])
-        if kept is None and _opening(row):
-            kept = next((copy.kept for copy in copies if copy.include(row, place, words)), None)
+        opening = _opening(row)
+        if kept is None and opening:
+            kept = next((copy.kept for copy in openings.get(opening, ()) if copy.include(row, place, words, True)), None)
+        if kept is None and words:
+            kept = next((copy.kept for copy in copies_of.values() if copy.include(row, place, words, False)), None)
         if kept is None:
             kept = dict(row)
             rows.append(kept)
@@ -161,9 +187,9 @@ def merge_postings(published: list[dict], latest: list[dict],
                 kept['market_area'] = row['market_area']
         for key in identities:
             known.setdefault(key, kept)
-        same = next((copy for copy in copies if copy.kept is kept), None)
-        if same is None:
-            copies.append(same := _Copies(kept))
-        same.add(place, words)
+        copy = copies_of.setdefault(id(kept), _Copies(kept))
+        copy.add(place, words)
+        if copy not in openings.setdefault(opening, []):
+            openings[opening].append(copy)
         represented_by[row['source_job_id']] = kept['source_job_id']
     return rows, represented_by
