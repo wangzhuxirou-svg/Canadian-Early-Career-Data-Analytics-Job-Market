@@ -50,12 +50,13 @@ def test_locations_rotate_without_changing_the_search_matrix():
 def test_unused_quota_is_spread_over_the_month(tmp_path, day, used, provider, expected):
     history = history_on(tmp_path, day)
     for number in range(used):
-        history.record_comparison_request("earlier", str(number))
+        history.record_side_request("earlier", str(number))
     assert history.spare_requests(24, provider) == expected
 
 
 def test_spare_requests_add_toronto_then_other_wordings_then_second_pages(tmp_path, monkeypatch):
     monkeypatch.setattr(extract, "remaining_provider_requests", lambda: None)
+    monkeypatch.setattr(extract, "NEW_ROLE_SHARE", 0)
     tasks = weekly_search_queries(MONDAY)
     local = next(index for index, task in enumerate(tasks) if place(task) == "Toronto"
                  and task["role_family"] == "data_engineer")

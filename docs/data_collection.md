@@ -13,7 +13,9 @@ The configured monthly limit is 200 request attempts, with 20 reserved for
 retries. After the 24 searches, a run divides the requests that later Monday
 runs will not need and spends its share on Toronto searches missing from that
 week, then on other wordings for the six roles with few postings, then on second pages of
-full results for the remaining roles. In the first live comparison, three
+full results for the remaining roles. Half of the leftover requests first go to six roles
+that the website will add. Those rows stay in the private history
+(`data/history/new_roles`), are never released, and each round shows how many are stored. In the first live comparison, three
 Toronto searches found 9 new publishable postings and three second pages found 1. It uses the lower of the local
 ledger and the quota reported by the provider's `/usage` endpoint. A failed
 extra search ends the extras and does not invalidate the round.

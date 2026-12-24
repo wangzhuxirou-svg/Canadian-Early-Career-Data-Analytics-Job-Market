@@ -37,7 +37,7 @@ def compare(history: CollectionHistory, fetch_page=fetch_jobs_page, remaining=re
                 if page == 2 and not cursor:
                     continue
                 search = {**task, "query": located_query(task["query"], place), "cursor": cursor}
-                history.record_comparison_request(run_id, search["query"])
+                history.record_side_request(run_id, search["query"])
                 requests_made += 1
                 jobs = fetch_page(search, page)
                 cursor = getattr(jobs, "cursor", None)

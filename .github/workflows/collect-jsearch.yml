@@ -138,6 +138,7 @@ jobs:
             echo "::error::Collection did not complete. The private budget ledger and checkpoints were saved."
             exit "$result"
           fi
+          python -m src.new_roles >> "$GITHUB_STEP_SUMMARY" || echo '::warning::Could not count the new roles.'
           package=$(python -c 'from pathlib import Path; print(max(p for p in Path("data/history/packages").iterdir() if p.is_dir()))')
           tar -czf "$RUNNER_TEMP/candidate.tar.gz" data/processed data/issues "$package"
           aws s3 cp "$RUNNER_TEMP/candidate.tar.gz" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz" --only-show-errors

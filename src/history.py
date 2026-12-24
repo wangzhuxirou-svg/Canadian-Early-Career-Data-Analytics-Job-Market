@@ -130,15 +130,15 @@ class CollectionHistory:
         )
         return max(0, (left - requests_per_run * later_runs) // (later_runs + 1))
 
-    def record_comparison_request(self, run_id: str, query: str) -> None:
-        """Charge a diagnostic request to the monthly budget without touching a collection run."""
+    def record_side_request(self, run_id: str, query: str, query_key: str = 'comparison') -> None:
+        """Charge a request outside the collection matrix to the monthly budget."""
         self.assert_can_attempt(1)
         self._append_event({
             'event': 'request_attempt_started',
             'timestamp': self._now_text(),
             'month': self.month,
             'run_id': run_id,
-            'query_key': 'comparison',
+            'query_key': query_key,
             'search_query': query,
             'is_retry': False,
         })
