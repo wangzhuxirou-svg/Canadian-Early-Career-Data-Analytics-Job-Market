@@ -307,6 +307,13 @@ def _skill_catalog(
     return catalog
 
 
+def used_skills(bundle: dict) -> list[dict]:
+    """List exactly the skills that a job, course, resource or activity of a release uses."""
+    return _skill_catalog(
+        bundle['market_jobs'], bundle['courses'], [*bundle['resources'], *bundle['opportunities']],
+    )
+
+
 def _date_range(values: list[str | None]) -> tuple[str | None, str | None]:
     dates = sorted(value for value in values if value)
     return (dates[0], dates[-1]) if dates else (None, None)
