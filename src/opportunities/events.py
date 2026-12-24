@@ -8,7 +8,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from src.opportunities.drafts import atomic_json
+from src.opportunities.drafts import atomic_json, same_reviewed_facts
 from src.opportunities.temporal import clock_zone
 
 
@@ -212,6 +212,12 @@ def merge_group(data_dir: Path, members: list[tuple[dict, dict]]) -> dict:
             selected = choices[-1]
         opportunity[field] = selected[0]
         provenance[field] = selected[1]["source_post_id"]
+    if opportunity["format"] == "unknown":
+        # Read the format where the venue was read; otherwise use the latest post that states one.
+        known = [(draft["opportunity"]["format"], source) for draft, source in members if draft["opportunity"]["format"] != "unknown"]
+        chosen = next((item for item in known if item[1]["source_post_id"] == provenance.get("location")), known[-1] if known else None)
+        if chosen:
+            opportunity["format"], provenance["format"] = chosen[0], chosen[1]["source_post_id"]
     for prefix in ("start", "end", "deadline"):
         _merge_temporal(prefix, members, merged, provenance, updates)
     opportunity["date_precision"] = opportunity["start_precision"]
@@ -226,11 +232,16 @@ def merge_group(data_dir: Path, members: list[tuple[dict, dict]]) -> dict:
     path = data_dir / "event_groups" / f"{leader}.json"
     old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
     revision = (old["content_revision"] + int(old["fingerprint"] != fingerprint)) if old else max(draft["opportunity"]["content_revision"] for draft, _ in members) + 1
-    opportunity.update(content_revision=revision, change_pending=True)
     merged["draft_id"] = f"event_{leader}"
+    if old and old["fingerprint"] != fingerprint:
+        unchanged_sources = ({item["source_post_id"]: item["content_hash"] for item in old["members"]}
+                             == {item["source_post_id"]: item["content_hash"] for item in fingerprint_members})
+        if unchanged_sources and same_reviewed_facts(old["draft"], merged):
+            revision = old["content_revision"]
+    opportunity.update(content_revision=revision, change_pending=True)
     record = {"active": True, "canonical_post_id": leader, "content_revision": revision, "fingerprint": fingerprint,
               "members": fingerprint_members, "field_sources": provenance, "updates": updates, "draft": merged}
-    if old and old["fingerprint"] != fingerprint:
+    if old and old["content_revision"] != revision:
         archive = data_dir / "event_group_history" / leader / f"{old['content_revision']}.json"
         if not archive.exists():
             atomic_json(archive, old)

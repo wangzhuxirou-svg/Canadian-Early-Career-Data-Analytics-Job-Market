@@ -474,3 +474,18 @@ def test_officially_closed_application_is_excluded(tmp_path, monkeypatch):
     result = process_local_post(tmp_path, post, NOW)
     assert result["decision"] == "excluded"
     assert result["reasons"] == ["verified_closed_enrollment"]
+
+
+def test_merged_event_takes_the_venue_format_and_keeps_its_revision(tmp_path):
+    first = raw("first", "Register for ACE Invitationals\nJanuary 9, 2027")
+    second = raw("second", "Register for ACE Invitationals\nJanuary 9, 2027\n📍 Sam Ibrahim Building", "2026-10-24T16:00:00Z")
+    members = [(build_draft(post, tmp_path / "ocr"), post) for post in (first, second)]
+    merged = merge_group(tmp_path, members)
+    assert merged["draft"]["opportunity"]["format"] == "in_person"
+    path = tmp_path / "event_groups/first.json"
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved["draft"]["opportunity"]["format"], saved["fingerprint"] = "unknown", "before"
+    atomic_json(path, saved)
+    again = merge_group(tmp_path, members)
+    assert again["content_revision"] == merged["content_revision"]
+    assert again["draft"]["opportunity"]["format"] == "in_person"

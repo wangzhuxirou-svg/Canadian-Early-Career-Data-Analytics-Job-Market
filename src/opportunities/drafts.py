@@ -62,6 +62,29 @@ def track_source(data_dir: Path, post: dict, revision: int | None = None) -> dic
 TAG_FIELDS = ("skill_ids", "activity_type_ids", "topic_ids")
 
 
+def _comparable(value: dict) -> dict:
+    value = copy.deepcopy(value)
+    value.pop("created_at", None)
+    for key in ("verified_at", "content_revision", "change_pending", "review_status"):
+        value["opportunity"].pop(key, None)
+    return value
+
+
+def same_reviewed_facts(previous: dict, draft: dict) -> bool:
+    """True when only search tags changed, a format was read from the same venue, or a venue lost its trailing text."""
+    old, new = _comparable(previous), _comparable(draft)
+    for value in (old, new):
+        value.pop("classification_reasons", None)
+        for key in TAG_FIELDS:
+            value["opportunity"].pop(key, None)
+        value["evidence"] = [item for item in value["evidence"] if item["field"] not in {*TAG_FIELDS, "location", "format"}]
+    was, now = old["opportunity"].pop("location"), new["opportunity"].pop("location")
+    if was != now and not (was and now and now in was):
+        return False
+    was, now = old["opportunity"].pop("format"), new["opportunity"].pop("format")
+    return was in {"unknown", now} and old == new
+
+
 def store_draft(data_dir: Path, post: dict, draft: dict | None, version: dict,
                 reason: str | None = None) -> str:
     path = data_dir / "drafts" / f"{post['source_post_id']}.json"
@@ -72,23 +95,10 @@ def store_draft(data_dir: Path, post: dict, draft: dict | None, version: dict,
         atomic_json(data_dir / "draft_versions" / path.name, metadata)
         return metadata["reason"]
     if previous and previous["opportunity"]["content_revision"] == version["content_revision"]:
-        def comparable(value):
-            value = copy.deepcopy(value)
-            value.pop("created_at", None)
-            for key in ("verified_at", "content_revision", "change_pending", "review_status"):
-                value["opportunity"].pop(key, None)
-            return value
-        def without_tags(value):
-            value = comparable(value)
-            value.pop("classification_reasons", None)
-            for key in TAG_FIELDS:
-                value["opportunity"].pop(key, None)
-            value["evidence"] = [item for item in value["evidence"] if item["field"] not in TAG_FIELDS]
-            return value
-        same = comparable(previous) == comparable(draft)
-        if same or without_tags(previous) == without_tags(draft):
+        same = _comparable(previous) == _comparable(draft)
+        if same or same_reviewed_facts(previous, draft):
             if not same:
-                # Search tags are not reviewed facts, so correcting them keeps the revision and its approval.
+                # Search tags are not reviewed facts, and a clearer venue or format changes none, so both keep the revision and its approval.
                 retagged = copy.deepcopy(draft)
                 for key in ("verified_at", "content_revision", "change_pending", "review_status"):
                     retagged["opportunity"][key] = previous["opportunity"][key]

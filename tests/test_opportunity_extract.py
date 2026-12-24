@@ -740,3 +740,40 @@ def test_club_posts_need_the_tool_not_the_everyday_word():
     assert skills("Treats to spark long-lasting friendships\nstill in holy azure shining\nSpark excitement!") == set()
     assert skills("Learn Spark, Azure and Excel") == {"spark", "azure", "excel"}
     assert "excel" in skills("How to Excel Level 3")
+
+
+@pytest.mark.parametrize("caption, location, attendance", [
+    ("Workshop on November 20, 2026\n📍 EV Atrium 🗓️", "EV Atrium", "in_person"),
+    ("Workshop on November 20, 2026\n📍 KW160 🔗 Sign up using the link in our bio", "KW160", "in_person"),
+    ("Register for the office visit on November 20, 2026\n📍 81 Bay St., Toronto 👔 Business casual 🎟️ $7", "81 Bay St., Toronto", "in_person"),
+    ("Join us on November 19, from 6-8pm in the IC Atrium for our panel!", "IC Atrium", "in_person"),
+    ("Register now for our Open House on November 16, 2026, 2-4 p.m. (AA142)", "AA142", "in_person"),
+    ("Join us today @ IA-2120 for the workshop on November 20, 2026", "IA-2120", "in_person"),
+    ("Workshop on November 20, 2026\n📍 Catalyst Centre or Zoom", "Catalyst Centre or Zoom", "hybrid"),
+    ("Workshop on November 20, 2026\n📍 Zoom (register in bio for the link)", "Zoom", "online"),
+    ("Join us for a tour of our lab: lab tours run November 20, 2026", None, "in_person"),
+    ("Workshop on November 20, 2026. Register online!\n📍 IC 200", "IC 200", "in_person"),
+    ("Workshop on November 20, 2026\n📍 Location: TBA", None, "unknown"),
+    ("Competition on November 20, 2026\nWhere:\n🥉 3rd Place: Gift card 🎁", None, "unknown"),
+])
+def test_venue_is_clean_and_decides_how_people_attend(tmp_path, caption, location, attendance):
+    draft = build_draft(_raw_post(caption), tmp_path)
+    assert (draft["opportunity"]["location"], draft["opportunity"]["format"]) == (location, attendance)
+    _validate_draft(draft)
+
+
+@pytest.mark.parametrize("caption, types", [
+    ("IDC IS HIRING! We are opening recruitment.\nFinance\nWorkshop and Social events\nVolunteer outreach\nApply by January 1", ["recruitment"]),
+    ("Social Sciences & Humanities Grad School Expo, November 17, 2026. RSVP now", ["other"]),
+    ("Follow our social media and register to talk to an advisor on November 17, 2026", []),
+    ("Join our lab tour on November 17, 2026", ["research"]),
+    ("Join us for a talk with a property law scholar on November 17, 2026", ["talk"]),
+    ("Applications are now open for the Storytelling Fellowship. Apply by November 17, 2026", ["recruitment"]),
+    ("Join us for an intro to camera settings on November 17, 2026", ["workshop"]),
+    ("Sign up for our Connection Clubs on November 17, 2026", ["social"]),
+])
+def test_activity_types_describe_the_activity(tmp_path, caption, types):
+    opportunity = build_draft(_raw_post(caption), tmp_path)["opportunity"]
+    assert opportunity["activity_type_ids"] == types
+    if types == ["recruitment"]:
+        assert opportunity["topic_ids"] == []
