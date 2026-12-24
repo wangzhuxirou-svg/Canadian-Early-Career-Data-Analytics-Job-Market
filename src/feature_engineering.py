@@ -4,7 +4,7 @@ from src.validate import validate_features
 from config.settings import SENIORITY_EXCLUDE_KEYWORDS, ROLE_KEYWORDS, ADJACENT_ROLE_KEYWORDS, CAREER_LEVEL_KEYWORDS, \
     CAREER_LEVEL_DESCRIPTION_PATTERNS, EXPERIENCED_YEARS, INTERNSHIP_TITLE_PATTERN, OUTSIDE_ROLE_KEYWORDS, MARKET_SKILLS_KEYWORDS, SOFT_SKILL_KEYWORDS, \
     LANGUAGE_KEYWORDS, EDUCATION_CONTEXT_KEYWORDS, MAJOR_KEYWORDS, EXPERIENCE_YEARS_PATTERN, NO_EXPERIENCE_PATTERN, \
-    NUMBER_WORDS, ROLE_KEYWORD_EXCLUSIONS, STUDENT_FIELD_EXCLUSIONS, STUDENT_FIELD_KEYWORDS, FINANCIAL_RISK_SUBTYPE_KEYWORDS
+    NUMBER_WORDS, ORDINARY_TOOL_WORDS, ROLE_KEYWORD_EXCLUSIONS, STUDENT_FIELD_EXCLUSIONS, STUDENT_FIELD_KEYWORDS, FINANCIAL_RISK_SUBTYPE_KEYWORDS
 
 
 def normalized_matching_text(value: str) -> str:
@@ -219,6 +219,8 @@ STANDALONE_R = re.compile(r"(?<![\w&.'’\-])R(?![\w'’&]|\s*&|\s*[-–]\s*\d|\
 
 def extract_skills(job_description: str, keywords_dictionary: dict[str, list[str]]) -> list[str]:
     '''Extract skills from job description.'''
+    if isinstance(job_description, str):
+        job_description = re.sub(ORDINARY_TOOL_WORDS, ' ', job_description)
     normalized_description = skill_matching_text(job_description)
     skills_found = []
     for skill, keywords in keywords_dictionary.items():

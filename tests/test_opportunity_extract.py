@@ -7,7 +7,7 @@ from referencing import Registry, Resource
 
 import pytest
 
-from src.opportunities.extract import build_draft, public_eligibility, split_exchange_deadline_draft, split_timed_schedule_draft
+from src.opportunities.extract import _skills, build_draft, public_eligibility, split_exchange_deadline_draft, split_timed_schedule_draft
 from src.opportunities.temporal import expiration_reason
 
 
@@ -731,3 +731,12 @@ def test_online_activity_with_a_venue_part_is_hybrid(tmp_path):
 ])
 def test_public_eligibility_keeps_only_who_may_take_part(caption, expected):
     assert public_eligibility(caption, None) == expected
+
+
+def test_club_posts_need_the_tool_not_the_everyday_word():
+    def skills(text):
+        return set(_skills([{"text": text, "source_part": "caption", "media_position": None}]))
+
+    assert skills("Treats to spark long-lasting friendships\nstill in holy azure shining\nSpark excitement!") == set()
+    assert skills("Learn Spark, Azure and Excel") == {"spark", "azure", "excel"}
+    assert "excel" in skills("How to Excel Level 3")
