@@ -20,22 +20,22 @@ DATA_DIR = ROOT / "data" / "opportunities"
 
 
 ACTIVITY_RULES = {
-    "workshop": ("workshop", "bootcamp", "training session", "study session", "review seminar", "exam review", "review session", "review materials", "practice questions"),
-    "competition": ("competition", "hackathon", "case competition", "datathon"),
-    "talk": ("talk", "panel", "lecture", "guest speaker", "colloquium", "webinar", "symposium", "q&a session", "lightning talk"),
-    "networking": ("networking", "networking night", "mix & mingle", "mix n’ mingle", "mix n' mingle", "mixer", "professional connections", "industry spotlight", "in the field"),
-    "social": ("social", "social night", "music festival", "de-stressor", "destressor", "reflection room", "keychain", "launch party", "fundraiser", "donation drive", "welcome back", "shopping trip", "craft", "paint & sip", "happy hour", "sports day", "game night", "repair café", "repair cafe"),
-    "recruitment": ("recruitment open", "applications open", "join our team", "hiring", "chance to apply", "submit your application", "associate applications", "brand ambassador"),
-    "volunteering": ("volunteer", "volunteering"),
-    "research": ("research opportunity", "research assistant", "research position"),
-    "other": ("general meeting", "annual general meeting", "yearly general meeting", "information session", "academic advising", "career advising", "office hours", "job shadowing", "career circle", "scholarship", "career exploration", "student support", "study skills support", "pursuing further education", "experience fair", "schools fair", "learning abroad fair", "learningabroadfair", "campus group fair", "club fair", "student organization fair", "volunteer fair", "club tabling", "cultural fair", "employer tabling", "peer mentorship", "professional photoshoot", "headshot", "office tour", "hq tour", "interest form", "waitlist"),
+    "workshop": ("workshop", "intro to", "introduction to", "policy simulation", "build your own", "bootcamp", "training session", "study session", "review seminar", "exam review", "review session", "review materials", "practice questions"),
+    "competition": ("invitationals", "innovators’ den", "innovators' den", "innovators den", "innovator’s den", "case comp", "ace delegate", "yes challenge", "competition", "hackathon", "case competition", "datathon"),
+    "talk": ("talk", "panel", "lecture", "guest speaker", "colloquium", "webinar", "symposium", "conference", "poster presentation", "tech summit", "hear directly from", "share their experiences", "co-op & courses 101", "q&a session", "lightning talk"),
+    "networking": ("networking", "networking night", "mix & mingle", "mix n’ mingle", "mix n' mingle", "mixer", "professional connections", "industry spotlight", "in the field", "career expo", "career fair", "meet recruiters", "commute together", "commute with us", "meet professionals", "career sprint", "specialist summit", "interact with real professionals", "big sisters", "mentorship program"),
+    "social": ("social", "social night", "music festival", "de-stressor", "destressor", "reflection room", "keychain", "launch party", "fundraiser", "donation drive", "welcome back", "shopping", "winter welcome", "welcome week", "connection club", "make new friends", "tabletop games", "murder mystery", "stressless week", "christmas edition", "guided walk", "glass mosaic", "care package", "exam treat", "goodie bag", "white elephant", "tea time", "paws for a break", "therapy dogs", "stress less", "open house", "craft", "paint & sip", "happy hour", "sports day", "game night", "repair café", "repair cafe"),
+    "recruitment": ("recruitment open", "applications open", "join our team", "hiring", "chance to apply", "applications are now open", "applications are open", "extended our application", "submit your application", "fellowship", "student exchange", "associate applications", "brand ambassador"),
+    "volunteering": ("volunteer", "volunteering", "holiday drive", "wrap it forward"),
+    "research": ("research opportunity", "research assistant", "research position", "research spotlight", "research lab", "lab tour"),
+    "other": ("general meeting", "town hall", "learning abroad", "study abroad", "annual general meeting", "yearly general meeting", "information session", "academic advising", "career advising", "office hours", "job shadowing", "career circle", "career exploration", "student support", "study skills support", "pursuing further education", "experience fair", "grad school expo", "graduate school expo", "resource roulette", "boost your major", "drop-in", "drop in", "schools fair", "learning abroad fair", "learningabroadfair", "campus group fair", "club fair", "student organization fair", "volunteer fair", "club tabling", "cultural fair", "employer tabling", "peer mentorship", "professional photoshoot", "headshot", "office tour", "hq tour", "interest form", "waitlist"),
 }
 TOPIC_RULES = {
     "data_ai": (
         "data science", "data analytics", "machine learning",
         "artificial intelligence", " ai ", " ml ",
     ),
-    "software": ("software", "programming", "coding", "computer science"),
+    "software": ("software", "programming", "coding", "computer science", "hackathon", "hack the valley"),
     "finance": ("finance", "financial", "investment", "accounting"),
     "business": ("business", "entrepreneur", "consulting"),
     "arts_culture": ("arts", "culture", "creative", "design"),
@@ -91,6 +91,26 @@ EXCLUSION_TERMS = (
     "highlights from", "congratulations to", "throwback to",
 )
 RULE_VERSION = "opportunity_draft_rules_v4"
+
+
+# "Social Sciences" is a field and "social media" a channel; neither is a social event.
+# "Talk to us" and "small talk" are not talks either.
+NOT_AN_ACTIVITY = re.compile(
+    r"\bsocial (?:scien\w+|media|work\w*|impact|justice|entrepreneur\w*)\b"
+    r"|\b(?:small talk|(?<!a )(?<!the )talk (?:to|with)|(?:to|we|us|let['’]?s|can) talk|talking)\b", re.I)
+# A call for new team members lists its departments ("Finance", "Events", "Workshops"), not its activities.
+TEAM_RECRUITMENT = re.compile(
+    r"\b(?:is|are|we['’]?re|now) hiring\b|\bhiring (?:associates|directors?|executives?)\b|\bjoin our team\b"
+    r"|\bbrand ambassadors?\b|\bapplications? for (?:a few of )?our [^\n.!?]{0,30}\broles?\b", re.I)
+
+
+def _activity_values(parts: list[dict]) -> dict:
+    values = _classified_values(
+        [{**part, "text": NOT_AN_ACTIVITY.sub(" ", part["text"])} for part in parts], ACTIVITY_RULES)
+    caption = "\n".join(part["text"] for part in parts if part["source_part"] == "caption")
+    if "recruitment" in values and TEAM_RECRUITMENT.search(caption):
+        return {"recruitment": values["recruitment"]}
+    return values
 
 
 def _contains_any(text: str, terms: tuple[str, ...]) -> bool:
@@ -720,6 +740,54 @@ def public_eligibility(caption: str, note: str | None) -> str | None:
     return "\n".join(statements[:3]) or None
 
 
+CAMPUS_ROOM = r"(?:BV|IC|IAB|IA[ -]?B|IA|HW|HLB|HL|EV|SW|SY|AA|AC|KW|SL|MW)[ -]*\d{2,4}[A-Z]?"
+CAMPUS_PLACE = (
+    r"(?:(?:IC|EV|KW|BV|HW|AC) (?:Atrium|Hallway)|Meeting Place|(?:EV )?Catalyst Centre|(?:The )?BRIDGE(?= \(|, IC| on )"
+    r"|Student Centre['’]s [A-Z]\w* Lounge|Hart House['’]s [A-Z]\w* Room|Hart House|[A-Z]{3,8} Lounge)")
+CAMPUS_BUILDING = r"(?:Instructional Centre|Student Centre|Sam Ibrahim Building|Highland Hall|Harmony Commons|Science Wing|Bladen Wing)"
+ONLINE_VENUE = re.compile(r"\b(?:online|virtual(?:ly)?|zoom|microsoft teams|ms teams|google meet|discord|ringcentral|webinar)\b", re.I)
+SYMBOL = r"[\U0001F000-\U0001FAFF\u2300-\u23FF\u2600-\u27BF\uFE0F]"
+NOT_A_VENUE = re.compile(
+    r"\b(?:TBA|TBD|to be announced|to be determined|unknown|spots?|register|registration|sign[ -]?up|link in bio|gift cards?"
+    r"|prizes?|(?:1st|2nd|3rd) place)\b|^in[ -]person$|^[A-Z]{3}$|^\W*$", re.I)
+
+
+def _clean_location(value: str) -> str | None:
+    """Keep the venue; drop the sign-up, dress-code or prize text that shares its line."""
+    value = re.sub(rf"^(?:{SYMBOL}|[\s:)\].,;|–—-])+", "", value)
+    value = re.sub(r"^meet (?:us )?at (?:the )?", "", value, flags=re.I)
+    value = re.sub(r"^(?:location|venue|address|where)\s*:\s*", "", value, flags=re.I)
+    value = re.split(SYMBOL, value, maxsplit=1)[0]
+    value = re.sub(r"\s*\((?:register|registration|sign[ -]?up|link|rsvp)\b[^)]*\)?", "", value, flags=re.I)
+    held = re.search(r"\btakes place (?:at|in) (?:the )?(.+)$", value, re.I)
+    value = re.split(r",? and (?:it|we|you|there)\b", held[1], maxsplit=1)[0] if held else value
+    value = value.strip(" \t\u200d\u2028|,;.–—-")
+    return None if NOT_A_VENUE.search(value) else value
+
+
+def _named_places(parts: list[dict]) -> list[tuple]:
+    """Campus rooms and places named without a "Location:" label."""
+    found = []
+    for part in parts:
+        for line in part["text"].splitlines():
+            line = line.strip()
+            if part["source_part"] == "caption":
+                match = (re.search(rf"(?:\b(?i:in|at)\s+|@\s*)(?i:the\s+|room\s+)*({CAMPUS_ROOM}|{CAMPUS_PLACE})(?!\w)", line)
+                         or re.search(rf"\(({CAMPUS_ROOM}|{CAMPUS_PLACE})\)", line)
+                         or re.fullmatch(rf"\W*({CAMPUS_BUILDING}(?:, [\w ]{{2,30}})?)\W*", line)
+                         or re.search(rf"\broom change\W+({CAMPUS_ROOM})(?!\w)", line, re.I))
+            else:
+                # Posters print the room alone on its line; OCR reads a zero as the letter O.
+                fixed = re.sub(r"(?<=\d)O(?=\d)", "0", line)
+                match = re.fullmatch(rf"\W*(?:room\s+)?({CAMPUS_ROOM}|{CAMPUS_PLACE})\W*", fixed)
+            if match:
+                found.append((match[1].strip(), part, line))
+    # When the caption mentions a poster's room in passing (an information session, say), it is not the venue.
+    captions = re.sub(r"[ -]", "", "\n".join(part["text"] for part in parts if part["source_part"] == "caption"))
+    in_caption = {id(item) for item in found if item[1]["source_part"] == "caption"}
+    return [item for item in found if id(item) in in_caption or re.sub(r"[ -]", "", item[0]) not in captions]
+
+
 def _classified_values(parts: list[dict], rules: dict[str, tuple[str, ...]], matches=_contains_any):
     results = {}
     for value, keywords in rules.items():
@@ -1032,7 +1100,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         "rule_id": "kind.opportunity_keyword",
     })
 
-    activity_values = _classified_values(parts, ACTIVITY_RULES)
+    activity_values = _activity_values(parts)
     activity_ids = sorted(activity_values)
     for activity_id, hits in activity_values.items():
         evidence.extend({
@@ -1041,7 +1109,10 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             "rule_id": f"activity.{activity_id}.keyword",
         } for item in hits)
 
-    topic_values = _classified_values(parts, TOPIC_RULES, _contains_word)
+    # Department names in a team recruitment call are not what the opportunity is about.
+    topic_values = {} if set(activity_values) == {"recruitment"} and TEAM_RECRUITMENT.search(
+        "\n".join(part["text"] for part in parts if part["source_part"] == "caption")
+    ) else _classified_values(parts, TOPIC_RULES, _contains_word)
     topic_ids = sorted(topic_values)
     for topic_id, hits in topic_values.items():
         evidence.extend({
@@ -1131,21 +1202,18 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             value = re.sub(r"^where\s*:\s*", "", value, flags=re.I).strip()
             if SHORT_DATE_PATTERN.search(value) and "|" in value:
                 value = value.rsplit("|", 1)[-1].strip()
-            if value and not re.fullmatch(r"(?:TBA|TBD|to be announced|to be determined|unknown)", value, re.I):
+            value = _clean_location(value)
+            if value:
                 location_candidates.append((value, part, match.group(0).strip()))
     if not location_candidates:
         for part in parts:
             match = re.search(r"(?im)^\s*(?:location|venue|where)\s*[:📍]*\s*\n\s*([^\n]+)", part["text"])
             if match:
-                value = match[1].strip()
-                if not SHORT_DATE_PATTERN.search(value) and not re.fullmatch(r"\d{1,2}\s+(?:Jan\w*|Feb\w*|Mar\w*|Apr\w*|May|Jun\w*|Jul\w*|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)", value, re.I):
+                value = _clean_location(match[1])
+                if value and not SHORT_DATE_PATTERN.search(value) and not re.fullmatch(r"\d{1,2}\s+(?:Jan\w*|Feb\w*|Mar\w*|Apr\w*|May|Jun\w*|Jul\w*|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)", value, re.I):
                     location_candidates.append((value, part, match.group(0).strip()))
     if not location_candidates:
-        for part in parts:
-            for line in part["text"].splitlines():
-                match = re.search(r"\b(?:in|at)\s+((?:BV|IC|HW|HLB|HL|EV|SW|AA|AC|KW|SL)\s*\d{2,4}[A-Z]?)\b", line, re.I)
-                if match:
-                    location_candidates.append((match[1], part, line.strip()))
+        location_candidates = _named_places(parts)
     def location_key(value):
         return re.sub(r"\b([A-Z]{2,3})[ -]*(\d{2,4}[A-Z]?)\b", r"\1\2", value, flags=re.I).casefold()
     caption_locations = [item for item in location_candidates if item[1]["source_part"] == "caption"]
@@ -1165,22 +1233,48 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         conflicts.append("Different labeled locations were found; location left unset.")
 
     format_rules = {
-        "online": ("online", "virtual", "zoom", "discord server", "voice channel"),
+        "online": ("online", "virtual", "zoom", "microsoft teams", "webinar", "discord server", "voice channel"),
         "in_person": ("in person", "on campus", "in-person"),
         "hybrid": ("hybrid",),
     }
     format_parts = [{**part, "text": "\n".join(line for line in part["text"].splitlines() if not re.search(r"\boptional\b[^.!?\n]*\b(?:after[- ]party|reception)\b", line, re.I))} for part in parts]
+    # Registering online says nothing about where the activity is held.
+    format_parts = [{**part, "text": re.sub(
+        r"\b(?:register|sign up|apply|rsvp|tickets?(?: available)?|available) online\b|\bonline (?:form|registration|application|tickets?)\b",
+        " ", part["text"], flags=re.I)} for part in format_parts]
     format_values = _classified_values(format_parts, format_rules)
     format_id = next(iter(format_values)) if len(format_values) == 1 else "unknown"
     hybrid_line = next((line for line in combined_text.splitlines() if re.search(r"\bin[ -]person\b", line, re.I) and re.search(r"\b(?:online|virtual|zoom)\b", line, re.I)), None)
     # "Simulation: Online" beside "Networking Gala: Seeley Hall" is one activity held in two ways.
     if not hybrid_line and set(format_values) == {"online"} and any(ONLINE_PART.search(line) for line in combined_text.splitlines()):
         hybrid_line = next((line for line in combined_text.splitlines() if VENUE_PART.search(line)), None)
+    if not hybrid_line and set(format_values) == {"online"}:  # "Catalyst Centre or Zoom"
+        hybrid_line = next((item[2] for item in unique_locations.values()
+                            if re.search(r"\S+ (?:or|/) (?:online|virtual|zoom)\b", item[0], re.I)
+                            and not re.match(ONLINE_VENUE.pattern, item[0], re.I)), None)
     if hybrid_line:
         format_id = "hybrid"
         evidence.extend(_evidence(parts, lambda line: line == hybrid_line, "format", "hybrid", "format.explicit_hybrid"))
     elif len(format_values) > 1:
         conflicts.append("Conflicting event formats were found.")
+    elif not format_values:
+        # A venue already says how people attend, even when no line says "in person".
+        venues = [item for item in unique_locations.values()]
+        online = [item for item in venues if ONLINE_VENUE.search(item[0])]
+        tour = None if venues else next(((None, part, line.strip()) for part in parts for line in part["text"].splitlines()
+                                         if re.search(r"\b(?:lab|office|hq) tours?\b", line, re.I)), None)
+        if venues or tour:
+            source = (venues or [tour])[0]
+            if not online or tour:
+                format_id = "in_person"
+            elif all(re.fullmatch(rf"(?:{ONLINE_VENUE.pattern}|via|through|on|link|\W)+", item[0], re.I) for item in venues):
+                format_id = "online"
+            elif len(online) < len(venues) or any(re.search(r"\b(?:or|and)\b|[/&]", item[0], re.I) for item in online):
+                format_id = "hybrid"
+            if format_id != "unknown":
+                evidence.append({"field": "format", "candidate_value": format_id, "evidence_text": source[2],
+                                 "source_part": source[1]["source_part"], "media_position": source[1]["media_position"],
+                                 "rule_id": "format.venue"})
     for format_value, hits in format_values.items():
         evidence.extend({
             **item,

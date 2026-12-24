@@ -168,3 +168,20 @@ def test_retry_snapshots_are_immutable_and_partial_preserves_current(monkeypatch
     assert saved.read_bytes() == original
     assert json.loads(retry.read_text())["collection_status"] == "partial"
     assert json.loads((tmp_path / "lifecycle.json").read_text())["content_hash"] == first["content_hash"]
+
+
+def test_format_read_from_the_same_venue_keeps_the_revision(tmp_path):
+    post = {**raw_post(), "caption_raw": "Register for our Python workshop on November 20, 2026\n📍 EV Atrium 🗓️"}
+    save_raw(tmp_path, post)
+    fixed = build_draft(post)
+    old = copy.deepcopy(fixed)
+    old["opportunity"].update(location="EV Atrium 🗓️", format="unknown")
+    old["evidence"] = [item for item in old["evidence"] if item["field"] != "format"]
+    store_draft(tmp_path, post, old, track_source(tmp_path, post))
+    store_draft(tmp_path, post, fixed, track_source(tmp_path, post))
+    saved = json.loads((tmp_path / "drafts/lifecycle.json").read_text())["opportunity"]
+    assert (saved["content_revision"], saved["location"], saved["format"]) == (1, "EV Atrium", "in_person")
+    moved = copy.deepcopy(fixed)
+    moved["opportunity"]["format"] = "online"
+    store_draft(tmp_path, post, moved, track_source(tmp_path, post))
+    assert json.loads((tmp_path / "drafts/lifecycle.json").read_text())["opportunity"]["content_revision"] == 2
