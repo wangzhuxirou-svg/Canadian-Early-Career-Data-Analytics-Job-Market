@@ -44,11 +44,11 @@ def _configure_logging() -> None:
     )
 
 
-def _select_analysis_jobs(df: pd.DataFrame) -> pd.DataFrame:
-    '''Keep only core role families and career levels for formal analysis.'''
+def _select_analysis_jobs(df: pd.DataFrame, roles: set[str] = CORE_ROLE_FAMILIES) -> pd.DataFrame:
+    '''Keep only the given role families and core career levels.'''
     country = df['job_country'].astype('string').str.strip().str.upper()
     eligible = (
-        df['classified_role_family'].isin(CORE_ROLE_FAMILIES)
+        df['classified_role_family'].isin(roles)
         & df['classified_career_level'].isin(CORE_CAREER_LEVELS)
         & ~df['is_senior'].fillna(False)
         & ~df['is_old_posting'].fillna(False)

@@ -12,7 +12,13 @@
         "data_engineer",
         "product_analyst",
         "operations_analyst",
-        "financial_risk_analyst"
+        "financial_risk_analyst",
+        "software_developer",
+        "web_developer",
+        "actuarial_analyst",
+        "statistical_analyst",
+        "cybersecurity_analyst",
+        "it_support"
       ]
     },
     "roleSubtype": {

@@ -42,6 +42,34 @@ ALTERNATIVE_ROLE_QUERIES = {
     'business_analyst': '"business systems analyst" OR "business process analyst" OR "business analysis"',
 }
 
+# Roles that the website adds next. They are collected privately and never released
+# while they are absent from CORE_ROLE_FAMILIES; see src/new_roles.py.
+NEW_ROLE_QUERIES = {
+    'software_developer': '"software developer" OR "software engineer" OR "application developer"',
+    'web_developer': '"web developer" OR "front end developer" OR "frontend developer"',
+    'actuarial_analyst': '"actuarial analyst" OR "actuarial"',
+    'statistical_analyst': '"statistical analyst" OR "statistician" OR "biostatistician"',
+    'cybersecurity_analyst': '"cybersecurity analyst" OR "information security analyst" OR "security analyst"',
+    'it_support': '"it support" OR "help desk" OR "technical support" OR "service desk"',
+}
+# The first role that matches a title wins, so the general software role comes last.
+NEW_ROLE_KEYWORDS = {
+    'actuarial_analyst': ['actuarial', 'actuary', 'actuaire', 'actuariat'],
+    'statistical_analyst': ['statistical', 'statistician', 'biostatistician', 'biostatistics', 'statisticien'],
+    'cybersecurity_analyst': ['cybersecurity', 'cyber security', 'information security', 'it security',
+                              'security analyst', 'security operations', 'soc analyst', 'threat intelligence',
+                              'cybersécurité'],
+    'it_support': ['it support', 'help desk', 'helpdesk', 'service desk', 'technical support', 'desktop support',
+                   'it technician', 'user support', 'soutien informatique', 'support informatique'],
+    'web_developer': ['web developer', 'web development', 'front end', 'frontend', 'développeur web'],
+    'software_developer': ['software developer', 'software development', 'software engineer', 'software engineering',
+                           'application developer', 'applications developer', 'back end', 'backend', 'full stack',
+                           'fullstack', 'programmer analyst', 'java developer', 'python developer', 'net developer',
+                           'mobile developer', 'ios developer', 'android developer', 'développeur logiciel'],
+}
+# Share of the leftover requests of a round that the new roles may use.
+NEW_ROLE_SHARE = 0.5
+
 # Official statistics cover market size by region, so these searches only need enough
 # student postings per role: two thirds target Toronto and the rest stay nationwide.
 PRIMARY_LOCATION = 'Toronto'

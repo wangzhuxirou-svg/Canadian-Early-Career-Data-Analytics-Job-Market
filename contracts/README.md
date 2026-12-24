@@ -53,6 +53,12 @@ The only counted primary roles are `data_analyst`, `business_analyst`,
 subcategories are `financial_analysis` and `risk_analysis` on the eighth role;
 they are not additional primary roles. A job must have at most one `role_id`.
 
+The schema also accepts `software_developer`, `web_developer`, `actuarial_analyst`,
+`statistical_analyst`, `cybersecurity_analyst` and `it_support`. These six are reserved
+for the next website version: releases do not contain them, and the query matrix
+`jsearch-role-career-matrix-v1` still covers the eight roles above. Publishing them
+needs a new matrix version that the website has approved.
+
 Use `role_id: null` and `role_classification_status: "needs_review"` for
 cross-class, unclear, or seniority-conflicted jobs. Keep the legacy classifier
 outcome in `role_classification_label` (`hybrid`, `adjacent_hybrid`, `other`,
