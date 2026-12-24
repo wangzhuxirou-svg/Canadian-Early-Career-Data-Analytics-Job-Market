@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
-from config.settings import SOFT_SKILL_KEYWORDS, TECHNICAL_SKILLS_KEYWORDS
+from config.settings import ORDINARY_TOOL_WORDS, SOFT_SKILL_KEYWORDS, TECHNICAL_SKILLS_KEYWORDS
 from src.opportunities.content import DATED_FOLLOWUP, exclusion_reason
 from src.opportunities.ocr_quality import normalize_date_spacing
 from src.opportunities.temporal import clock_range, deadline_clock, relative_deadline
@@ -739,6 +739,10 @@ def _classified_values(parts: list[dict], rules: dict[str, tuple[str, ...]], mat
     return results
 
 
+# Club posts use "spark" and "azure" as ordinary words; as tools they are capitalized.
+EVERYDAY_WORDS = re.compile(rf"{ORDINARY_TOOL_WORDS}|\b(?:spark|azure)\b")
+
+
 def _skills(parts: list[dict]) -> dict[str, list[dict]]:
     results = {}
     for skill_id, keywords in SKILL_CATALOG.items():
@@ -746,7 +750,7 @@ def _skills(parts: list[dict]) -> dict[str, list[dict]]:
             matching_lines = [
                 line.strip()
                 for line in part["text"].splitlines()
-                if _contains_word(line, tuple(keywords))
+                if _contains_word(EVERYDAY_WORDS.sub(" ", line), tuple(keywords))
             ]
             if matching_lines:
                 results[skill_id] = [{

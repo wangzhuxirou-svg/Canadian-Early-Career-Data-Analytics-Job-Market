@@ -283,3 +283,13 @@ def test_experience_years_read_decimals_and_ignore_schooling(description, years)
 ])
 def test_skill_names_in_lists_and_product_names(description, expected):
     assert set(extract_skills(description, MARKET_SKILLS_KEYWORDS)) == expected
+
+
+@pytest.mark.parametrize(("description", "expected"), [
+    ("Able to navigate and excel in a rapidly evolving team", set()),
+    ("A place where you can excel. Spark new ideas!", set()),
+    ("SQL and Excel. Advanced excel, python; Excel at an advanced level", {"sql", "excel", "python"}),
+    ("Apache Spark and Azure", {"spark", "azure"}),
+])
+def test_everyday_words_are_not_tools(description, expected):
+    assert set(extract_skills(description, MARKET_SKILLS_KEYWORDS)) == expected

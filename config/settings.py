@@ -428,6 +428,14 @@ TECHNICAL_SKILLS_KEYWORDS = {
 
 # Job descriptions are matched by whole words. Instagram extraction matches substrings,
 # so it keeps the shorter list above.
+# Everyday uses of words that are also tool names: "excel in your role", "spark new ideas".
+ORDINARY_TOOL_WORDS = (
+    r"\b(?:can|will|to|you|and|who)\s+excel(?=\s+(?:in|at|as|within|under|both)\b)"
+    r"|\b(?:can|will|to|you)\s+excel(?=\s*[.!,])"
+    r"|\b[Ss][Pp][Aa][Rr][Kk]\s+(?=(?:your|a|an|the|some|new|joy|change|ideas?|interest|curiosity|creativity"
+    r"|conversations?|excitement|inspiration|innovation|connections?|(?:long-)?lasting|friendships?)\b)"
+)
+
 MARKET_SKILLS_KEYWORDS = {
     **TECHNICAL_SKILLS_KEYWORDS,
     'r': ['r programming', 'r language', 'r studio', 'rstudio', 'r shiny', 'tidyverse', 'ggplot2',
