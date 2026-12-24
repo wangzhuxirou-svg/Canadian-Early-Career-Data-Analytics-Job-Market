@@ -104,7 +104,8 @@ def test_candidate_build_timestamp_follows_reprocessing(tmp_path, monkeypatch):
             archive.writestr(name, "{}")
     pin = tmp_path / "pin.json"
     pin.write_text(json.dumps({"archiveSha256": sha256(baseline.read_bytes()).hexdigest(), "datasetVersion": "old"}), encoding="utf-8")
-    bundle = {"manifest": {"dataset_version": "old"}, "opportunities": []}
+    bundle = {"manifest": {"dataset_version": "old"}, "opportunities": [], "market_jobs": [], "courses": [],
+              "resources": [], "skills": []}
     monkeypatch.setattr(module, "validate_package", lambda _: bundle)
     evidence = {"sources": []}
     original_read = module.read_json

@@ -18,7 +18,7 @@ from src.export_bundle import (
 from src.feature_engineering import classify_one_career_level, classify_role_title_details, extract_skills
 from src.formal_collection import export_completed_round
 from src.history import CollectionHistory
-from src.market_export import MARKET_AREA_IDS, _skill_catalog
+from src.market_export import MARKET_AREA_IDS, used_skills
 from src.market_identity import clean_employer, market_area, merge_postings, outside_canada, past_season
 from src.opportunities.temporal import expiration_reason
 from src.review_market_changes import _duplicates
@@ -202,9 +202,6 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
                 {*recorded["latest_job_ids"], *(row["source_job_id"] for row in additions)}
             )
     bundle["market_jobs"] = sorted([*kept, *additions], key=lambda row: row["job_key"])
-    skills = {row["skill_id"]: row for row in bundle["skills"]}
-    skills.update({row["skill_id"]: row for row in _skill_catalog(bundle["market_jobs"], [], [])})
-    bundle["skills"] = sorted(skills.values(), key=lambda row: row["skill_id"])
     dates = [row["posted_date"] for row in bundle["market_jobs"] if row["posted_date"]]
     now = datetime.now(timezone.utc)
     manifest.update(dataset_version=version, generated_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -212,6 +209,7 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
                     posting_from=min(dates, default=None), posting_to=max(dates, default=None))
     expired = {row["opportunity_id"] for row in bundle["opportunities"] if expiration_reason(row, now)}
     bundle["opportunities"] = [row for row in bundle["opportunities"] if row["opportunity_id"] not in expired]
+    bundle["skills"] = used_skills(bundle)
     for source in evidence["sources"]:
         if source["dataset"] == "opportunities":
             source["record_ids"] = [key for key in source["record_ids"] if key not in expired]

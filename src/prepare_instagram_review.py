@@ -26,6 +26,7 @@ from src.export_bundle import (
     session_name,
     validate_package,
 )
+from src.market_export import used_skills
 from src.opportunities.drafts import TAG_FIELDS
 from src.opportunities.temporal import expiration_reason
 from src.opportunities.extract import public_eligibility, verified_official_activity, verified_open_enrollment
@@ -252,6 +253,7 @@ def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, 
 
     manifest.update(dataset_version=version, generated_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
     bundle["opportunities"] = [row for row in bundle["opportunities"] if row["opportunity_id"] not in expired]
+    bundle["skills"] = used_skills(bundle)
     for source in evidence["sources"]:
         if source["dataset"] == "opportunities":
             source["record_ids"] = [key for key in source["record_ids"] if key not in expired]

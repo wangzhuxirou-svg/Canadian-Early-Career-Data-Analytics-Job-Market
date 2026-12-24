@@ -17,6 +17,7 @@ from src.clean import clean_locations
 from src.export_bundle import (
     _candidate_digest, _verify_checksums, build_package, publish_package, validate_package,
 )
+from src.market_export import used_skills
 from src.market_identity import clean_employer, past_season, market_area, merge_postings, outside_canada, posting_id
 
 FIXTURE = Path(__file__).resolve().parents[1] / "contracts/fixtures/valid_bundle.json"
@@ -363,3 +364,26 @@ def test_past_seasons_and_page_text_are_recognized():
     assert clean_employer("UMC Inc.   This link will open in a new window") == "UMC Inc."
     assert clean_employer("Posting Date:03/ 12/2026") is None
     assert clean_employer("Kiewit") == "Kiewit"
+
+
+def test_skills_that_nothing_uses_leave_the_catalog(tmp_path, monkeypatch):
+    first, second = job("a", "one", technical_skill_ids=["siem"]), job("b", "two", technical_skill_ids=["sql"])
+    history = [{"source_job_id": first["source_job_id"], "job_description": "Entry level role using Python."}]
+    template = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    template["skills"].append({"skill_id": "siem", "label": "SIEM", "category": "technical", "aliases": ["siem"]})
+    fixture = tmp_path / "with-siem.json"
+    fixture.write_text(json.dumps(template), encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "FIXTURE", fixture)
+
+    _, bundle = prepare(tmp_path, monkeypatch, [first], [first, second], history)
+
+    catalog = {row["skill_id"] for row in bundle["skills"]}
+    assert "siem" not in catalog and {"python", "sql"} <= catalog
+    assert {skill for row in bundle["opportunities"] for skill in row["skill_ids"]} <= catalog
+
+
+def test_an_activity_can_bring_a_new_skill_into_the_catalog():
+    bundle = {"market_jobs": [], "courses": [], "resources": [{"skill_ids": ["sql"]}], "skills": [],
+              "opportunities": [{"skill_ids": ["tensorflow", "teamwork"]}]}
+    assert [(row["skill_id"], row["label"]) for row in used_skills(bundle)] == [
+        ("sql", "SQL"), ("teamwork", "Teamwork"), ("tensorflow", "TensorFlow")]
