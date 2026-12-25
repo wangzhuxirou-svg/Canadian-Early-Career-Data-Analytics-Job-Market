@@ -79,16 +79,16 @@
   },
   {
     "resource_id": "uoft-scinet-python-recordings",
-    "title": "U of T SciNet: Introduction to Programming in Python - Course Archive",
+    "title": "U of T SciNet: SCMP142 Introduction to Programming with Python (Self-Paced)",
     "resource_type": "course",
     "skill_ids": [
       "python"
     ],
     "level": "beginner",
-    "eligibility_note": "Free training archive, not a currently scheduled live class. SciNet says most past course recordings and slides are openly available; individual access may require guest access or login. Follow SCMP142 in the catalogue. No automatic certificate is promised.",
-    "source_url": "https://education.scinet.utoronto.ca/theme/scinet3/course/index2.php",
-    "verified_at": "2026-10-28T01:58:14Z",
-    "mapping_evidence": "The SciNet catalogue lists SCMP142 Introduction to Programming in Python and past offerings with course materials. This entry is an archive route, not a claim of current registration."
+    "eligibility_note": "Free self-paced course for people new to programming. Sign in and enrol yourself: use a CCDB account, or request access from courses@scinet.utoronto.ca. SciNet describes a completion badge. Logged-in access was not tested.",
+    "source_url": "https://education.scinet.utoronto.ca/course/view.php?id=1384",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The course teaches Python 3 basics in 13 lessons: variables, functions, scripts, input and output, files and modules."
   },
   {
     "resource_id": "utsc-fmi-foundations",
@@ -133,6 +133,218 @@
     "source_url": "https://utsc.utoronto.ca/thebridge/entrepreneurship-open-learning-series",
     "verified_at": "2026-10-28T01:58:14Z",
     "mapping_evidence": "The five modules address entrepreneurship, value propositions, target markets and market research. This is direction exploration; no current tool skill is inferred."
+  },
+  {
+    "resource_id": "uoft-clss-working-in-teams",
+    "title": "U of T Student Life: Strategies for Working in Teams",
+    "resource_type": "documentation",
+    "skill_ids": [
+      "teamwork"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free two-page PDF, readable without signing in. Written for course group projects.",
+    "source_url": "https://www.studentlife.utoronto.ca/wp-content/uploads/CLSS_Working-in-Teams_AODA.pdf",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The Centre for Learning Strategy Support handout covers common team problems, team roles, shared working practices and a written group agreement."
+  },
+  {
+    "resource_id": "uoft-clss-problem-solving-statistics",
+    "title": "U of T Student Life: Problem-Solving Strategy for Statistics",
+    "resource_type": "documentation",
+    "skill_ids": [
+      "problem_solving"
+    ],
+    "level": "intermediate",
+    "eligibility_note": "Free 12-page PDF, readable without signing in. Examples come from a second-year Statistics course, so basic hypothesis testing helps.",
+    "source_url": "https://www.studentlife.utoronto.ca/wp-content/uploads/Problem-Solving-for-Statistics_AODA.pdf",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The handout teaches a three-step method (plan, solve, check) for multi-step problems and applies it to worked statistics examples."
+  },
+  {
+    "resource_id": "utsc-aacc-critical-thinking",
+    "title": "UTSC Academic Advising & Career Centre: Learning Critical Thinking Skills",
+    "resource_type": "documentation",
+    "skill_ids": [
+      "problem_solving"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free three-page PDF, readable without signing in.",
+    "source_url": "https://www.utsc.utoronto.ca/aacc/sites/utsc.utoronto.ca.aacc/files/docs/Critical%20thinking.pdf",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The tipsheet explains critical thinking and how to practise it with Socratic questioning and Bloom's taxonomy."
+  },
+  {
+    "resource_id": "utsc-ctl-academic-communication",
+    "title": "UTSC Centre for Teaching and Learning: Academic Communication",
+    "resource_type": "documentation",
+    "skill_ids": [
+      "communication",
+      "presentation"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free web page for UTSC students, readable without signing in.",
+    "source_url": "https://www.utsc.utoronto.ca/ctl/academic-communication",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The page gives tips for academic listening and speaking, including class presentations, group discussions and interviews."
+  },
+  {
+    "resource_id": "utsc-aacc-time-management",
+    "title": "UTSC Academic Advising & Career Centre: Time Management",
+    "resource_type": "documentation",
+    "skill_ids": [
+      "time_management"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free web page, readable without signing in.",
+    "source_url": "https://www.utsc.utoronto.ca/aacc/time-management",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The tipsheet explains how to plan a week, set priorities and review progress."
+  },
+  {
+    "resource_id": "utsc-cscc09-web-programming",
+    "title": "UTSC CSCC09: Programming on the Web - Course Site",
+    "resource_type": "course",
+    "skill_ids": [
+      "html_css",
+      "javascript",
+      "rest_api"
+    ],
+    "level": "intermediate",
+    "eligibility_note": "Public lecture slides for a UTSC course. Reading them is free and needs no enrolment, but gives no credit; labs and assignments may need course access. Prior programming experience is expected.",
+    "source_url": "https://thierrysans.me/CSCC09/lectures/",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The Fall 2026 lecture list includes HTML and CSS, JavaScript, Web APIs with REST references, data storage, security and deployment."
+  },
+  {
+    "resource_id": "uoft-csc207-java-notes",
+    "title": "U of T CSC207: Software Design Course Notes",
+    "resource_type": "course",
+    "skill_ids": [
+      "java",
+      "git"
+    ],
+    "level": "intermediate",
+    "eligibility_note": "Public course notes on GitHub, free to read without enrolment. Assumes earlier programming courses. Exercises need Java and Git installed.",
+    "source_url": "https://github.com/CSC207-UofT/207-course-notes",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "Chapters cover working with Git, an introduction to Java, classes, generics, collections, design principles and design patterns."
+  },
+  {
+    "resource_id": "uoft-scinet-linux-shell",
+    "title": "U of T SciNet: SCMP101 Introduction to the Linux Shell (Sep 2026)",
+    "resource_type": "course",
+    "skill_ids": [
+      "linux"
+    ],
+    "level": "beginner",
+    "eligibility_note": "The September 2026 session has ended. The page lists slides and a recording; SciNet says slides and recordings are open to anyone. Opening each file was not tested.",
+    "source_url": "https://education.scinet.utoronto.ca/course/view.php?id=1407",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The course introduces basic Linux/UNIX command-line use."
+  },
+  {
+    "resource_id": "uoft-scinet-python-to-cpp",
+    "title": "U of T SciNet: SCMP241 From Python to C++ (Nov 2023)",
+    "resource_type": "course",
+    "skill_ids": [
+      "cpp"
+    ],
+    "level": "intermediate",
+    "eligibility_note": "The 2023 workshop has ended; its lecture notes are on the page. Requires basic Python, as in SciNet SCMP142.",
+    "source_url": "https://education.scinet.utoronto.ca/course/view.php?id=1309",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The workshop teaches C++ basics to people who already program in Python."
+  },
+  {
+    "resource_id": "utsc-bridge-oreilly",
+    "title": "UTSC BRIDGE: O'Reilly Online Learning (U of T Subscription)",
+    "resource_type": "other",
+    "skill_ids": [],
+    "level": "unknown",
+    "eligibility_note": "A library subscription with books, videos and learning paths, not one course. Open the O'Reilly link on the page and sign in with a UTORid. Signed-in access was not tested.",
+    "source_url": "https://www.utsc.utoronto.ca/thebridge/oreilly-online-learning",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The BRIDGE lists this database under topics including Excel, Power BI, Python, R and VBA. General platform access does not establish a skill mapping; search it for a specific title."
+  },
+  {
+    "resource_id": "uoft-csc290-communication",
+    "title": "U of T CSC290: Communication Skills for Computer Scientists (Fall 2018)",
+    "resource_type": "course",
+    "skill_ids": [
+      "communication",
+      "presentation",
+      "teamwork"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Public slides and worksheets from a past U of T Mississauga course, free to read without enrolment. The schedule and deadlines are from 2018; some readings need Quercus.",
+    "source_url": "https://www.cs.toronto.edu/~lczhang/csc290_20189/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The schedule covers communication in computing careers: interpersonal communication, presentation skills, technical writing and team charters."
+  },
+  {
+    "resource_id": "uoft-csc343-sql-notes",
+    "title": "U of T CSC343: Lecture Notes on SQL",
+    "resource_type": "course",
+    "skill_ids": [
+      "sql"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Public course notes, updated January 2026 and free to read without enrolment. Running the examples needs a database such as PostgreSQL.",
+    "source_url": "https://www.teach.cs.toronto.edu/~csc343h/fall/readings/index.html",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The notes cover SQL queries, aggregation, HAVING, views, NULL values, joins, subqueries, data changes and table definitions."
+  },
+  {
+    "resource_id": "uoft-mdl-power-bi-intro",
+    "title": "U of T Map & Data Library: Introduction to Power BI",
+    "resource_type": "tutorial",
+    "skill_ids": [
+      "power_bi"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free tutorial with sample files, readable without signing in. Requires Power BI Desktop; the UTSC BRIDGE Lab lists Power BI among its tools.",
+    "source_url": "https://mdlutoronto.github.io/power-bi-introduction/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The tutorial builds bar graphs, line graphs, pie charts and scatter plots in Power BI Desktop, then saves and publishes them."
+  },
+  {
+    "resource_id": "uoft-mdl-openrefine-messy-data",
+    "title": "U of T Map & Data Library: Working with Messy Data in OpenRefine",
+    "resource_type": "course",
+    "skill_ids": [
+      "attention_to_detail"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Self-paced Quercus course (UTORid required) and a workshop recording on the same page. OpenRefine is free. Course enrolment was not tested.",
+    "source_url": "https://mdlutoronto.github.io/openrefine-info-tutorials-workshops/working-with-messy-data/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "Learners find patterns and inconsistencies in data, then normalize and transform it. The mapping covers careful checking of data."
+  },
+  {
+    "resource_id": "uoft-mdl-python-beginners",
+    "title": "U of T Map & Data Library: Programming for Absolute Beginners Using Python, Part 1",
+    "resource_type": "tutorial",
+    "skill_ids": [
+      "python"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free workshop recording from March 2025. The library's Python guide also links Part 2 and U of T JupyterHub, which runs Python in a browser with a UTORid.",
+    "source_url": "https://mdlutoronto.github.io/python-programming-absolute-beginners-part1-mar-2025/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The workshop introduces Python data types, variables, operators, if statements and loops."
+  },
+  {
+    "resource_id": "uoft-mdl-r-intermediate",
+    "title": "U of T Map & Data Library: R - Intermediate",
+    "resource_type": "course",
+    "skill_ids": [
+      "r"
+    ],
+    "level": "intermediate",
+    "eligibility_note": "Self-paced Quercus course for people who have used R before. A UTORid is required; the page also links the videos. Course enrolment was not tested.",
+    "source_url": "https://mdlutoronto.github.io/self-paced-intermediate-r/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The course covers reshaping data, dplyr, if statements, loops, functions and ggplot2."
   },
   {
     "resource_id": "tableau-superstore-guided-analysis",
@@ -423,5 +635,96 @@
     "source_url": "https://www.tensorflow.org/tutorials/quickstart/beginner",
     "verified_at": "2026-10-28T00:12:11Z",
     "mapping_evidence": "The tutorial imports TensorFlow and uses it to train and evaluate a neural-network image classifier."
+  },
+  {
+    "resource_id": "microsoft-vba-getting-started",
+    "title": "Microsoft Learn: Getting Started with VBA in Office",
+    "resource_type": "tutorial",
+    "skill_ids": [
+      "vba"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Public tutorial. Practice requires a desktop version of Office with the Developer tab.",
+    "source_url": "https://learn.microsoft.com/en-us/office/vba/library-reference/concepts/getting-started-with-vba-in-office",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The article explains objects, properties and methods, recording and editing macros, and debugging."
+  },
+  {
+    "resource_id": "kubernetes-basics",
+    "title": "Kubernetes: Learn Kubernetes Basics",
+    "resource_type": "tutorial",
+    "skill_ids": [
+      "kubernetes"
+    ],
+    "level": "intermediate",
+    "eligibility_note": "Public tutorial. Practice uses Minikube and kubectl on your computer; learn containers first.",
+    "source_url": "https://kubernetes.io/docs/tutorials/kubernetes-basics/",
+    "verified_at": "2026-12-24T04:40:00Z",
+    "mapping_evidence": "The tutorial covers deploying, scaling, updating and debugging a containerized app on a cluster."
+  },
+  {
+    "resource_id": "ecampusontario-stakeholder-management",
+    "title": "eCampusOntario: Project Management, Chapter 5 - Stakeholder Management",
+    "resource_type": "documentation",
+    "skill_ids": [
+      "stakeholder_management"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free open textbook chapter, readable without signing in.",
+    "source_url": "https://ecampusontario.pressbooks.pub/projectmanagement/chapter/chapter-5-project-stakeholders-project-management/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The chapter explains who project stakeholders are, why to identify them early and how to manage their expectations."
+  },
+  {
+    "resource_id": "docker-get-started-path",
+    "title": "Docker: Get Started with Docker Containers",
+    "resource_type": "course",
+    "skill_ids": [
+      "docker"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free official learning path of four guides, about 77 minutes in total. Practice requires installing Docker.",
+    "source_url": "https://docs.docker.com/learn/paths/get-started-with-docker-containers/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The guides explain containers and images, run and configure a container, keep data, and start a multi-container app with Compose."
+  },
+  {
+    "resource_id": "databricks-notebook-tutorial",
+    "title": "Databricks: Query and Visualize Data from a Notebook",
+    "resource_type": "tutorial",
+    "skill_ids": [
+      "databricks"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Public tutorial. A Databricks workspace is needed; the no-cost Free Edition is meant for learning and has usage limits.",
+    "source_url": "https://docs.databricks.com/aws/en/getting-started/quick-start",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The tutorial queries a sample table in a notebook with SQL, Python, Scala or R and charts the result."
+  },
+  {
+    "resource_id": "microsoft-azure-cloud-concepts",
+    "title": "Microsoft Learn: Introduction to Cloud Infrastructure - Describe Cloud Concepts",
+    "resource_type": "course",
+    "skill_ids": [
+      "azure"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Free online learning path of about one hour; no Azure subscription is needed to read it. Azure for Students is a separate offer for full-time university students.",
+    "source_url": "https://learn.microsoft.com/en-us/training/paths/microsoft-azure-fundamentals-describe-cloud-concepts/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The path introduces cloud concepts and is the first of a four-part beginner series on Azure services."
+  },
+  {
+    "resource_id": "aws-cloud-foundations-training",
+    "title": "AWS Training: Cloud Foundations for Beginners",
+    "resource_type": "course",
+    "skill_ids": [
+      "aws"
+    ],
+    "level": "beginner",
+    "eligibility_note": "Official training page with self-paced digital courses. An AWS training account may be needed; check the price of each course before enrolling.",
+    "source_url": "https://aws.amazon.com/training/learn-about/cloud-practitioner/",
+    "verified_at": "2026-12-24T04:50:00Z",
+    "mapping_evidence": "The page offers a beginner learning plan on AWS core services, pricing and security, and the Cloud Practitioner Essentials course."
   }
 ]

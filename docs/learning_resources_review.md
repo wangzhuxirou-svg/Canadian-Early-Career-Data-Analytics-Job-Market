@@ -1,7 +1,7 @@
 # D5 learning resource selection and handoff
 
 Reviewed on 2026-10-27, America/Toronto. Resource verification instants use UTC.
-The catalog contains 33 entries: 11 campus or university-access entries and
+The catalog then contained 33 entries: 11 campus or university-access entries and
 22 external learning entries. Existing resource IDs are retained. The Excel
 help portal and Power BI overview now point to specific guided exercises.
 
@@ -75,3 +75,19 @@ their referenced skills. These checks validate structure and references, not
 actual account access, learning quality or human approval. Rebuild a separate
 versioned package when handing off; this catalog edit does not update an
 already-generated historical package or publish anything online.
+
+## Additions reviewed on 2026-12-24 (UTC)
+
+Sixteen campus and seven external entries were added. They cover every skill that
+published postings ask for, including all seven soft skills, which had none.
+University pages were opened online; signed-in access was not tested. Course
+sites and recordings give no credit or enrolment. The Python entry now opens
+SciNet's self-paced course instead of the general catalogue.
+
+Entries were chosen for undergraduates in mathematics, computer science and
+statistics. Guides written for education graduate students, grammar advice, an
+archived 2015 video module and pages that only sign people up were left out.
+O'Reilly access, like the Coursera portal, keeps empty `skill_ids`.
+
+A job-data release adds a new entry when it uses at least one of the entry's
+skills, so a resource alone never brings back an unused skill label.

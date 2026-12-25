@@ -109,8 +109,8 @@ def _correct_published(jobs: list[dict], locations: dict, descriptions: dict) ->
     return areas_corrected, skills_corrected, classes_corrected
 
 
-def _refresh_resources(bundle: dict) -> int:
-    """Use the current wording and link of resources that are already published."""
+def _refresh_resources(bundle: dict, evidence: dict, jobs: list[dict]) -> tuple[int, int]:
+    """Bring published resources up to date and add reviewed ones for skills this release uses."""
     current = {row["resource_id"]: row for row in read_json(RESOURCES_DIR / "learning_resources.json")}
     refreshed = 0
     for index, row in enumerate(bundle["resources"]):
@@ -118,7 +118,50 @@ def _refresh_resources(bundle: dict) -> int:
         if replacement and replacement != row and replacement["verified_at"] > row["verified_at"]:
             bundle["resources"][index] = replacement
             refreshed += 1
-    return refreshed
+    used = {skill for row in jobs for skill in [*row["technical_skill_ids"], *row["soft_skill_ids"]]}
+    used.update(skill for row in bundle["opportunities"] for skill in row["skill_ids"])
+    published = {row["resource_id"] for row in bundle["resources"]}
+    # A resource for a skill that nothing else uses would only add an unused label.
+    added = [row for key, row in current.items()
+             if key not in published and (not row["skill_ids"] or used & set(row["skill_ids"]))]
+    if added:
+        usage_ref = next(row["usage_ref"] for row in evidence["sources"]
+                         if row["dataset"] == "resources" and row["usage_ref"])
+        evidence["sources"].extend({
+            "source_id": f"resources-{row['resource_id']}", "dataset": "resources", "source_url": row["source_url"],
+            "status": "verified_publishable", "checked_at": row["verified_at"], "record_ids": [row["resource_id"]],
+            "usage_ref": usage_ref,
+        } for row in added)
+        # The reviewed file lists university resources first; keep that order.
+        order = {key: position for position, key in enumerate(current)}
+        bundle["resources"] = sorted([*bundle["resources"], *added],
+                                     key=lambda row: order.get(row["resource_id"], len(order)))
+    return refreshed, len(added)
+
+
+def _refresh_courses(bundle: dict, evidence: dict) -> tuple[int, int]:
+    """Bring published courses up to date and add the other reviewed calendar courses."""
+    current = {row["course_id"]: row for row in read_json(RESOURCES_DIR / "courses.json")}
+    refreshed = 0
+    for index, row in enumerate(bundle["courses"]):
+        replacement = current.get(row["course_id"])
+        if replacement and replacement != row and replacement["verified_at"] > row["verified_at"]:
+            bundle["courses"][index] = replacement
+            refreshed += 1
+    published = {row["course_id"] for row in bundle["courses"]}
+    added = [row for key, row in current.items() if key not in published]
+    if added:
+        usage_ref = next(row["usage_ref"] for row in evidence["sources"]
+                         if row["dataset"] == "courses" and row["usage_ref"])
+        evidence["sources"].extend({
+            "source_id": f"courses-{row['course_id']}", "dataset": "courses", "source_url": row["official_url"],
+            "status": "verified_publishable", "checked_at": row["verified_at"], "record_ids": [row["course_id"]],
+            "usage_ref": usage_ref,
+        } for row in added)
+        order = {key: position for position, key in enumerate(current)}
+        bundle["courses"] = sorted([*bundle["courses"], *added],
+                                   key=lambda row: order.get(row["course_id"], len(order)))
+    return refreshed, len(added)
 
 
 def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
@@ -155,7 +198,8 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
     rejected = {row["job_key"]: reason for row in published if (reason := _outside_sample(row, descriptions))}
     accepted = [dict(row) for row in published if row["job_key"] not in rejected]
     corrected_areas, corrected_skills, corrected_classes = _correct_published(accepted, locations, descriptions)
-    refreshed_resources = _refresh_resources(bundle)
+    refreshed_resources, added_resources = _refresh_resources(bundle, evidence, [*accepted, *latest_jobs])
+    refreshed_courses, added_courses = _refresh_courses(bundle, evidence)
     details = {row["source_job_id"]: (locations.get(row["source_job_id"], (None, None))[1],
                                       descriptions.get(row["source_job_id"]))
                for row in [*published, *latest_jobs]}
@@ -175,7 +219,8 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         additions.append(row)
         if row["source_url"]:
             seen_urls.add(row["source_url"])
-    corrections = corrected_areas + corrected_skills + corrected_classes + refreshed_resources
+    corrections = (corrected_areas + corrected_skills + corrected_classes + refreshed_resources + added_resources
+                   + refreshed_courses + added_courses)
     if not additions and not corrections and len(existing) == len(published):
         return {"added": 0}
 
@@ -235,6 +280,9 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         "skills_corrected": corrected_skills,
         "classifications_corrected": corrected_classes,
         "resources_refreshed": refreshed_resources,
+        "resources_added": added_resources,
+        "courses_refreshed": refreshed_courses,
+        "courses_added": added_courses,
         "outside_canada_removed": [
             row["job_title"] for row in published if rejected.get(row["job_key"]) == "outside_canada"
         ],

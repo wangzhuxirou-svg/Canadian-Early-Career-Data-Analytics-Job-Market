@@ -4,10 +4,25 @@
     "title": "Introduction to Computer Science I",
     "official_url": "https://utsc.calendar.utoronto.ca/course/csca08h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": ["python"],
+    "candidate_skill_ids": [
+      "python"
+    ],
     "evidence_text": "Programming in an object-oriented language such as Python.",
-    "verified_at": "2026-10-28T01:36:57Z",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "Grade 12 Calculus and Vectors and [one other Grade 12 mathematics course or CTL Math Preparedness course with additional resources for CMS students]."
+  },
+  {
+    "course_id": "CSCA20H3",
+    "title": "Introduction to Programming",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/csca20h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "python",
+      "sql"
+    ],
+    "evidence_text": "Course materials include Python and SQLite worksheets and a database assignment; Fall 2025 labs use Python.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": null
   },
   {
     "course_id": "CSCA48H3",
@@ -15,18 +30,42 @@
     "official_url": "https://utsc.calendar.utoronto.ca/course/csca48h3",
     "calendar_year": "2026-2027",
     "candidate_skill_ids": [],
-    "evidence_text": "The calendar covers data structures, object-oriented programming, testing, recursion, and program efficiency; it does not name a canonical catalog tool.",
-    "verified_at": "2026-10-28T00:12:11Z",
+    "evidence_text": "The instructor's course page teaches and implements the course in C.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "CSCA08H3"
+  },
+  {
+    "course_id": "CSCA67H3",
+    "title": "Discrete Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/csca67h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Introduction to discrete mathematics: Elementary combinatorics; discrete probability including conditional probability and independence; graph theory including trees, planar graphs, searches and traversals, colouring. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Grade 12 Calculus and Vectors and one other Grade 12 mathematics course"
   },
   {
     "course_id": "CSCB07H3",
     "title": "Software Design",
     "official_url": "https://utsc.calendar.utoronto.ca/course/cscb07h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": [],
-    "evidence_text": "The calendar lists software design, version control, testing, refactoring, and development tools, but does not identify a specific canonical catalog tool.",
-    "verified_at": "2026-10-28T00:12:11Z",
+    "candidate_skill_ids": [
+      "cpp"
+    ],
+    "evidence_text": "The Fall 2026 course site teaches C++ and requires make, valgrind and gdb. The language changes with the instructor; the calendar says \"such as Java\".",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCA48H3 and [CGPA of at least 3.5, or enrolment in a CSC Subject POSt, or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]"
+  },
+  {
+    "course_id": "CSCB09H3",
+    "title": "Software Tools and Systems Programming",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscb09h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "linux"
+    ],
+    "evidence_text": "The Summer 2026 course site covers the Unix shell, C and Linux programming.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "CSCA48H3 and [CGPA of at least 3.5, or enrolment in a CSC Subject POSt, or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]"
   },
   {
@@ -34,39 +73,874 @@
     "title": "Introduction to Databases and Web Applications",
     "official_url": "https://utsc.calendar.utoronto.ca/course/cscb20h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": [],
-    "evidence_text": "The calendar describes database creation, querying, and updating, but does not name SQL or another canonical catalog tool.",
-    "verified_at": "2026-10-28T00:12:11Z",
+    "candidate_skill_ids": [
+      "html_css",
+      "python",
+      "sql"
+    ],
+    "evidence_text": "Course projects shared by several students in 2025 and 2026 use Python (Flask), SQLite, HTML and CSS. This is student work, not an official source.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "Some experience with programming in an imperative language such as Python, Java or C."
+  },
+  {
+    "course_id": "CSCB36H3",
+    "title": "Introduction to the Theory of Computation",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscb36h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Mathematical induction with emphasis on applications relevant to computer science. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCA48H3 and [(CSCA65H3) or CSCA67H3] and [CGPA of at least 3.5, or enrolment in a CSC Subject POSt, or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]"
+  },
+  {
+    "course_id": "CSCB58H3",
+    "title": "Computer Organization",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscb58h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "python"
+    ],
+    "evidence_text": "Winter 2026 Assignment 4 uses ARM32 machine code and a Python assembler. Winter 2025 used MIPS; it changes with the instructor.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[CSCA48H3 or PHYB57H3/(PSCB57H3)] and [CGPA of at least 3.5, or enrolment in a CSC Subject POSt, or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]"
+  },
+  {
+    "course_id": "CSCB63H3",
+    "title": "Design and Analysis of Data Structures",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscb63h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Design, analysis, implementation and comparison of efficient data structures for common abstract data types. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB36H3 and [CGPA of at least 3.5, or enrolment in a CSC Subject POSt, or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]. Corequisite: STAB52H3."
+  },
+  {
+    "course_id": "CSCC01H3",
+    "title": "Introduction to Software Engineering",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc01h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "docker",
+      "git"
+    ],
+    "evidence_text": "The Winter 2026 course classroom on GitHub has a CI/CD exercise with GitHub Actions and Docker. Teams choose their project language.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB07H3, CSCB09H3, and [CGPA of at least 3.5, or enrolment in a CSC Subject POSt, or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]"
+  },
+  {
+    "course_id": "CSCC09H3",
+    "title": "Programming on the Web",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc09h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "git",
+      "html_css",
+      "javascript",
+      "node_js",
+      "react"
+    ],
+    "evidence_text": "The Fall 2026 course site covers HTML, CSS, JavaScript, React, Node.js (Express) and Git.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB09H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]. Corequisite: CSCC43H3."
+  },
+  {
+    "course_id": "CSCC10H3",
+    "title": "Human-Computer Interaction",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc10h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "The Summer 2026 project lets students choose a prototyping tool, such as Figma, Balsamiq or Axure.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB07H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
   },
   {
     "course_id": "CSCC11H3",
     "title": "Introduction to Machine Learning and Data Mining",
     "official_url": "https://utsc.calendar.utoronto.ca/course/cscc11h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": [],
-    "evidence_text": "The calendar covers machine-learning methods but does not name a canonical catalog library or tool.",
-    "verified_at": "2026-10-28T00:12:11Z",
+    "candidate_skill_ids": [
+      "numpy",
+      "python"
+    ],
+    "evidence_text": "Winter 2024 assignments use Python functions and notebooks; tutorials cover NumPy.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "[MATB23H3 or MATB24H3] and MATB41H3 and STAB52H3 and [CGPA of at least 3.5 or enrolment in a CSC Subject POSt or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]."
+  },
+  {
+    "course_id": "CSCC24H3",
+    "title": "Principles of Programming Languages",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc24h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "The Summer 2026 and Winter 2027 course sites teach Haskell and Curry.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB07H3 and CSCB09H3 and CSCB36H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCC37H3",
+    "title": "Introduction to Numerical Algorithms for Computational Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc37h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "matlab"
+    ],
+    "evidence_text": "The Fall 2026 course site provides MATLAB resources. Assignment 3 also accepts Python.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATA22H3 and [MATA36H3 or MATA37H3] and [CGPA of at least 3.5 or enrolment in a CSC Subject POSt or enrolment in a non-CSC Subject POst for which this specific course is a program requirement]"
   },
   {
     "course_id": "CSCC43H3",
     "title": "Introduction to Databases",
     "official_url": "https://utsc.calendar.utoronto.ca/course/cscc43h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": ["sql"],
-    "evidence_text": "Querying and updating databases: the SQL query language. Application programming with SQL.",
-    "verified_at": "2026-10-28T01:36:57Z",
+    "candidate_skill_ids": [
+      "sql"
+    ],
+    "evidence_text": "Querying and updating databases: the SQL query language. Application programming with SQL. Recent student projects use PostgreSQL or MySQL.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "CSCB09H3 and CSCB63H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCC46H3",
+    "title": "Social and Information Networks",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc46h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "The Fall 2025 course site takes assignments as PDF files and mentions no programming tool.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB63H3 and STAB52H3 and [MATA22H3 or MATA23H3] and [a CGPA of 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCC63H3",
+    "title": "Computability and Computational Complexity",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc63h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Introduction to the theory of computability: Turing machines, Church's thesis, computable and non-computable functions, recursive and recursively enumerable sets, reducibility. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB36H3 and CSCB63H3 and [CGPA of at least 3.5, or enrolment in a CSC Subject POSt, or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]]"
+  },
+  {
+    "course_id": "CSCC69H3",
+    "title": "Operating Systems",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc69h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "docker",
+      "git"
+    ],
+    "evidence_text": "The course site uses the Pintos project with C, GDB, Docker and Git.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB07H3 and CSCB09H3 and CSCB58H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCC73H3",
+    "title": "Algorithm Design and Analysis",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc73h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Standard algorithm design techniques: divide-and-conquer, greedy strategies, dynamic programming, linear programming, randomization, and possibly others. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB63H3 and STAB52H3 and [CGPA of at least 3.5 or enrolment in a CSC Subject POSt or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]"
+  },
+  {
+    "course_id": "CSCC85H3",
+    "title": "Fundamentals of Robotics and Automated Systems",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscc85h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Course projects shared by students in Fall 2026 program LEGO EV3 robots in C.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB58H3 and CSCB09H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCD01H3",
+    "title": "Engineering Large Software Systems",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd01h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "git"
+    ],
+    "evidence_text": "The Fall 2026 course site recommends Git, Python and JavaScript. Students contribute to an open-source project that changes each year.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCC01H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCD03H3",
+    "title": "Social Impact of Information Technology",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd03h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: The trade-offs between benefits and risks to society of information systems, and related issues in ethics and public policy. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "14.0 credits and enrolment in a Computer Science Subject POSt. Restricted to students in the Specialist/Specialist Co-op programs in Computer Science or in the Specialist/Specialist Co-op programs in Management and Information Technology"
+  },
+  {
+    "course_id": "CSCD18H3",
+    "title": "Computer Graphics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd18h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Course projects shared by students use C, and weekly exercises from 2024 use MATLAB.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB24H3 and MATB41H3 and [CSCB09H3 or proficiency in C] and CSCC37H3 and [a CGPA of at least 3.5 or enrolment in a Computer Science Subject POSt]"
+  },
+  {
+    "course_id": "CSCD21H3",
+    "title": "Blockchains and Decentralized Applications",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd21h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "The Winter 2027 course site covers Solidity and the Ethereum Virtual Machine.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCC09H3"
+  },
+  {
+    "course_id": "CSCD25H3",
+    "title": "Advanced Data Science",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd25h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course teaches the basic techniques, methodologies, and ways of thinking underlying the application of data science and machine learning to real-world problems. No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB63H3 and CSCC11H3 and [a CGPA of 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCD27H3",
+    "title": "Computer and Network Security",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd27h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Public and symmetric key algorithms and their application; key management and certification; authentication protocols; digital signatures and data integrity; secure network and application protocols;… No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB09H3 and CSCB36H3 and CSCB58H3 and [CGPA of at least 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCD37H3",
+    "title": "Analysis of Numerical Algorithms for Computational Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd37h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "matlab"
+    ],
+    "evidence_text": "The Winter 2026 course site provides MATLAB resources; Winter 2024 assignments required MATLAB code.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCC37H3 and [MATB23H3 or MATB24H3] and MATB41H3 and [CGPA of at least 3.5 or enrolment in a CSC Subject POSt or enrolment in a non-CSC Subject POSt for which this specific course is a program requirement]"
+  },
+  {
+    "course_id": "CSCD43H3",
+    "title": "Database System Technology",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd43h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "sql"
+    ],
+    "evidence_text": "Assignments shared by several students in 2025 run SQL queries on PostgreSQL and change its C source code. This is student work, not an official source.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCC43H3 and CSCC69H3 and CSCC73H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCD54H3",
+    "title": "Technology Innovation and Entrepreneurship",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd54h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course examines high-Tech innovation and entrepreneurship, principles of operation of successful high-tech enterprises, customer identification and validation, product development, business… No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "A minimum of 2.5 credits at the B-level or higher in CSC courses. Corequisite: CSCD90H3."
+  },
+  {
+    "course_id": "CSCD58H3",
+    "title": "Computer Networks",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd58h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Student assignments from Fall 2025 and Fall 2026 write a router in C and run it on Mininet.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB58H3 and CSCB63H3 and STAB52H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCD60H3",
+    "title": "High-Performance Computing",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd60h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A comprehensive introduction to the field of high-performance and parallel computing (supercomputing). No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCA48H3, CSCB09H3, CSCB58H3, CSCC37H3, [MATA22H3 or MATA23H3], MATB24H3"
+  },
+  {
+    "course_id": "CSCD70H3",
+    "title": "Compiler Optimization",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd70h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: The goal of this course is to examine the design and implementation of a compiler optimized for modern parallel architectures. No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCB63H3 and CSCC69H3 and [CGPA 3.5 or enrolment in a CSC Subject POSt]"
+  },
+  {
+    "course_id": "CSCD71H3",
+    "title": "Topics in Computer Science",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd71h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A topic from computer science, selected by the instructor, will be covered. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Permission of the instructor and [CGPA 3.5 or enrolment in a CSC Subject POSt]. Normally intended for students who have completed at least 8 credits."
+  },
+  {
+    "course_id": "CSCD72H3",
+    "title": "Topics in the Theory of Computing",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd72h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A topic from theoretical computer science, selected by the instructor, will be covered. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Permission of the instructor and [CGPA 3.5 or enrolment in a CSC Subject POSt]. Normally intended for students who have completed at least 8 credits."
+  },
+  {
+    "course_id": "CSCD84H3",
+    "title": "Artificial Intelligence",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd84h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Student assignments use Python in some terms, and C and MATLAB in others; it changes with the instructor.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAB52H3 and CSCB63H3 and [a CGPA of 3.5 or enrolment in a CSC subject POSt]"
+  },
+  {
+    "course_id": "CSCD90H3",
+    "title": "The Startup Sandbox",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd90h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: In this capstone course, students will work in teams to develop a viable product prototype following the methodologies and techniques covered in CSCD54H3. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "A minimum of 2.5 credits at the B-level or higher in CSC courses. Corequisite: CSCD54H3."
+  },
+  {
+    "course_id": "CSCD92H3",
+    "title": "Readings in Computer Science",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd92h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Students will examine an area of interest through reading papers and texts. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Students must obtain consent from the Supervisor of Studies before registering for this course."
+  },
+  {
+    "course_id": "CSCD94H3",
+    "title": "Computer Science Project",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd94h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A significant project in any area of computer science. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[Three C-level CSC courses] and [permission of the Supervisor of Studies] and [CGPA 3.0 or enrolment in a CSC Subject POSt] Enrolment procedures: Project supervisor's note of agreement must be presented to the Supervisor of Studies, who must issue permission for registration."
+  },
+  {
+    "course_id": "CSCD95H3",
+    "title": "Computer Science Project",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/cscd95h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Same description as CSCD94H3. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCD94H3 Enrolment procedures: Project supervisor's note of agreement must be presented to the Supervisor of Studies, who must issue permission for registration."
+  },
+  {
+    "course_id": "MATA02H3",
+    "title": "The Magic of Numbers",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata02h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A selection from the following topics: the number sense (neuroscience of numbers); numerical notation in different cultures; what is a number; Zeno’s paradox; divisibility, the fascination of prime… No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": null
+  },
+  {
+    "course_id": "MATA22H3",
+    "title": "Linear Algebra I for Mathematical Sciences",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata22h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A conceptual and rigorous approach to introductory linear algebra that focuses on mathematical proofs, the logical development of fundamental structures, and essential computational techniques. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCA67H3, (MATA67H3)"
+  },
+  {
+    "course_id": "MATA23H3",
+    "title": "Linear Algebra I",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata23h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Systems of linear equations, matrices, Gaussian elimination; basis, dimension; dot products; geometry to Rn; linear transformations; determinants, Cramer's rule; eigenvalues and eigenvectors, diagonalization. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Grade 12 Calculus and Vectors or [Grade 12 Advanced Functions and Introductory Calculus and Geometry and Discrete Mathematics]"
+  },
+  {
+    "course_id": "MATA29H3",
+    "title": "Calculus I for the Life Sciences",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata29h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A course in differential calculus for the life sciences. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Grade 12 Calculus and Vectors"
+  },
+  {
+    "course_id": "MATA30H3",
+    "title": "Calculus I for Physical Sciences",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata30h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: An introduction to the basic techniques of Calculus. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Grade 12 Calculus and Vectors"
+  },
+  {
+    "course_id": "MATA31H3",
+    "title": "Calculus I for Mathematical Sciences",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata31h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A conceptual introduction to Differential Calculus of algebraic and transcendental functions of one variable; focus on logical reasoning and fundamental notions; first introduction into a rigorous mathematical theory with applications. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Grade 12 Calculus and Vectors"
+  },
+  {
+    "course_id": "MATA34H3",
+    "title": "Calculus for Management",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata34h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This is a calculus course designed primarily for students in management. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Ontario Grade 12 Calculus and Vectors or approved equivalent."
+  },
+  {
+    "course_id": "MATA35H3",
+    "title": "Calculus II for Biological Sciences",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata35h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A calculus course emphasizing examples and applications in the biological and environmental sciences. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATA29H3"
+  },
+  {
+    "course_id": "MATA36H3",
+    "title": "Calculus II for Physical Sciences",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata36h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course is intended to prepare students for the physical sciences. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATA30H3"
+  },
+  {
+    "course_id": "MATA37H3",
+    "title": "Calculus II for Mathematical Sciences",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/mata37h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A rigorous introduction to Integral Calculus of one variable and infinite series; strong emphasis on combining theory and applications; further developing of tools for mathematical analysis. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATA31H3 and [(MATA67H3) or CSCA67H3]"
+  },
+  {
+    "course_id": "MATB23H3",
+    "title": "Applied Linear Algebra II",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matb23h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Real vector spaces, inner product spaces, coordinatization; linear transformations; Gram–Schmidt process; orthogonal diagonalization. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATA22H3 or MATA23H3 or MAT240H1"
+  },
+  {
+    "course_id": "MATB24H3",
+    "title": "Linear Algebra II",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matb24h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A conceptual and rigorous approach to a second course in linear algebra that focuses on mathematical proofs. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATA22H3 or MAT240H"
+  },
+  {
+    "course_id": "MATB41H3",
+    "title": "Techniques of the Calculus of Several Variables I",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matb41h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Partial derivatives, gradient, tangent plane, Jacobian matrix and chain rule, Taylor series; extremal problems, extremal problems with constraints and Lagrange multipliers, multiple integrals,… No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATA22H3 or MATA23H3 or MAT223H] and [[MATA36H3 or MATA37H3] or [MAT137H5 and MAT139H5] or [MAT157H5 and MAT159H5]]"
+  },
+  {
+    "course_id": "MATB42H3",
+    "title": "Techniques of the Calculus of Several Variables II",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matb42h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Fourier series. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB41H3"
+  },
+  {
+    "course_id": "MATB43H3",
+    "title": "Introduction to Analysis",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matb43h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Generalities of sets and functions, countability. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATA37H3 or [MAT137H5 and MAT139H5]]"
+  },
+  {
+    "course_id": "MATB44H3",
+    "title": "Differential Equations I",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matb44h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Ordinary differential equations of the first and second order, existence and uniqueness; solutions by series and integrals; linear systems of first order; non-linear equations; difference equations. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATA36H3 or MATA37H3] and [MATA22H3 or MATA23H3]. Corequisite: MATB41H3."
+  },
+  {
+    "course_id": "MATB61H3",
+    "title": "Linear Programming and Optimization",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matb61h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Linear programming, simplex algorithm, duality theory, interior point method; quadratic and convex optimization, stochastic programming; applications to portfolio optimization and operations research. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATA22H3 or MATA23H3] and MATB41H3"
+  },
+  {
+    "course_id": "MATC01H3",
+    "title": "Groups and Symmetry",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc01h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Congruences and fields. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATA36H3 or MATA37H3] and [MATB24H3 or MAT224H]"
+  },
+  {
+    "course_id": "MATC09H3",
+    "title": "Introduction to Mathematical Logic",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc09h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Predicate calculus. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB24H3 and [MATB43H3 or CSCB36H3]"
+  },
+  {
+    "course_id": "MATC15H3",
+    "title": "Introduction to Number Theory",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc15h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Elementary topics in number theory; arithmetic functions; polynomials over the residue classes modulo m, characters on the residue classes modulo m; quadratic reciprocity law, representation of numbers as sums of squares. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATB24H3 or MATB43H3] and MATB41H3"
+  },
+  {
+    "course_id": "MATC27H3",
+    "title": "Introduction to Topology",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc27h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Fundamentals of set theory, topological spaces and continuous functions, connectedness, compactness, countability, separatability, metric spaces and normed spaces, function spaces, completeness, homotopy. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB41H3 and MATB43H3"
+  },
+  {
+    "course_id": "MATC32H3",
+    "title": "Graph Theory and Algorithms for its Applications",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc32h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Graphs, subgraphs, isomorphism, trees, connectivity, Euler and Hamiltonian properties, matchings, vertex and edge colourings, planarity, network flows and strongly regular graphs; applications to… No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATB24H3 or CSCB36H3] and at least one other B-level course in Mathematics or Computer Science"
+  },
+  {
+    "course_id": "MATC34H3",
+    "title": "Complex Variables",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc34h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Theory of functions of one complex variable, analytic and meromorphic functions. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB42H3"
+  },
+  {
+    "course_id": "MATC37H3",
+    "title": "Introduction to Real Analysis",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc37h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Topics in measure theory: the Lebesgue integral, Riemann-Stieltjes integral, Lp spaces, Hilbert and Banach spaces, Fourier series. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB43H3"
+  },
+  {
+    "course_id": "MATC44H3",
+    "title": "Introduction to Combinatorics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc44h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Basic counting principles, generating functions, permutations with restrictions. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB24H3"
+  },
+  {
+    "course_id": "MATC46H3",
+    "title": "Differential Equations II",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc46h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Sturm-Liouville problems, Green's functions, special functions (Bessel, Legendre), partial differential equations of second order, separation of variables, integral equations, Fourier transform, stationary phase method. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB44H3. Corequisite: MATB42H3."
+  },
+  {
+    "course_id": "MATC58H3",
+    "title": "An Introduction to Mathematical Biology",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc58h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Mathematical analysis of problems associated with biology, including models of population growth, cell biology, molecular evolution, infectious diseases, and other biological and medical disciplines. No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB44H3"
+  },
+  {
+    "course_id": "MATC63H3",
+    "title": "Differential Geometry",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc63h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Curves and surfaces in Euclidean 3-space. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB42H3 and MATB43H3"
+  },
+  {
+    "course_id": "MATC82H3",
+    "title": "Mathematics for Teachers",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc82h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: The course discusses the Mathematics curriculum (K-12) from the following aspects: the strands of the curriculum and their place in the world of Mathematics, the nature of proofs, the applications of… No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[(MATA67H3) or CSCA67H3 or (CSCA65H3)] and [MATA22H3 or MATA23H3] and [MATA37H3 or MATA36H3]"
+  },
+  {
+    "course_id": "MATC90H3",
+    "title": "Beginnings of Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matc90h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Mathematical problems which have arisen repeatedly in different cultures, e.g. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "10.0 credits, including 2.0 credits in MAT courses [excluding MATA02H3], of which 0.5 credit must be at the B-level"
+  },
+  {
+    "course_id": "MATD01H3",
+    "title": "Fields and Groups",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd01h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Abstract group theory: Sylow theorems, groups of small order, simple groups, classification of finite abelian groups. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATC01H3"
+  },
+  {
+    "course_id": "MATD02H3",
+    "title": "Classical Plane Geometries and their Transformations",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd02h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: An introduction to geometry with a selection of topics from the following: symmetry and symmetry groups, finite geometries and applications, non-Euclidean geometry. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATA22H3 or MATA23H3]. Corequisite: MATC01H3."
+  },
+  {
+    "course_id": "MATD09H3",
+    "title": "Set Theory",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd09h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course is an introduction to axiomatic set theory and its methods. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB43H3 and [MATC09H3 or MATC27H3 or MATC37H3]."
+  },
+  {
+    "course_id": "MATD10H3",
+    "title": "Topics in Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd10h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A variety of topics from geometry, analysis, combinatorics, number theory and algebra, to be chosen by the instructor. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Permission from the instructor is required. Typically, this will require that the student has completed courses such as: MATC01H3 and MATC34H3 and [(MATC35H3) or MATC37H3] and [MATC15H3 or MATD02H3] but, depending on the topics covered, the instructor may specify alternative course requirements."
+  },
+  {
+    "course_id": "MATD11H3",
+    "title": "Topics in Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd11h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A variety of topics from geometry, analysis, combinatorics, number theory and algebra, to be chosen by the instructor. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Permission from the instructor is required. Typically this will require that the student has completed courses such as MATC01H3 and MATC34H3 and [(MATC35H3) or MATC37H3] and [MATC15H3 or MATD02H3] but, depending on the topics covered, the instructor may specify alternative course requirements."
+  },
+  {
+    "course_id": "MATD12H3",
+    "title": "Topics in Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd12h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A variety of topics from geometry, analysis, combinatorics, number theory and algebra, to be chosen by the instructor. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Permission from the instructor is required. Typically this will require that the student has completed courses such as MATC01H3 and MATC34H3 and [(MATC35H3) or MATC37H3] and [MATC15H3 or MATD02H3] but, depending on the topics covered, the instructor may specify alternative course requirements."
+  },
+  {
+    "course_id": "MATD16H3",
+    "title": "Coding Theory and Cryptography",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd16h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: The main problems of coding theory and cryptography are defined. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATC15H3 and [STAB52H3 or STAB53H3]"
+  },
+  {
+    "course_id": "MATD26H3",
+    "title": "Geometric Analysis and Relativity",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd26h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: An intuitive and conceptual introduction to general relativity with emphasis on a rigorous treatment of relevant topics in geometric analysis. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATC63H3"
+  },
+  {
+    "course_id": "MATD34H3",
+    "title": "Complex Variables II",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd34h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Applications of complex analysis to geometry, physics and number theory. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB43H3 and MATC34H3"
+  },
+  {
+    "course_id": "MATD35H3",
+    "title": "Introduction to Discrete Dynamical Systems",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd35h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "The calendar encourages students to use Mathematica for simulations.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[[MATA37H3 or MATA36H3] with a grade of B+ or higher] and MATB41H3 and MATC34H3"
+  },
+  {
+    "course_id": "MATD44H3",
+    "title": "Topics in Combinatorics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd44h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course will focus on combinatorics. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATC32H3 or MATC44H3]"
+  },
+  {
+    "course_id": "MATD50H3",
+    "title": "Mathematical Introduction to Game Theory",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd50h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course introduces students to combinatorial games, two-player (matrix) games, Nash equilibrium, cooperative games, and multi-player games. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB24H3 and [STAB52H3 or STAB53H3]"
+  },
+  {
+    "course_id": "MATD67H3",
+    "title": "Differentiable Manifolds",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd67h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Manifolds, vector fields, tangent spaces, vector bundles, differential forms, integration on manifolds. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB43H3"
+  },
+  {
+    "course_id": "MATD92H3",
+    "title": "Mathematics Project",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd92h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A significant project in any area of mathematics. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[1.5 credits at the C-level in MAT courses] and [permission of the Supervisor of Studies] and [a CGPA of at least 3.0 or enrolment in a Mathematics Subject POSt]"
+  },
+  {
+    "course_id": "MATD93H3",
+    "title": "Mathematics Project",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd93h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A significant project in any area of mathematics. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[1.5 credits at the C-level in MAT courses] and [permission of the Supervisor of Studies] and [a CGPA of at least 3.0 or enrolment in a Mathematics Subject POSt]"
+  },
+  {
+    "course_id": "MATD94H3",
+    "title": "Readings in Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd94h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Independent study under direction of a faculty member. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[1.5 credits at the C-level in MAT courses] and [permission of the Supervisor of Studies] and [a CGPA of at least 3.0 or enrolment in a Mathematics Subject POSt]"
+  },
+  {
+    "course_id": "MATD95H3",
+    "title": "Readings in Mathematics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/matd95h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Independent study under direction of a faculty member. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[1.5 credits at the C-level in MAT courses] and permission of the Supervisor of Studies] and [a CPGA of at least 3.0 or enrolment in a Mathematics Subject POSt]"
+  },
+  {
+    "course_id": "STAA57H3",
+    "title": "Introduction to Data Science",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/staa57h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "Projects shared by several students in 2025 and 2026 use R and R Markdown. This is student work, not an official source.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCA08H3"
   },
   {
     "course_id": "STAB22H3",
     "title": "Statistics I",
     "official_url": "https://utsc.calendar.utoronto.ca/course/stab22h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": [],
-    "evidence_text": "The calendar covers descriptive statistics, sampling, confidence intervals, significance tests, correlation, regression, and experimental design; its computer package is unspecified.",
-    "verified_at": "2026-10-28T00:12:11Z",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The Winter 2025 and Summer 2025 syllabi use R for calculations and graphs.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": null
   },
   {
@@ -74,10 +948,42 @@
     "title": "Introduction to Statistics for the Social Sciences",
     "official_url": "https://utsc.calendar.utoronto.ca/course/stab23h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": [],
-    "evidence_text": "The calendar covers descriptive and inferential statistics, including sampling distributions, significance tests, and simple linear regression; no catalog tool is named.",
-    "verified_at": "2026-10-28T00:12:11Z",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The Fall 2024 syllabus lists using R as a learning outcome.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": null
+  },
+  {
+    "course_id": "STAB27H3",
+    "title": "Statistics II",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stab27h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course follows STAB22H3, and gives an introduction to regression and analysis of variance techniques as they are used in practice. No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAB22H3 or STAB23H3"
+  },
+  {
+    "course_id": "STAB40H3",
+    "title": "Fundamentals of Investment and Credit",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stab40h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course is concerned with the concept of financial interest. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATA30H3 or MATA31H3 or MATA34H3"
+  },
+  {
+    "course_id": "STAB41H3",
+    "title": "Financial Derivatives",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stab41h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A study of the most important types of financial derivatives, including forwards, futures, swaps and options (European, American, exotic, etc). No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[(ACTB40H3)/STAB40H3] or MGFB10H3"
   },
   {
     "course_id": "STAB52H3",
@@ -85,18 +991,44 @@
     "official_url": "https://utsc.calendar.utoronto.ca/course/stab52h3",
     "calendar_year": "2026-2027",
     "candidate_skill_ids": [],
-    "evidence_text": "The calendar covers probability, distributions, simulation, and Monte Carlo methods; the computer package is unspecified.",
-    "verified_at": "2026-10-28T00:12:11Z",
+    "evidence_text": "Calendar topics: A mathematical treatment of probability. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "MATA22H3 and MATA37H3"
+  },
+  {
+    "course_id": "STAB53H3",
+    "title": "Introduction to Applied Probability",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stab53h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The Fall 2024 syllabus uses R for computations, and tests include reading R code and output.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[MATA22H3 or MATA23H3] and [MATA35H3 or MATA36H3 or MATA37H3]"
+  },
+  {
+    "course_id": "STAB57H3",
+    "title": "An Introduction to Statistics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stab57h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The Fall 2025 and Winter 2026 syllabi use R, and assignments include R code.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[STAB52H3 or STAB53H3]"
   },
   {
     "course_id": "STAC32H3",
     "title": "Applications of Statistical Methods",
     "official_url": "https://utsc.calendar.utoronto.ca/course/stac32h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": ["r"],
-    "evidence_text": "Statistical software, such as SAS and R, will be taught and used for all statistical analyses. The source lists SAS or R, so the R candidate is conditional on the course's software choice.",
-    "verified_at": "2026-11-26T10:44:08Z",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The Fall 2026 course outline requires students to learn R. The calendar lists SAS and R.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "STAB27H3 or MGEB12H3 or PSYB06H3 or (PSYC08H3) or STA221H1"
   },
   {
@@ -104,9 +1036,11 @@
     "title": "Introduction to Applied Statistics",
     "official_url": "https://utsc.calendar.utoronto.ca/course/stac33h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": ["r"],
-    "evidence_text": "This course introduces students to statistical software, such as R and SAS, and its use in analyzing data.",
-    "verified_at": "2026-10-28T01:36:57Z",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The instructor's course outline uses R throughout. The calendar lists R and SAS.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "STAB57H3 or STA248H3 or STA261H3"
   },
   {
@@ -114,20 +1048,226 @@
     "title": "Data Collection",
     "official_url": "https://utsc.calendar.utoronto.ca/course/stac50h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": ["r"],
-    "evidence_text": "Statistical analyses using SAS or R.",
-    "verified_at": "2026-10-28T01:36:57Z",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The instructor's 2026 course code is in R. The calendar lists SAS or R.",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "STAB57H3 or STA261H1. Students enrolled in the Minor program in Applied Statistics should take STAC53H3."
+  },
+  {
+    "course_id": "STAC51H3",
+    "title": "Categorical Data Analysis",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stac51h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The calendar lists SAS or R. A student assignment shared in 2026 uses R and R Markdown.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAC67H3"
   },
   {
     "course_id": "STAC53H3",
     "title": "Applied Data Collection",
     "official_url": "https://utsc.calendar.utoronto.ca/course/stac53h3",
     "calendar_year": "2026-2027",
-    "candidate_skill_ids": ["r"],
+    "candidate_skill_ids": [
+      "r"
+    ],
     "evidence_text": "The R statistical software package is used to illustrate statistical examples in the course.",
-    "verified_at": "2026-11-26T10:44:08Z",
+    "verified_at": "2026-12-25T00:00:00Z",
     "prerequisite_note": "STAB27H3 or MGEB12H3 or PSYB06H3 or (PSYC08H3) or STA221H1. The Calendar directs Statistics Specialist and Major students to STAC50H3."
+  },
+  {
+    "course_id": "STAC58H3",
+    "title": "Statistical Inference",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stac58h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Principles of statistical reasoning and theories of statistical analysis. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAB57H3 and STAC62H3"
+  },
+  {
+    "course_id": "STAC62H3",
+    "title": "Probability and Stochastic Processes I",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stac62h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course continues the development of probability theory begun in STAB52H3. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "MATB41H3 and STAB52H3"
+  },
+  {
+    "course_id": "STAC63H3",
+    "title": "Probability and Stochastic Processes II",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stac63h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course continues the development of probability theory begun in STAC62H3. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAC62H3"
+  },
+  {
+    "course_id": "STAC67H3",
+    "title": "Regression Analysis",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stac67h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "Projects shared by several students in 2026 use R and R Markdown. This is student work, not an official source.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAB57H3"
+  },
+  {
+    "course_id": "STAC70H3",
+    "title": "Statistics and Finance I",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stac70h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A mathematical treatment of option pricing. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "[STAB41H3 or MGFC30H3/(MGTC71H3)] and STAC62H3. Corequisite: MATC46H3."
+  },
+  {
+    "course_id": "STAD29H3",
+    "title": "Statistics for Life & Social Scientists",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad29h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The course outline for Winter 2027 shows how to run each method in R and expects prior R experience.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAC32H3"
+  },
+  {
+    "course_id": "STAD37H3",
+    "title": "Multivariate Analysis",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad37h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "Course dashboards made with an instructor and student work from 2025 and 2026 use R. The calendar lists SAS.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAC67H3"
+  },
+  {
+    "course_id": "STAD57H3",
+    "title": "Time Series Analysis",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad57h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "r"
+    ],
+    "evidence_text": "The Fall 2024 syllabus and a Fall 2025 student project use R.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAC62H3 and STAC67H3"
+  },
+  {
+    "course_id": "STAD68H3",
+    "title": "Advanced Machine Learning and Data Mining",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad68h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [
+      "python"
+    ],
+    "evidence_text": "The Winter 2026 syllabus uses Python, and assignments accept notebooks.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "CSCC11H3 and STAB57H3"
+  },
+  {
+    "course_id": "STAD70H3",
+    "title": "Statistics and Finance II",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad70h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A survey of statistical techniques used in finance. No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAC70H3 and STAD37H3. Corequisite: STAD57H3."
+  },
+  {
+    "course_id": "STAD78H3",
+    "title": "Machine Learning Theory",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad78h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Presents theoretical foundations of machine learning. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAB57H3 and STAC62H3"
+  },
+  {
+    "course_id": "STAD80H3",
+    "title": "Analysis of Big Data",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad80h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Big data is transforming our world, revolutionizing operations and analytics everywhere, from financial engineering to biomedical sciences. No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAC58H3 and STAC67H3 and CSCC11H3"
+  },
+  {
+    "course_id": "STAD81H3",
+    "title": "Causal Inference",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad81h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Correlation does not imply causation. No recent source for the software was found.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "STAC50H3 and STAC58H3 and STAC67H3"
+  },
+  {
+    "course_id": "STAD91H3",
+    "title": "Topics in Statistics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad91h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: Topics of interest in Statistics, as selected by the instructor. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Permission from the instructor is required. This will typically require the completion of specific courses which can vary from year to year."
+  },
+  {
+    "course_id": "STAD92H3",
+    "title": "Readings in Statistics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad92h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course is offered by arrangement with a statistics faculty member who must agree to supervise. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Students must obtain consent from the Supervisor of Studies before registering for this course."
+  },
+  {
+    "course_id": "STAD93H3",
+    "title": "Readings in Statistics",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad93h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: This course is offered by arrangement with a statistics faculty member who must agree to supervise. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Students must obtain consent from the Supervisor of Studies before registering for this course."
+  },
+  {
+    "course_id": "STAD94H3",
+    "title": "Statistics Project",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad94h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A significant project in any area of statistics. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Students must obtain consent from the Supervisor of Studies before registering for this course."
+  },
+  {
+    "course_id": "STAD95H3",
+    "title": "Statistics Project",
+    "official_url": "https://utsc.calendar.utoronto.ca/course/stad95h3",
+    "calendar_year": "2026-2027",
+    "candidate_skill_ids": [],
+    "evidence_text": "Calendar topics: A significant project in any area of statistics. No specific software is named.",
+    "verified_at": "2026-12-25T00:00:00Z",
+    "prerequisite_note": "Students must obtain consent from the Supervisor of Studies before registering for this course."
   },
   {
     "course_id": "MGAB01H3",

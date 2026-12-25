@@ -212,6 +212,13 @@ def test_new_round_adds_only_new_postings_and_keeps_saved_keys(tmp_path, monkeyp
 
 
 def test_unchanged_round_produces_no_candidate(tmp_path, monkeypatch):
+    resources = tmp_path / "current-resources"
+    resources.mkdir()
+    (resources / "learning_resources.json").write_text(
+        json.dumps(json.loads(FIXTURE.read_text(encoding="utf-8"))["resources"]), encoding="utf-8")
+    (resources / "courses.json").write_text(
+        json.dumps(json.loads(FIXTURE.read_text(encoding="utf-8"))["courses"]), encoding="utf-8")
+    monkeypatch.setattr(prepare_market_review, "RESOURCES_DIR", resources)
     first = job("a", "one")
     assert prepare(tmp_path, monkeypatch, [first], [first]) == ({"added": 0}, None)
 
@@ -318,6 +325,8 @@ def test_published_resources_take_their_current_link(tmp_path, monkeypatch):
     resources = tmp_path / "current-resources"
     resources.mkdir()
     (resources / "learning_resources.json").write_text(json.dumps([current]), encoding="utf-8")
+    (resources / "courses.json").write_text(
+        json.dumps(json.loads(FIXTURE.read_text(encoding="utf-8"))["courses"]), encoding="utf-8")
     monkeypatch.setattr(prepare_market_review, "RESOURCES_DIR", resources)
     first = job("a", "one")
 
@@ -325,6 +334,47 @@ def test_published_resources_take_their_current_link(tmp_path, monkeypatch):
 
     assert report["resources_refreshed"] == 1
     assert bundle["resources"][0]["source_url"] == f"{URL}new"
+
+
+def test_reviewed_resources_join_a_release_only_for_skills_it_uses(tmp_path, monkeypatch):
+    rows = json.loads(FIXTURE.read_text(encoding="utf-8"))["resources"]
+    def resource(name, skills):
+        return {**rows[0], "resource_id": name, "skill_ids": skills, "source_url": f"{URL}{name}"}
+    resources = tmp_path / "current-resources"
+    resources.mkdir()
+    (resources / "learning_resources.json").write_text(json.dumps(
+        [resource("campus-docker", ["docker"]), *rows, resource("unused-siem", ["siem"])]), encoding="utf-8")
+    (resources / "courses.json").write_text(
+        json.dumps(json.loads(FIXTURE.read_text(encoding="utf-8"))["courses"]), encoding="utf-8")
+    monkeypatch.setattr(prepare_market_review, "RESOURCES_DIR", resources)
+    first = job("a", "one", technical_skill_ids=["docker"])
+
+    report, bundle = prepare(tmp_path, monkeypatch, [first], [first])
+
+    assert (report["added"], report["resources_added"]) == (0, 1)
+    assert [row["resource_id"] for row in bundle["resources"]] == ["campus-docker", *(row["resource_id"] for row in rows)]
+    assert "siem" not in {row["skill_id"] for row in bundle["skills"]}
+
+
+def test_reviewed_courses_join_a_release_and_replace_older_wording(tmp_path, monkeypatch):
+    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    old = fixture["courses"][0]
+    updated = {**old, "official_url": f"{URL}updated", "evidence_text": "Newer evidence.", "verified_at": "2026-12-01T00:00:00Z"}
+    new = {**updated, "course_id": "STAZ99H3", "official_url": f"{URL}staz99", "candidate_skill_ids": ["matlab"]}
+    resources = tmp_path / "current-resources"
+    resources.mkdir()
+    (resources / "learning_resources.json").write_text(json.dumps(fixture["resources"]), encoding="utf-8")
+    (resources / "courses.json").write_text(json.dumps([updated, *fixture["courses"][1:], new]), encoding="utf-8")
+    monkeypatch.setattr(prepare_market_review, "RESOURCES_DIR", resources)
+    first = job("a", "one")
+
+    report, bundle = prepare(tmp_path, monkeypatch, [first], [first])
+
+    assert (report["added"], report["courses_added"], report["courses_refreshed"]) == (0, 1, 1)
+    courses = {row["course_id"]: row for row in bundle["courses"]}
+    assert courses[old["course_id"]]["evidence_text"] == "Newer evidence."
+    assert "STAZ99H3" in courses
+    assert "matlab" in {row["skill_id"] for row in bundle["skills"]}
 
 
 def test_jobs_known_only_from_raw_batches_are_corrected_too(tmp_path, monkeypatch):
