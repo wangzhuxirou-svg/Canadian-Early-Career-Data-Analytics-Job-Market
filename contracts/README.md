@@ -172,8 +172,10 @@ expected outputs for an empty sample, missing descriptions, duplicate skill
 mentions, and combined filters.
 
 `rules/course-skill-mapping.json` defines conservative course-to-skill
-candidates. They require official-source evidence, preserve the supporting
-text, and remain subject to review; course titles alone do not establish
+candidates. They need an official course source, or student work from the last
+two years backed by at least two independent sources, one of which may be
+official. Tools that vary by instructor or student choice, and older sources,
+give no candidate. Records preserve the supporting text and name its source, and remain subject to review; course titles alone do not establish
 skills, completion, or proficiency. Its synthetic examples are in
 `course-skill-mapping-cases.json`. Personal experience extraction remains a
 separate contract and rule set: the fixed

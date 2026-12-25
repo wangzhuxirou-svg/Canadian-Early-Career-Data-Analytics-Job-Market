@@ -1,8 +1,18 @@
 {
-  "rule_set_version": "1.0.0",
+  "rule_set_version": "1.1.0",
   "purpose": "Generate candidate course-to-skill links for review; not a claim that a student has a skill.",
   "evidence": {
-    "require_official_course_source": true,
+    "accepted_sources": [
+      "official_course_source",
+      "recent_student_work"
+    ],
+    "recent_student_work": {
+      "max_age_years": 2,
+      "min_independent_sources": 2,
+      "official_source_may_count_as_one": true,
+      "exclude_tools_that_vary_by_instructor_or_student_choice": true,
+      "evidence_text_must_name_the_source_type": true
+    },
     "retain_exact_evidence_text": true,
     "candidate_skill_ids_must_exist_in_shared_catalog": true,
     "do_not_infer_from_course_title_alone": true,

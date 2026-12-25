@@ -6,7 +6,7 @@ import pytest
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
 from src.market_export import export_market_bundle, to_market_job
-from config.settings import SOFT_SKILL_KEYWORDS, TECHNICAL_SKILLS_KEYWORDS
+from config.settings import MARKET_SKILLS_KEYWORDS, SOFT_SKILL_KEYWORDS, TECHNICAL_SKILLS_KEYWORDS
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,7 +83,7 @@ def test_d5_reference_files_match_contract_and_catalog(
 ):
     schemas, registry = schemas_and_registry
     records = load_json(RESOURCES_DIR / filename)
-    valid_skills = set(TECHNICAL_SKILLS_KEYWORDS) | set(SOFT_SKILL_KEYWORDS)
+    valid_skills = set(MARKET_SKILLS_KEYWORDS) | set(SOFT_SKILL_KEYWORDS)
     ids = [record[id_field] for record in records]
 
     assert len(ids) == len(set(ids))
@@ -194,6 +194,7 @@ def test_course_skill_mapping_examples_are_explicit_review_candidates():
     skill_ids = {skill["skill_id"] for skill in bundle["skills"]}
     assert rules["evidence"]["human_review_required_before_publication"] is True
     assert rules["evidence"]["do_not_infer_from_course_title_alone"] is True
+    assert rules["evidence"]["recent_student_work"]["min_independent_sources"] == 2
     assert all(case["source_type"] == "official_calendar_excerpt" for case in fixture["cases"])
     assert fixture["cases"][1]["expected_candidate_skill_ids"] == []
     assert {
@@ -275,4 +276,4 @@ def test_fixture_skill_references_are_resolvable():
 def test_shared_rules_are_versioned_json():
     rules_dir = ROOT / "contracts" / "rules"
     rules = [load_json(path) for path in rules_dir.glob("*.json")]
-    assert {rule["rule_set_version"] for rule in rules} == {"1.0.0"}
+    assert {rule["rule_set_version"] for rule in rules} == {"1.0.0", "1.1.0"}
