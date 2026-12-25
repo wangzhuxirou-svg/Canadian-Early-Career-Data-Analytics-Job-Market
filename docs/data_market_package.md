@@ -38,8 +38,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import src.pipeline as pipeline
+from src.market_export import calculate_market_statistics, to_market_job
+from src.market_identity import merge_postings
 
-raw_files = sorted(Path(r"data\raw").glob("jobs_*.jsonl"))
+raw_files = sorted(Path("data/raw").glob("jobs_*.jsonl"))
 if not raw_files:
     raise RuntimeError("No archived raw JSONL batches found.")
 jobs = [
@@ -65,8 +67,33 @@ with TemporaryDirectory(prefix="market-package-build-") as temp_dir:
     print(f"Market jobs: {bundle['manifest']['sample_count']}")
     print(f"Analyzable descriptions: {stats['analyzable_description_count']}")
     print("Package run_status:", bundle["manifest"]["run_status"])
+
+    # The package keeps one row per search ID. Merge copies as the release step does.
+    history = [
+        json.loads(line)
+        for line in Path(outputs["market_history"]).read_text(encoding="utf-8").split("\n")
+        if line
+    ]
+    details = {
+        row["source_job_id"]: (row.get("job_city_clean"), row.get("job_description"))
+        for row in history
+    }
+    distinct, _ = merge_postings([to_market_job(row) for row in history], [], details)
+    eligible, _ = merge_postings(bundle["market_jobs"], [], details)
+    merged = calculate_market_statistics(eligible)
+    aws = next(skill for skill in merged["skills"] if skill["skill_id"] == "aws")
+    print(f"Search IDs: {len({job['job_id'] for job in jobs})}")
+    print(f"Distinct postings: {len(distinct)}")
+    print(f"Distinct eligible postings: {merged['job_count']}")
+    print(f"With analyzable descriptions: {merged['analyzable_description_count']}")
+    print(f"AWS mentions: {aws['mention_count']} ({aws['mention_rate']:.1%})")
 '@ | python -
 ```
+
+The seven archived batches give 1,165 search IDs, 490 distinct postings, 141
+eligible postings and 113 analyzable descriptions. The readme uses these merged
+counts. The package itself and its `reference_statistics.json` still contain one
+row per search ID.
 
 The package contains `bundle.json` for contract validation and standalone
 `manifest.json`, `market_jobs.json`, `skills.json`, `courses.json`,
