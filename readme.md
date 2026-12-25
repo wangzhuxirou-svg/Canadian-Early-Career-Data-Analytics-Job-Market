@@ -12,23 +12,32 @@ This project turns overlapping job searches into a deduplicated dataset for comp
 | September–October 2026 | Count | What changed |
 |---|---:|---|
 | Search results | 1,308 | Combined seven [archived batches](data/raw/) |
-| Unique job IDs | 1,165 | Counted repeated IDs once |
-| Eligible postings | 419 | Applied role, career level, location and posting date filters |
-| Analyzable descriptions | 316 | Required usable text with at least 500 characters |
+| Search IDs | 1,165 | Counted repeated JSearch IDs once |
+| Distinct postings | 490 | Merged copies of one posting across search IDs and job sites |
+| Eligible postings | 141 | Applied role, career level, location and posting date filters |
+| Analyzable descriptions | 113 | Required usable text with at least 500 characters |
 
-**Why the denominator matters.** AWS appeared in 59 of 316 usable descriptions (**18.7%**).
-Dividing by all 419 postings would give 14.1% and implicitly treat 103 missing or unusable descriptions as negative matches.
+**A search ID is not a vacancy.** JSearch can return the same posting under a new `job_id` in each search, and several job sites can republish one opening.
+The [merge rules](src/market_identity.py) compare the stable part of the ID, the link, title, employer, city and description.
+Matching is approximate, so 490 is an estimate of distinct postings.
+
+**Why the denominator matters.** AWS appeared in 16 of 113 usable descriptions (**14.2%**).
+Dividing by all 141 postings would give 11.3% and implicitly treat 28 missing or unusable descriptions as negative matches.
 The [statistics code](src/market_export.py) keeps those postings in job counts and excludes them from skill rates.
-The 18.7% estimate describes the usable subset. Employers with shorter descriptions may differ from the rest.
+The 14.2% estimate describes the usable subset. Employers with shorter descriptions may differ from the rest.
 
 These counts come from an offline replay of the seven Git-tracked batches dated September 11 through October 26, 2026.
 The [replay guide](docs/data_market_package.md#reproducible-offline-build) reads every local batch, so additional files will change the results.
+
+> [!NOTE]
+> **Corrected December 24, 2026.** Earlier versions of this page reported 419 eligible postings, 316 usable descriptions and an AWS rate of 18.7%.
+> Those figures counted search IDs, so repeated postings were included more than once.
 
 ## Engineering decisions
 
 | Problem | Implementation | Evidence |
 |---|---|---|
-| The same vacancy appears in several searches | Track first and last observations by source and job ID. Replaying a batch preserves the original timestamps. | [History](src/history.py) · [Replay tests](tests/test_market_export.py) |
+| The same vacancy appears in several searches | Record each observation by source and search ID, then merge copies of one posting before release. The earliest record and its first-seen time are kept. | [Merge rules](src/market_identity.py) · [Merge tests](tests/test_market_identity.py) |
 | A title can match several roles or signal seniority | Route ambiguous records to a review queue and retain classification evidence. | [Feature extraction](src/feature_engineering.py) · [Manual spot-check](docs/data_role_review.md) |
 | A failed export could overwrite a valid dataset | Stage history and snapshots, validate the package against its schema, then publish. | [Pipeline failure tests](tests/test_pipeline.py) |
 | Downstream consumers need consistent fields | Export structured job and skill records without raw descriptions or internal extraction fields. | [Data contracts](contracts/) · [Package design](docs/data_market_package.md) |
@@ -36,12 +45,17 @@ The [replay guide](docs/data_market_package.md#reproducible-offline-build) reads
 ## Earlier analysis
 
 <details>
-<summary>September pilot · 180 postings · skill combinations and regional charts</summary>
+<summary>September pilot · 180 search IDs · skill combinations and regional charts</summary>
 
-**Python and SQL were the most common skill pair.** They appeared together in 54 of 180 postings.
+> [!WARNING]
+> **These figures include repeated postings.** The pilot counted 180 search IDs. Replaying the same four batches with the current rules
+> leaves **86 distinct postings**, 76 of them with usable descriptions. SQL (41 of 76) and Python (39 of 76) remain the most mentioned technical skills.
+> The tables and charts below are kept as a record of the pilot and should not be cited as current results.
+
+**Python and SQL were the most common skill pair in the pilot.** They appeared together in 54 of 180 records.
 Power BI was the most frequent third skill alongside that pair.
 
-| Skill or combination | Postings | Share of sample |
+| Skill or combination | Records | Share of sample |
 |---|---:|---:|
 | Python | 84 | 46.7% |
 | SQL | 70 | 38.9% |
@@ -49,7 +63,7 @@ Power BI was the most frequent third skill alongside that pair.
 | Python + SQL + Power BI | 21 | 11.7% |
 
 > [!NOTE]
-> The pilot charts and percentages in this section use the **original 180-posting sample**. Replaying the same four batches
+> The pilot charts and percentages in this section use the **original 180-record sample**. Replaying the same four batches
 > with the revised role classifier (D1) yielded **169 candidates**. The charts retain the original classifications.
 > [Baseline inputs](docs/data_baseline.md) · [Classification review](docs/data_role_review.md)
 
@@ -58,7 +72,7 @@ Power BI was the most frequent third skill alongside that pair.
 ### How did roles and regions differ?
 
 - **By role** — Power BI and Tableau appeared more often in analyst roles. Cloud platforms appeared more often in data engineering and data science.
-- **By region** — Data engineering accounted for 17 of 59 Toronto GTA postings (28.8%) and 2 of 22 Montreal Metro postings (9.1%). The small regional samples limit broader comparisons.
+- **By region** — Data engineering accounted for 17 of 59 Toronto GTA records (28.8%) and 2 of 22 Montreal Metro records (9.1%). The small regional samples limit broader comparisons.
 
 <details>
 <summary>Compare skills by role and role mix by region</summary>
@@ -72,7 +86,7 @@ Power BI was the most frequent third skill alongside that pair.
 ### What qualifications did employers mention?
 
 Computer science was the most frequently listed [field of study](outputs/figures/distribution_of_accepted_majors_Sept.png), followed by engineering and data science.
-Only **29 postings (16.1%)** specified a numeric experience threshold. A missing value leaves the employer’s expectations unknown.
+Only **29 records (16.1%)** specified a numeric experience threshold. A missing value leaves the employer’s expectations unknown.
 
 </details>
 
@@ -80,13 +94,14 @@ Only **29 postings (16.1%)** specified a numeric experience threshold. A missing
 
 | Goal | Start here | What you’ll find |
 |---|---|---|
-| Analyze eligible postings | [Analysis sample](data/processed/analysis_jobs.jsonl) | One JSON object per retained posting |
+| Analyze eligible postings | [Analysis sample](data/processed/analysis_jobs.jsonl) | One JSON object per retained search ID |
 | Inspect the full classification | [Featured jobs](data/processed/featured_jobs.jsonl) | Skills, education, seniority and location flags before sample selection |
-| Audit cleaning | [Raw batches](data/raw/) → [Cleaned jobs](data/processed/cleaned_jobs.jsonl) | Source records and deduplicated postings |
+| Audit cleaning | [Raw batches](data/raw/) → [Cleaned jobs](data/processed/cleaned_jobs.jsonl) | Source records and one row per search ID |
 | Investigate exceptions | [Review queue](data/processed/review_queue.jsonl) · [Cleaning issues](data/issues/data_issues.jsonl) | Ambiguous labels and data quality problems |
 | Check query coverage | [Search history](data/processed/search_history.jsonl) | Searches behind the collected sample |
 
 The files in `data/processed/` reflect the latest saved run and can differ from the cumulative seven-batch replay.
+They keep one row per search ID, so the same posting can appear more than once.
 For a guided walkthrough, open the Jupyter notebooks in order.
 
 1. [Audit the raw batches](notebooks/01_raw_audit.ipynb)
@@ -101,7 +116,7 @@ From the repository root, install dependencies. The baseline used Python 3.14.0.
 python -m pip install -r requirements.txt
 ```
 
-### Count postings by role and market
+### Count records by role and market
 
 Run this Python snippet in a notebook or interpreter from the project root. It reads the saved sample without an API key or file changes.
 
@@ -114,7 +129,8 @@ print(pd.crosstab(jobs["classified_role_family"], jobs["market_area"], margins=T
 
 ### Reproduce the analysis
 
-For the **seven-batch results**, use the [offline market build](docs/data_market_package.md#reproducible-offline-build) in a clean checkout. Inspect `reference_statistics.json` in the generated package.
+For the **seven-batch results**, use the [offline market build](docs/data_market_package.md#reproducible-offline-build) in a clean checkout.
+It prints the counts before and after copies are merged. The generated `reference_statistics.json` describes the sample before merging.
 
 For the **September pilot**, use the four original files.
 
@@ -137,7 +153,8 @@ Run the notebooks separately to refresh the analysis.
 
 ## Methodology
 
-The [pipeline](src/pipeline.py) collects search results, deduplicates by `job_id`, extracts features, validates records and selects the analysis sample.
+The [pipeline](src/pipeline.py) collects search results, keeps one row per `job_id`, extracts features, validates records and selects the analysis sample.
+The release step then [merges copies](src/market_identity.py) of one posting that arrived under different IDs or from different job sites.
 
 **Selection rules.** Eligible Canadian postings must match a core career level and role family.
 The pipeline excludes invalid locations, senior titles, invalid or future publication dates, and postings older than 35 days at collection.
@@ -145,8 +162,8 @@ The pipeline excludes invalid locations, senior titles, invalid or future public
 **Role coverage.** The revised classifier covers data, business, BI, product, operations and financial/risk analysts, plus data scientists and data engineers.
 Financial and risk analysis share a role family and retain separate subtypes.
 
-**Market boundaries.** [City mappings](config/settings.py) group Toronto, Mississauga and Markham into Toronto GTA.
-Montreal Metro includes Montreal, Montreal-Ouest, Greater Montreal and Mont-Royal.
+**Market boundaries.** [City mappings](config/settings.py) group Toronto and its surrounding cities, such as Mississauga, Brampton, Markham and Oakville, into Toronto GTA.
+Montreal Metro includes Montreal and nearby cities such as Laval, Longueuil and Brossard.
 
 <details>
 <summary>Field dictionary and extraction rules</summary>
@@ -174,6 +191,7 @@ An explicit, recognized no-experience statement takes priority and yields 0.
 ### Interpretation limits
 
 - Search queries and API coverage shape the sample. Changes in query coverage can change posting counts even when hiring is stable.
+- Merging copies is approximate. Reworded duplicates can remain, and very similar openings can be merged.
 - Keyword matches can include preferred or incidental skills. Listed majors alone cannot establish eligibility.
 - [Automated validation](src/validate.py) checks structure, duplicate IDs, categories and feature values. A [manual spot-check](docs/data_role_review.md) is available. A stratified accuracy assessment remains pending.
 
