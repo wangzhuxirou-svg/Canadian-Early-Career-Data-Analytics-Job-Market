@@ -158,7 +158,8 @@ jobs:
           tar -xzf "$RUNNER_TEMP/opportunities.tar.gz"
           python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=ro", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
           # The claim above proves no other run is using this state.
-          python -m src.opportunities recover-interrupted
+          recovery=$(python -m src.opportunities recover-interrupted)
+          echo "$recovery"
 
           args=(--accounts ds3_utsc)
           if [[ "$FULL_COLLECT" == true ]]; then
@@ -173,8 +174,12 @@ jobs:
             env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities run "${args[@]}" > "$RUNNER_TEMP/instagram-result.json" 2>"$RUNNER_TEMP/instagram-stderr.log" || result=$?
 
           python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=rw", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
-          tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
-          aws s3 cp "$RUNNER_TEMP/opportunities.tar.gz" "s3://$BUCKET/state/opportunities.tar.gz" --only-show-errors
+          # A skipped slot changes nothing unless an interrupted run was just recovered.
+          if (( result != 0 )) || [[ "$recovery" != 'No interrupted run to recover.' ]] ||
+              ! jq -e '.status == "skipped"' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
+            tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
+            bash .github/scripts/save-instagram-state.sh
+          fi
           aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null
           if jq -e 'type == "object" and has("results")' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
             jq -r '
@@ -252,7 +257,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/opportunities.tar.gz"
           env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities.review import --csv "$input" --report "$report" --refresh-unclassified
           tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
-          aws s3 cp "$RUNNER_TEMP/opportunities.tar.gz" "s3://$BUCKET/state/opportunities.tar.gz" --only-show-errors
+          bash .github/scripts/save-instagram-state.sh
           echo 'saved=true' >> "$GITHUB_OUTPUT"
 
       - name: Prepare daily Instagram release candidate
