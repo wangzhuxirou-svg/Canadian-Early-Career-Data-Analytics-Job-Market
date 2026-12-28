@@ -113,7 +113,7 @@ def _load_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _load_reviewable_drafts(include_auto: bool = False) -> list[dict]:
+def _load_reviewable_drafts(include_auto: bool = False, include_reviewed: bool = False) -> list[dict]:
     if not DRAFTS_DIR.exists():
         return []
     drafts = []
@@ -144,7 +144,7 @@ def _load_reviewable_drafts(include_auto: bool = False) -> list[dict]:
                 if decision["decision"] == "excluded" or (decision["decision"] == "auto_candidate" and not include_auto):
                     continue
             ledger_path = OVERRIDES_DIR / f"{opportunity['opportunity_id']}.json"
-            if ledger_path.is_file():
+            if ledger_path.is_file() and not include_reviewed:
                 ledger = _load_json(ledger_path)
                 if (
                     ledger.get("content_revision") == opportunity["content_revision"]
@@ -156,7 +156,7 @@ def _load_reviewable_drafts(include_auto: bool = False) -> list[dict]:
                 for session in sessions:
                     item = session["opportunity"]
                     session_ledger = OVERRIDES_DIR / f"{item['opportunity_id']}.json"
-                    if expiration_reason(item) or (session_ledger.exists() and _load_json(session_ledger).get("content_revision") == item["content_revision"] and _load_json(session_ledger).get("review_status") in {"approved", "rejected"}):
+                    if expiration_reason(item) or (not include_reviewed and session_ledger.exists() and _load_json(session_ledger).get("content_revision") == item["content_revision"] and _load_json(session_ledger).get("review_status") in {"approved", "rejected"}):
                         continue
                     drafts.append(session)
             else:
@@ -396,7 +396,8 @@ _MISSING = _Missing()
 
 
 def _current_draft(opportunity_id: str) -> dict | None:
-    for draft in _load_reviewable_drafts(include_auto=True):
+    # A decision that was already imported can still be corrected by a later one.
+    for draft in _load_reviewable_drafts(include_auto=True, include_reviewed=True):
         if draft["opportunity"]["opportunity_id"] == opportunity_id:
             return draft
     return None
@@ -437,6 +438,24 @@ def _merged_overrides(patch: dict) -> dict:
             active.update(previous.get("field_overrides", {}))
     active.update(patch["field_overrides"])
     return active
+
+
+def _validate_newer_decision(patch: dict) -> None:
+    """An older file must not undo a later decision on the same content."""
+    path = OVERRIDES_DIR / f"{patch['opportunity_id']}.json"
+    if not path.is_file():
+        return
+    previous = _load_json(path)
+    if (
+        previous.get("content_revision") == patch["content_revision"]
+        and previous.get("review_status") in {"approved", "rejected"}
+        and _utc(patch["reviewed_at"]) <= _utc(previous["updated_at"])
+    ):
+        raise ValueError("This opportunity already has a decision from the same time or later.")
+
+
+def _utc(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def _validate_date_order(opportunity: dict) -> None:
@@ -653,6 +672,7 @@ def import_review(csv_path: Path, report_path: Path | None = None, *, refresh_un
                     if validation_errors:
                         message = "; ".join(error.message for error in validation_errors)
                         raise ValueError(f"Review patch contract invalid: {message}")
+                    _validate_newer_decision(patch)
                     _validate_references(patch)
                     applied_path = _apply_patch(patch)
                     applied.append({

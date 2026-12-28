@@ -403,3 +403,28 @@ def test_approval_survives_tag_corrections_and_renews_only_with_a_deadline(monke
     store_draft(data_dir, raw, draft, track_source(data_dir, raw))
     assert current()["opportunity"]["content_revision"] == revision + 1
     assert review.effective_approved_opportunity(current()) is None
+
+
+def test_later_decision_corrects_an_approved_draft_but_an_older_one_cannot(monkeypatch, tmp_path):
+    csv_path, _, row = _review_row(monkeypatch, tmp_path)
+    row.update(review_status="approved", reviewer="reviewer-1", reviewed_at="2026-10-28T04:30:00Z",
+               reason="Confirmed.", override__title="Confirmed workshop")
+    _write_rows(csv_path, [row])
+    review.import_review(csv_path)
+
+    link = "https://forms.gle/abcdefghijk"
+    correction = {**row, "reviewed_at": "2026-10-28T05:30:00Z", "reason": "Add the form.",
+                  "override__title": "", "override__registration_url": link}
+    _write_rows(csv_path, [correction])
+    review.import_review(csv_path)
+    ledger_path = review.OVERRIDES_DIR / f"{row['opportunity_id']}.json"
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    assert ledger["field_overrides"] == {"title": "Confirmed workshop", "registration_url": link}
+    assert len(ledger["history"]) == 2
+
+    # Importing either earlier file again must not undo the correction.
+    for earlier in (row, correction):
+        _write_rows(csv_path, [earlier])
+        with pytest.raises(review.ReviewImportError):
+            review.import_review(csv_path)
+    assert json.loads(ledger_path.read_text(encoding="utf-8")) == ledger
