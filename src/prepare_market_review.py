@@ -19,7 +19,7 @@ from src.feature_engineering import classify_one_career_level, classify_role_tit
 from src.formal_collection import export_completed_round
 from src.history import CollectionHistory
 from src.market_export import MARKET_AREA_IDS, used_skills
-from src.market_identity import clean_employer, market_area, merge_postings, outside_canada, past_season
+from src.market_identity import clean_employer, market_area, merge_postings, outside_canada, past_season, stated_area
 from src.opportunities.temporal import expiration_reason
 from src.review_market_changes import _duplicates
 
@@ -85,10 +85,13 @@ def _correct_published(jobs: list[dict], locations: dict, descriptions: dict) ->
     """Apply the current region, level, role and skill rules to published jobs."""
     areas_corrected = skills_corrected = classes_corrected = 0
     for job in jobs:
-        if job["source_job_id"] in locations:
-            area = MARKET_AREA_IDS[market_area(*locations[job["source_job_id"]]).lower()]
-            areas_corrected += area != job["market_area"]
-            job["market_area"] = area
+        place = locations.get(job["source_job_id"])
+        area = MARKET_AREA_IDS[market_area(*place).lower()] if place else job["market_area"]
+        if area == "unknown":
+            stated = stated_area(job["job_title"], job["source_url"], job["employer_name"], place[0] if place else None)
+            area = MARKET_AREA_IDS[stated.lower()]
+        areas_corrected += area != job["market_area"]
+        job["market_area"] = area
         employer = clean_employer(job["employer_name"])
         if employer != job["employer_name"]:
             classes_corrected += 1

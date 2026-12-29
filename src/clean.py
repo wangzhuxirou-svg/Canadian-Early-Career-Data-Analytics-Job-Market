@@ -1,7 +1,7 @@
 import pandas as pd
 from config.settings import PROVINCE_MAP, VALID_CANADIAN_PROVINCES, CITY_NAME_MAP, \
     EMPLOYMENT_TYPE_MAP, JOB_EMPLOYMENT, MIN_DESCRIPTION_LENGTH, OLD_POSTING_DAYS
-from src.market_identity import market_area
+from src.market_identity import market_area, stated_area
 
 
 def clean_text(df: pd.DataFrame) -> pd.DataFrame:
@@ -81,6 +81,12 @@ def clean_locations(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         market_area(None if pd.isna(province) else province, None if pd.isna(city) else city)
         for province, city in zip(df['job_province_clean'], df['job_city_clean'])
     ]
+    if 'job_title' in df:
+        for index, row in df.loc[df['market_area'] == 'Unknown'].iterrows():
+            province = None if pd.isna(row['job_province_clean']) else row['job_province_clean']
+            df.loc[index, 'market_area'] = stated_area(
+                row['job_title'], row.get('job_apply_link'), row.get('employer_name'), province,
+            )
     return df, location_issues
 
 

@@ -17,9 +17,11 @@ ROLE_QUERIES = {
 
 CAREER_LEVEL_QUERIES = {
     'internship': '"internship" OR "intern" OR "co-op"',
-    'new_grad': '"new grad" OR "new graduate" OR "recent graduate"',
+    'new_grad': '"new grad" OR "new graduate" OR "recent graduate" OR "early career" OR "rotational program"',
     'entry_level': '"entry level" OR "junior"',
 }
+# Rounds collected before 2027 used this wording; their saved results must stay usable.
+EARLIER_LEVEL_QUERIES = {'new_grad': '"new grad" OR "new graduate" OR "recent graduate"'}
 
 SEARCH_QUERIES = [{
     'role_family': role_family,
@@ -244,6 +246,8 @@ CAREER_LEVEL_KEYWORDS = {
                  'graduate programme',
                  'campus hire',
                  'campus recruitment',
+                 'early career',
+                 'rotational program',
                  ],
     'entry_level': ['entry level',
                     'entry-level',
@@ -290,6 +294,7 @@ CAREER_LEVEL_DESCRIPTION_PATTERNS = {
         r'new grad(?:uate)?s?',
         r'recent graduates?',
         r'graduate (?:role|rotational program|programme)',
+        r'(?:this|our)(?: \w+){0,4} rotational program',
         r'campus (?:hire|recruitment)',
         r'early career (?:program|professional|role|position|opportunity|talent)s?',
         r'jeune diplômé',
@@ -410,6 +415,21 @@ TORONTO_GTA_CITIES = [
     'Oakville', 'Burlington', 'Milton', 'Halton Hills', 'Georgetown',
     'Pickering', 'Ajax', 'Whitby', 'Oshawa', 'Clarington', 'Bowmanville', 'Uxbridge',
 ]
+
+# Places that identify a region when they appear in a title or job link. Names that are also
+# ordinary words, technologies or other cities (York, Maple, Ajax, London) are left out.
+STATED_PLACES = {
+    'Toronto GTA': [
+        'Toronto', 'Scarborough', 'North York', 'Etobicoke', 'Mississauga', 'Brampton', 'Markham', 'Thornhill',
+        'Vaughan', 'Richmond Hill', 'Newmarket', 'Oakville', 'Halton Hills', 'Pickering', 'Whitby', 'Oshawa',
+    ],
+    'Montreal Metro': ['Montreal', 'Laval', 'Longueuil', 'Brossard'],
+    'Other Canada': [
+        'Ottawa', 'Kitchener', 'Waterloo', 'Guelph', 'Vancouver', 'Burnaby', 'Kelowna', 'Abbotsford', 'Calgary',
+        'Edmonton', 'Winnipeg', 'Saskatoon', 'Regina', 'Halifax', 'Fredericton', 'Moncton', 'Gatineau',
+        'Quebec City', 'British Columbia', 'Alberta', 'Manitoba', 'Saskatchewan', 'Nova Scotia', 'New Brunswick',
+    ],
+}
 
 # JSearch labels that mean one of the types below.
 EMPLOYMENT_TYPE_MAP = {

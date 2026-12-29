@@ -18,7 +18,9 @@ from src.export_bundle import (
     _candidate_digest, _verify_checksums, build_package, publish_package, validate_package,
 )
 from src.market_export import used_skills
-from src.market_identity import clean_employer, past_season, market_area, merge_postings, outside_canada, posting_id
+from src.market_identity import (
+    clean_employer, past_season, market_area, merge_postings, outside_canada, posting_id, stated_area,
+)
 
 FIXTURE = Path(__file__).resolve().parents[1] / "contracts/fixtures/valid_bundle.json"
 URL = "https://release-gate-fixture.utoronto.ca/"
@@ -437,3 +439,36 @@ def test_an_activity_can_bring_a_new_skill_into_the_catalog():
               "opportunities": [{"skill_ids": ["tensorflow", "teamwork"]}]}
     assert [(row["skill_id"], row["label"]) for row in used_skills(bundle)] == [
         ("sql", "SQL"), ("teamwork", "Teamwork"), ("tensorflow", "TensorFlow")]
+
+
+@pytest.mark.parametrize(("title", "path", "employer", "province", "expected"), [
+    ("Data Science Intern (Toronto Office)", "jobs/view/1", None, None, "Toronto GTA"),
+    ("Data Analyst Intern", "job/Toronto---100-Adelaide-St-W/Data-Analyst", "TSX Inc.", None, "Toronto GTA"),
+    ("Data Engineer Co-op", "ca/job/data-engineer-co-op--halifax--ee0", "AXIS Capital", None, "Other Canada"),
+    ("Data Analyst Intern", "job/montr%C3%A9al-qc", None, "QC", "Montreal Metro"),
+    ("Risk Analyst Intern", "job/risk--montreal--toronto--vancouver--e21", None, None, "Unknown"),
+    ("Financial Analyst", "jobs/financial-analyst-bank-of-montreal-canada", "BMO", None, "Unknown"),
+    ("Data Analyst Co-op", "jobs/data-analyst-university-of-toronto", None, None, "Unknown"),
+    ("Junior Analyst", "jobs/junior-analyst-toronto-hydro", "Toronto Hydro", None, "Unknown"),
+    ("Junior Analyst, Montreal", "jobs/1", None, "ON", "Unknown"),
+    ("Junior Ajax Developer, New York", "jobs/1", None, None, "Unknown"),
+    (None, None, None, None, "Unknown"),
+])
+def test_title_or_link_supplies_a_region_only_when_it_names_one(title, path, employer, province, expected):
+    assert stated_area(title, path and f"https://jobs.example/{path}", employer, province) == expected
+
+
+def test_a_stated_region_never_replaces_the_source_location():
+    jobs = pd.DataFrame({
+        "job_state": [None, "ON", None], "job_city": [None, "Ottawa", None],
+        "job_title": ["Data Analyst Intern, Toronto", "Data Analyst Intern, Toronto", "Data Analyst Intern"],
+        "job_apply_link": [None, None, None], "employer_name": [None, None, None],
+    })
+    assert clean_locations(jobs)[0]["market_area"].tolist() == ["Toronto GTA", "Other Canada", "Unknown"]
+
+
+def test_published_job_gains_the_region_stated_in_its_title(tmp_path, monkeypatch):
+    kept = job("a", "one", job_title="Junior Data Analyst, Toronto", market_area="unknown")
+    report, bundle = prepare(tmp_path, monkeypatch, [kept], [], [])
+    assert bundle["market_jobs"][0]["market_area"] == "toronto_gta"
+    assert report["locations_corrected"] == 1
