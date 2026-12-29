@@ -54,6 +54,21 @@ def test_unused_quota_is_spread_over_the_month(tmp_path, day, used, provider, ex
     assert history.spare_requests(24, provider) == expected
 
 
+@pytest.mark.parametrize(("day", "per_run", "provider", "expected"), [
+    (date(2027, 1, 4), 33, 21, 21),    # 54 before the run; the rest would expire on 6 January
+    (date(2027, 1, 4), 24, 30, 30),
+    (date(2027, 1, 4), 33, 150, 48),   # the ledger keeps 99 requests for three later Mondays
+    (date(2027, 1, 4), 33, None, 12),  # an unreadable quota keeps the usual share
+    (date(2027, 1, 11), 33, 167, 27),  # the date has passed
+])
+def test_quota_that_expires_before_the_next_run_is_used(tmp_path, monkeypatch, day, per_run, provider, expected):
+    monkeypatch.setenv("JSEARCH_QUOTA_RESETS_ON", "2027-01-06")
+    history = history_on(tmp_path, day)
+    for number in range(per_run):
+        history.record_side_request("round", str(number))
+    assert history.spare_requests(per_run, provider) == expected
+
+
 def test_spare_requests_add_toronto_then_other_wordings_then_second_pages(tmp_path, monkeypatch):
     monkeypatch.setattr(extract, "remaining_provider_requests", lambda: None)
     monkeypatch.setattr(extract, "NEW_ROLE_SHARE", 0)

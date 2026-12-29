@@ -61,6 +61,8 @@ jobs:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
           JSEARCH_MONTHLY_REQUEST_BUDGET: '200'
           JSEARCH_RETRY_REQUEST_RESERVE: '20'
+          # The run in the week before this date uses all requests that the provider has left.
+          JSEARCH_QUOTA_RESETS_ON: '2027-01-06'
           JSEARCH_READ_TIMEOUT_SECONDS: '45'
           AWS_ACCESS_KEY_ID: ${{ secrets.JSEARCH_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.JSEARCH_R2_SECRET_ACCESS_KEY }}

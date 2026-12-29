@@ -3,7 +3,7 @@ import json
 import os
 import re
 from calendar import monthrange
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from config.settings import PROJECT_ROOT
@@ -128,6 +128,12 @@ class CollectionHistory:
         later_runs = sum(
             today.replace(day=day).weekday() == 0 for day in range(today.day + 1, days + 1)
         )
+        resets_on = os.getenv('JSEARCH_QUOTA_RESETS_ON')
+        if provider_remaining is not None and resets_on and 0 < (date.fromisoformat(resets_on) - today).days <= 7:
+            # The provider clears what is left before the next Monday, and this run no longer
+            # needs retries. The later runs of the month keep their share of the ledger.
+            unreserved = self.base_request_capacity - self.request_counts()[0] - requests_per_run * later_runs
+            return max(0, min(unreserved, provider_remaining))
         return max(0, (left - requests_per_run * later_runs) // (later_runs + 1))
 
     def record_side_request(self, run_id: str, query: str, query_key: str = 'comparison') -> None:
