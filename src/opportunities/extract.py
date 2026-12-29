@@ -726,6 +726,28 @@ PUBLIC_ELIGIBILITY = re.compile(
     r"|\bmembers only\b|\bexclusive to\b|\bdesigned specifically for students\b", re.I)
 
 
+# "To attend on February 11, students must attend one preparation session in advance."
+PREREQUISITE_SESSION = re.compile(
+    r"[^.!?•\n]*\bmust (?:first )?(?:attend|complete)\b[^.!?\n]{0,60}"
+    r"\b(?:prep(?:aration)?|orientation|information|info|training) (?:sessions?|workshops?)\b[^.!?\n]*[.!?]?", re.I)
+
+
+def _prerequisite_session(parts: list[dict]) -> tuple | None:
+    """A session people must attend first; posters often break the sentence across lines."""
+    for part in sorted(parts, key=lambda item: item["source_part"] != "caption"):
+        lines = [line.strip() for line in part["text"].splitlines()]
+        for index, line in enumerate(lines):
+            if not re.search(r"\bmust\b", line, re.I):
+                continue
+            # The sentence may open on an earlier line, after unrelated poster text.
+            start = next((at for at in range(index, max(index - 3, -1), -1) if re.match(
+                r"\W*(?:in order to|to|students|participants|attendees|all|you|everyone)\b", lines[at], re.I)), index)
+            match = PREREQUISITE_SESSION.search(" ".join(lines[start:index + 4]))
+            if match:
+                return part, " ".join(match[0].split()), line
+    return None
+
+
 def public_eligibility(caption: str, note: str | None) -> str | None:
     """Return the short statements of who may take part, or nothing when a post has none."""
     statements = []
@@ -733,7 +755,7 @@ def public_eligibility(caption: str, note: str | None) -> str | None:
         # Emoji separate statements in captions as often as full stops do.
         for part in re.split(r"(?<=[.!?])\s+|[\U0001F000-\U0001FAFF\u2300-\u23FF\u2600-\u27BF\uFE0F]+", line):
             part = part.strip(" \t-–—•*·")
-            if (PUBLIC_ELIGIBILITY.search(part) and len(part) <= 200
+            if ((PUBLIC_ELIGIBILITY.search(part) or PREREQUISITE_SESSION.search(part)) and len(part) <= 200
                     and not re.search(r"https?:|www\.|@|\$|\b(?:tickets?|price|discount|disclaimer|discretion|jokes?|offers?|sale)\b", part, re.I)
                     and not any(part.casefold() in seen.casefold() for seen in statements)):
                 statements.append(part)
@@ -1195,6 +1217,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
                 "rule_id": f"date.{field}." + ("relative_to_posted_at" if _date_text == "relative_to_posted_at" else "explicit_full_date" if DATE_PATTERN.search(_date_text) else "year_from_posted_at"),
             })
 
+    prerequisite = _prerequisite_session(parts)
     location_candidates = []
     for part in parts:
         for match in LOCATION_PATTERN.finditer(part["text"]):
@@ -1213,7 +1236,8 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
                 if value and not SHORT_DATE_PATTERN.search(value) and not re.fullmatch(r"\d{1,2}\s+(?:Jan\w*|Feb\w*|Mar\w*|Apr\w*|May|Jun\w*|Jul\w*|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)", value, re.I):
                     location_candidates.append((value, part, match.group(0).strip()))
     if not location_candidates:
-        location_candidates = _named_places(parts)
+        # A room beside a required preparation session is not the venue of the activity.
+        location_candidates = [] if prerequisite else _named_places(parts)
     def location_key(value):
         return re.sub(r"\b([A-Z]{2,3})[ -]*(\d{2,4}[A-Z]?)\b", r"\1\2", value, flags=re.I).casefold()
     caption_locations = [item for item in location_candidates if item[1]["source_part"] == "caption"]
@@ -1242,9 +1266,12 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     format_parts = [{**part, "text": re.sub(
         r"\b(?:register|sign up|apply|rsvp|tickets?(?: available)?|available) online\b|\bonline (?:form|registration|application|tickets?)\b",
         " ", part["text"], flags=re.I)} for part in format_parts]
+    if prerequisite:
+        # "In-person or virtual" describes the preparation sessions, not the activity itself.
+        format_parts = []
     format_values = _classified_values(format_parts, format_rules)
     format_id = next(iter(format_values)) if len(format_values) == 1 else "unknown"
-    hybrid_line = next((line for line in combined_text.splitlines() if re.search(r"\bin[ -]person\b", line, re.I) and re.search(r"\b(?:online|virtual|zoom)\b", line, re.I)), None)
+    hybrid_line = None if prerequisite else next((line for line in combined_text.splitlines() if re.search(r"\bin[ -]person\b", line, re.I) and re.search(r"\b(?:online|virtual|zoom)\b", line, re.I)), None)
     # "Simulation: Online" beside "Networking Gala: Seeley Hall" is one activity held in two ways.
     if not hybrid_line and set(format_values) == {"online"} and any(ONLINE_PART.search(line) for line in combined_text.splitlines()):
         hybrid_line = next((line for line in combined_text.splitlines() if VENUE_PART.search(line)), None)
@@ -1262,7 +1289,8 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         venues = [item for item in unique_locations.values()]
         online = [item for item in venues if ONLINE_VENUE.search(item[0])]
         tour = None if venues else next(((None, part, line.strip()) for part in parts for line in part["text"].splitlines()
-                                         if re.search(r"\b(?:lab|office|hq) tours?\b", line, re.I)), None)
+                                         if re.search(r"\b(?:lab|office|hq) tours?\b|\btour\b.{0,40}\b(?:office|hq|headquarters)\b", line, re.I)
+                                         and not ONLINE_VENUE.search(line)), None)
         if venues or tour:
             source = (venues or [tour])[0]
             if not online or tour:
@@ -1308,9 +1336,12 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     eligibility_hits = []
     for part in parts:
         for line in part["text"].splitlines():
-            if _contains_any(line, eligibility_terms):
+            if _contains_any(line, eligibility_terms) and not (prerequisite and PREREQUISITE_SESSION.search(line)):
                 eligibility_note = line.strip()
                 eligibility_hits.append((part, line.strip()))
+    if prerequisite:
+        eligibility_note = prerequisite[1]
+        eligibility_hits.append((prerequisite[0], prerequisite[1]))
     if len({item[1] for item in eligibility_hits}) == 1 and eligibility_hits:
         part, line = eligibility_hits[0]
         evidence.append({

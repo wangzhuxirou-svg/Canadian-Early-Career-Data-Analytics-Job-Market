@@ -777,3 +777,29 @@ def test_activity_types_describe_the_activity(tmp_path, caption, types):
     assert opportunity["activity_type_ids"] == types
     if types == ["recruitment"]:
         assert opportunity["topic_ids"] == []
+
+
+@pytest.mark.parametrize(("poster", "attendance"), [
+    ("Explore the centre's work", "unknown"),
+    ("Tour CBC's Toronto Head Office", "in_person"),
+])
+def test_required_preparation_session_is_stated_and_not_read_as_the_venue(tmp_path, monkeypatch, poster, attendance):
+    from src.opportunities import extract
+    caption = "Join us for In The Field with a local employer on February 11!"
+    text = (f"{poster}\nPreparation Sessions\nTuesday, January 19\n2:00 p.m. IA4180\n2:00 p.m. Virtual\n"
+            "To attend In The Field on February 11, students must attend one\n"
+            "preparation session in advance: either the in-person or the virtual.\nREGISTER NOW")
+    monkeypatch.setattr(extract, "_source_parts", lambda *_: [
+        {"source_part": "caption", "media_position": None, "text": caption},
+        {"source_part": "image_ocr", "media_position": 1, "text": text},
+    ])
+    opportunity = build_draft(_raw_post(caption), tmp_path)["opportunity"]
+    note = ("To attend In The Field on February 11, students must attend one preparation session in advance: "
+            "either the in-person or the virtual.")
+    assert (opportunity["format"], opportunity["location"]) == (attendance, None)
+    assert public_eligibility(caption, opportunity["eligibility_note"]) == note
+
+
+def test_an_optional_information_session_is_not_a_requirement():
+    assert public_eligibility("Come to our information session on January 19 to learn more.", None) is None
+    assert public_eligibility("You must register. Our info session is online.", None) is None
