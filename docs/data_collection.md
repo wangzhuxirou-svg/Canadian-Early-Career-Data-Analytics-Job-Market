@@ -89,6 +89,9 @@ hiring" do not count. Each release candidate applies the current level, role, re
 skill and country rules to published jobs too; `review.json` lists every job they
 remove. It also takes the current link of resources that are already published.
 
+A job without a usable source location takes its region from its title or link when they
+name exactly one region; employer names such as "Bank of Montreal" do not count.
+
 Changes in query coverage,
 budget, or search terms affect observed counts and must not be interpreted by
 themselves as market growth.

@@ -293,3 +293,14 @@ def test_skill_names_in_lists_and_product_names(description, expected):
 ])
 def test_everyday_words_are_not_tools(description, expected):
     assert set(extract_skills(description, MARKET_SKILLS_KEYWORDS)) == expected
+
+
+@pytest.mark.parametrize(('title', 'description', 'expected'), [
+    ('Early Career Data Analyst', 'Analyze data.', 'new_grad'),
+    ('Financial Analyst - Rotational Program', 'Analyze data.', 'new_grad'),
+    ('Financial Analyst', 'Join our two-year finance rotational program.', 'new_grad'),
+    ('Financial Analyst Intern, Rotational Program', 'Analyze data.', 'internship'),
+    ('Financial Analyst', 'You will support a rotational program for leaders.', 'unknown'),
+])
+def test_graduate_program_wording_marks_a_new_grad_job(title, description, expected):
+    assert classify_one_career_level(title, description)[0] == expected

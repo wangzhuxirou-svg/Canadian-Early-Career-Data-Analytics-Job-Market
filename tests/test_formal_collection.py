@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 import requests
 
-from config.settings import MAX_PAGES, SEARCH_QUERIES, START_PAGE
+from config.settings import CAREER_LEVEL_QUERIES, EARLIER_LEVEL_QUERIES, MAX_PAGES, SEARCH_QUERIES, START_PAGE
 from src import formal_collection
 from src.extract import collect_all_jobs
 from src.formal_collection import export_completed_round
@@ -70,3 +70,16 @@ def test_formal_collection_exports_coverage_and_deduplicated_sample(tmp_path):
     assert samples["data_analyst"][0]["decision"] is None
     with pytest.raises(FileExistsError):
         export_completed_round(restored, "fixture-usage")
+
+
+def test_a_round_saved_with_the_earlier_wording_can_still_be_exported(tmp_path):
+    history = CollectionHistory(tmp_path)
+    earlier = [
+        {**task, "query": f'({task["role_query"]}) AND '
+                          f'({EARLIER_LEVEL_QUERIES.get(task["search_level"], CAREER_LEVEL_QUERIES[task["search_level"]])})'}
+        for task in SEARCH_QUERIES
+    ]
+    assert sum(old["query"] != new["query"] for old, new in zip(earlier, SEARCH_QUERIES)) == 8
+    collect_all_jobs(earlier, START_PAGE, MAX_PAGES, 0, history=history, fetch_page=lambda *_: [],
+                     sleep=lambda _: None, run_id="earlier-run")
+    assert (export_completed_round(history, "fixture-usage") / "market-coverage.json").is_file()

@@ -5,8 +5,9 @@ import binascii
 import re
 import unicodedata
 from datetime import datetime
+from urllib.parse import unquote, urlsplit
 
-from config.settings import MONTREAL_METRO_CITIES, OLD_POSTING_DAYS, TORONTO_GTA_CITIES
+from config.settings import MONTREAL_METRO_CITIES, OLD_POSTING_DAYS, STATED_PLACES, TORONTO_GTA_CITIES
 
 POSTING_ID = re.compile(rb'([A-Za-z0-9+/_-]{22}==):')
 # Match a place only where a title states a location, so that "French Speakers",
@@ -86,6 +87,30 @@ def market_area(province: str | None, city: str | None) -> str:
     if city is None and province in {None, 'ON', 'QC'}:
         return 'Unknown'
     return 'Other Canada'
+
+
+# Organizations named after a place say nothing about where the job is.
+PLACE_IN_NAME = re.compile(
+    r'\b(?:bank of montreal|banque de montreal|toronto dominion|toronto metropolitan university'
+    r'|(?:university|universite|city|ville) (?:of|de) \w+|universite laval|\w+ university(?! of\b))\b'
+)
+
+
+def stated_area(title: object, url: object, employer: object = None, province: str | None = None) -> str:
+    """Return the one region that a title and job link name, for a job without a usable location."""
+    text = ' '.join([
+        _place(title) if isinstance(title, str) else '',
+        _place(unquote(urlsplit(url).path)) if isinstance(url, str) else '',
+    ])
+    if isinstance(employer, str) and (name := _place(employer)):
+        text = re.sub(rf'\b{re.escape(name)}\b', ' ', text)
+    text = PLACE_IN_NAME.sub(' ', text)
+    found = {area for area, places in STATED_PLACES.items()
+             if any(re.search(rf'\b{_place(place)}\b', text) for place in places)}
+    if len(found) != 1:
+        return 'Unknown'
+    area = found.pop()
+    return 'Unknown' if (province, area) in {('ON', 'Montreal Metro'), ('QC', 'Toronto GTA')} else area
 
 
 def posting_id(source_job_id: str | None) -> str | None:
