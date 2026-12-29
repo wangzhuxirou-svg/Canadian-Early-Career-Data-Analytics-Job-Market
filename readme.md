@@ -3,7 +3,7 @@
 **Python · pandas · JSearch API · JSON Schema · pytest**
 
 Which skills do employers mention in Canadian internships, co-ops and entry-level data roles?
-This project turns overlapping job searches into a deduplicated dataset for comparing eight role families across Canadian markets.
+This project turns overlapping job searches into a deduplicated dataset for comparing fourteen role families across Canadian markets.
 
 [Analysis notebook](notebooks/03_data_analysis.ipynb) · [Pipeline](src/pipeline.py) · [Validation tests](tests/test_market_export.py) · [Quick start](#quick-start)
 

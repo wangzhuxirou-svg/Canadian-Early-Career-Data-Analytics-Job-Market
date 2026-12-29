@@ -1,7 +1,7 @@
 import pandas as pd
 import re
 from src.validate import validate_features
-from config.settings import SENIORITY_EXCLUDE_KEYWORDS, ROLE_KEYWORDS, ADJACENT_ROLE_KEYWORDS, CAREER_LEVEL_KEYWORDS, \
+from config.settings import SENIORITY_EXCLUDE_KEYWORDS, CORE_ROLE_FAMILIES, NEW_ROLE_KEYWORDS, ROLE_KEYWORDS, ADJACENT_ROLE_KEYWORDS, CAREER_LEVEL_KEYWORDS, \
     CAREER_LEVEL_DESCRIPTION_PATTERNS, EXPERIENCED_YEARS, INTERNSHIP_TITLE_PATTERN, OUTSIDE_ROLE_KEYWORDS, MARKET_SKILLS_KEYWORDS, SOFT_SKILL_KEYWORDS, \
     LANGUAGE_KEYWORDS, EDUCATION_CONTEXT_KEYWORDS, MAJOR_KEYWORDS, EXPERIENCE_YEARS_PATTERN, NO_EXPERIENCE_PATTERN, \
     NUMBER_WORDS, ORDINARY_TOOL_WORDS, ROLE_KEYWORD_EXCLUSIONS, STUDENT_FIELD_EXCLUSIONS, STUDENT_FIELD_KEYWORDS, FINANCIAL_RISK_SUBTYPE_KEYWORDS
@@ -35,6 +35,18 @@ def flag_senior_jobs(df: pd.DataFrame) -> pd.DataFrame:
 
 def classify_role_title_details(job_title: str) -> tuple[str, str | None]:
     '''Classify a title and retain the financial/risk subtype when present.'''
+    role, subtype = _classify_analyst_title(job_title)
+    if role in ROLE_KEYWORDS:
+        return role, subtype
+    normalized_title = normalized_matching_text(job_title)
+    for role_family, keywords in NEW_ROLE_KEYWORDS.items():
+        if any(contain_keyword(normalized_title, keyword) for keyword in keywords):
+            return role_family, None
+    return role, subtype
+
+
+def _classify_analyst_title(job_title: str) -> tuple[str, str | None]:
+    '''Match the data, business and finance roles, which take precedence over the later six.'''
     normalized_title = normalized_matching_text(job_title)
     target_matches = []
     for role_family, keywords in ROLE_KEYWORDS.items():
@@ -88,7 +100,7 @@ def classify_roles(df: pd.DataFrame) -> pd.DataFrame:
     role_results = df['job_title'].apply(classify_role_title_details)
     df['classified_role_family'] = role_results.map(lambda result: result[0])
     df['classified_role_subtype'] = role_results.map(lambda result: result[1])
-    target_role_family = set(ROLE_KEYWORDS)
+    target_role_family = CORE_ROLE_FAMILIES
     df['role_status'] = 'manual_review'
     df.loc[df['classified_role_family'].isin(target_role_family), 'role_status'] = 'target'
     df.loc[df['classified_role_family'].eq('outside_scope'),'role_status'] = 'outside_scope'

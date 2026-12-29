@@ -138,7 +138,6 @@ jobs:
             echo "::error::Collection did not complete. The private budget ledger and checkpoints were saved."
             exit "$result"
           fi
-          python -m src.new_roles >> "$GITHUB_STEP_SUMMARY" || echo '::warning::Could not count the new roles.'
           package=$(python -c 'from pathlib import Path; print(max(p for p in Path("data/history/packages").iterdir() if p.is_dir()))')
           tar -czf "$RUNNER_TEMP/candidate.tar.gz" data/processed data/issues "$package"
           aws s3 cp "$RUNNER_TEMP/candidate.tar.gz" "s3://$BUCKET/candidates/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz" --only-show-errors
@@ -178,6 +177,9 @@ jobs:
           curl -fsS --retry 3 --max-time 20 \
             https://raw.githubusercontent.com/glh5835/UTSC/refs/heads/release/production/web/deployment/production-release.json > "$RUNNER_TEMP/pin.json" ||
             { echo '::error::Could not read the production branch release pin.'; exit 1; }
+          curl -fsS --retry 3 --max-time 20 \
+            https://raw.githubusercontent.com/glh5835/UTSC/refs/heads/release/production/web/tests/fixtures/production-2.0/schemas/common.schema.json > "$RUNNER_TEMP/website-schema.json" ||
+            { echo '::error::Could not read the roles that the production website accepts.'; exit 1; }
           jq -e --slurpfile pin "$RUNNER_TEMP/pin.json" '
             .target == "production" and .datasetVersion == $pin[0].datasetVersion and
             .inventorySha256 == $pin[0].inventorySha256 and .bundleSha256 == $pin[0].bundleSha256
@@ -192,7 +194,7 @@ jobs:
             exit 1
           fi
           version="2.0.$(date -u +%Y%m%d%H%M%S)"
-          python -m src.prepare_market_review "$RUNNER_TEMP/baseline.zip" "$RUNNER_TEMP/pin.json" data/history "$run_id" "$version" "$RUNNER_TEMP/review-ready"
+          python -m src.prepare_market_review "$RUNNER_TEMP/baseline.zip" "$RUNNER_TEMP/pin.json" data/history "$run_id" "$version" "$RUNNER_TEMP/review-ready" "$RUNNER_TEMP/website-schema.json"
           report="$RUNNER_TEMP/review-ready/review.json"
           if ! sha=$(jq -er '.sha256 // empty' "$report"); then
             echo 'No new publishable jobs in this round.' >> "$GITHUB_STEP_SUMMARY"
@@ -200,7 +202,7 @@ jobs:
           fi
           aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.zip" --body "$RUNNER_TEMP/review-ready/candidate.zip" --if-none-match '*' >/dev/null
           aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.json" --body "$report" --if-none-match '*' >/dev/null
-          jq -r '"## Review candidate \(.version)\n\n- ZIP SHA-256 \(.sha256)\n- Added jobs \(.added)\n- Source rows \(.raw_rows)\n- Unique source jobs \(.unique_source_jobs)\n- Already in published baseline \(.already_present)\n- Repeated postings merged \(.repeated_postings_merged)\n- Locations corrected \(.locations_corrected)\n- Published skill lists corrected \(.skills_corrected)\n- Learning resources added \(.resources_added)\n- Learning resources updated \(.resources_refreshed)\n- Courses added \(.courses_added)\n- Courses updated \(.courses_refreshed)\n- Postings outside Canada removed \(.outside_canada_removed | length)\n- Duplicate URLs removed \(.duplicate_urls_removed)\n- Possible duplicate groups \(.possible_duplicate_groups | length)\n- Excluded by existing filters \(.excluded_by_existing_filters)\n- Expired activities removed \(.expired_activities)\n\nApprove the data and its source usage only after reviewing the private R2 report at review-ready/\(.sha256).json."' "$report" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## Review candidate \(.version)\n\n- ZIP SHA-256 \(.sha256)\n- Added jobs \(.added)\n- Source rows \(.raw_rows)\n- Unique source jobs \(.unique_source_jobs)\n- Already in published baseline \(.already_present)\n- Repeated postings merged \(.repeated_postings_merged)\n- Locations corrected \(.locations_corrected)\n- Published skill lists corrected \(.skills_corrected)\n- Learning resources added \(.resources_added)\n- Learning resources updated \(.resources_refreshed)\n- Courses added \(.courses_added)\n- Courses updated \(.courses_refreshed)\n- Postings outside Canada removed \(.outside_canada_removed | length)\n- Duplicate URLs removed \(.duplicate_urls_removed)\n- Possible duplicate groups \(.possible_duplicate_groups | length)\n- Excluded by existing filters \(.excluded_by_existing_filters)\n- Expired activities removed \(.expired_activities)\n\n### Jobs by role\n\n\(.jobs_by_role | to_entries | map("- \(.key): \(.value)") | join("\n"))\n\nApprove the data and its source usage only after reviewing the private R2 report at review-ready/\(.sha256).json."' "$report" >> "$GITHUB_STEP_SUMMARY"
           printf 'version=%s\nsha=%s\nbaseline=%s\n' "$version" "$sha" "$(jq -er .archiveSha256 "$RUNNER_TEMP/pin.json")" >> "$GITHUB_OUTPUT"
 
   release_reviewed_candidate:

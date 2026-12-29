@@ -11,8 +11,10 @@ from zipfile import ZipFile
 import pandas as pd
 import pytest
 
-from config.settings import SEARCH_QUERIES
-from src import prepare_market_review
+from config.settings import (
+    CORE_ROLE_FAMILIES, EARLIER_CONTRACT, NEW_ROLE_CONTRACT, NEW_ROLE_KEYWORDS, QUERY_CONFIG_VERSION, QUERY_MATRICES,
+)
+from src import prepare_cloudflare_release, prepare_market_review
 from src.clean import clean_locations
 from src.export_bundle import (
     _candidate_digest, _verify_checksums, build_package, publish_package, validate_package,
@@ -21,7 +23,10 @@ from src.market_export import used_skills
 from src.market_identity import (
     clean_employer, past_season, market_area, merge_postings, outside_canada, posting_id, stated_area,
 )
+from src.prepare_cloudflare_release import prepare_release
+from tests.test_new_roles import store, stored_row
 
+EARLIER_ROLES = CORE_ROLE_FAMILIES - set(NEW_ROLE_KEYWORDS)
 FIXTURE = Path(__file__).resolve().parents[1] / "contracts/fixtures/valid_bundle.json"
 URL = "https://release-gate-fixture.utoronto.ca/"
 QUERY_VERSION = "jsearch-role-career-matrix-v1"
@@ -146,36 +151,42 @@ def attest(tmp_path, package, version):
     return path
 
 
-def coverage(collected_from, collected_to, rows):
+def coverage(collected_from, collected_to, rows, version=QUERY_VERSION):
     return {
-        "run_id": "round", "query_config_version": QUERY_VERSION, "usage_ref": "usage",
+        "run_id": "round", "query_config_version": version, "usage_ref": "usage",
         "collected_from": collected_from, "collected_to": collected_to, "raw_rows": rows, "unique_source_jobs": rows,
         "queries": [
             {"role_id": task["role_family"], "career_level": task["search_level"], "attempts": 1,
              "status": "checked_no_valid_results" if index else "verified_publishable",
              "result_count": 0 if index else rows}
-            for index, task in enumerate(SEARCH_QUERIES)
+            for index, task in enumerate(QUERY_MATRICES[version])
         ],
     }
 
 
 def prepare(tmp_path, monkeypatch, published, latest, history=(),
-            window=("2026-12-01T00:00:00Z", "2026-12-01T01:00:00Z")):
+            window=("2026-12-01T00:00:00Z", "2026-12-01T01:00:00Z"), version=QUERY_VERSION,
+            roles=CORE_ROLE_FAMILIES, stored=()):
     baseline, pin = published_baseline(tmp_path, published)
     round_dir = tmp_path / "round"
     (round_dir / "market").mkdir(parents=True)
     for name, value in (
-        ("market-coverage.json", coverage(*window, len(latest))),
+        ("market-coverage.json", coverage(*window, len(latest), version)),
         ("market/market_jobs.json", latest), ("market/skills.json", []),
     ):
         (round_dir / name).write_text(json.dumps(value), encoding="utf-8")
     history_dir = tmp_path / "history"
     history_dir.mkdir()
     (history_dir / "market_jobs.jsonl").write_text("".join(json.dumps(row) + "\n" for row in history), encoding="utf-8")
+    if stored:
+        store(history_dir, stored)
+    schema = tmp_path / "website-schema.json"
+    schema.write_text(json.dumps({"$defs": {"roleId": {"enum": sorted(roles)}}}), encoding="utf-8")
     monkeypatch.setattr(prepare_market_review, "CollectionHistory",
                         lambda _: SimpleNamespace(restore_completed_run=lambda _: None))
     monkeypatch.setattr(prepare_market_review, "export_completed_round", lambda *_: round_dir)
-    report = prepare_market_review.prepare_candidate(baseline, pin, history_dir, "round", "2.0.2", tmp_path / "out")
+    report = prepare_market_review.prepare_candidate(baseline, pin, history_dir, "round", "2.0.2", tmp_path / "out",
+                                                     schema)
     if "sha256" not in report:
         return report, None
     candidate = tmp_path / "out/candidate"
@@ -263,6 +274,51 @@ def test_recovered_postings_join_the_published_round_in_cumulative_releases(tmp_
     assert set(evidence["market_history"]["latest_job_ids"]) == {latest["source_job_id"], recovered["source_job_id"]}
 
 
+def software_job(posting, **changes):
+    return job(posting, "one", job_title="Software Developer Intern", role_id="software_developer", role_subtype=None,
+               career_level="internship", employer_name=f"Employer {posting}", **changes)
+
+
+def test_a_release_adds_the_new_roles_and_the_postings_stored_before(tmp_path, monkeypatch):
+    seen = {"first_seen_at": "2026-12-01T00:30:00Z", "last_seen_at": "2026-12-01T00:30:00Z"}
+    first, new = job("a", "one"), software_job("c", **seen)
+    stored = [stored_row(source_id("e", "one"), "IT Help Desk Student"),
+              stored_row(source_id("f", "one"), "Senior Software Developer")]
+
+    report, bundle = prepare(tmp_path, monkeypatch, [first], [new], version=QUERY_CONFIG_VERSION, stored=stored)
+
+    assert bundle["manifest"]["query_config_version"] == QUERY_CONFIG_VERSION
+    assert {row["role_id"] for row in bundle["market_jobs"]} == {first["role_id"], "software_developer", "it_support"}
+    assert (report["added"], report["jobs_by_role"]["it_support"], report["jobs_by_role"]["web_developer"]) == (2, 1, 0)
+    evidence = json.loads((tmp_path / "out/candidate/release_evidence.json").read_text(encoding="utf-8"))
+    assert evidence["market_history"]["latest_job_ids"] == [new["source_job_id"]]
+    assert set(evidence["market_history"]["historical_job_ids"]) == {first["source_job_id"], source_id("e", "one")}
+
+
+def test_new_roles_wait_until_the_website_accepts_them(tmp_path, monkeypatch):
+    first, analyst = job("a", "one"), job("b", "one")
+    stored = [stored_row(source_id("e", "one"), "IT Help Desk Student")]
+    report, bundle = prepare(tmp_path, monkeypatch, [first], [analyst, software_job("c")], roles=EARLIER_ROLES, stored=stored)
+    assert report["added"] == 1
+    assert {row["role_id"] for row in bundle["market_jobs"]} == {first["role_id"]}
+
+
+def test_a_new_matrix_waits_until_the_website_accepts_it(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="does not accept the roles"):
+        prepare(tmp_path, monkeypatch, [job("a", "one")], [job("b", "one")], version=QUERY_CONFIG_VERSION, roles=EARLIER_ROLES)
+
+
+def test_release_pin_names_the_contract_that_accepts_its_roles(tmp_path, monkeypatch):
+    baseline, pin = published_baseline(tmp_path, [job("a", "one")])
+    pin.write_text(json.dumps({"contractCommit": EARLIER_CONTRACT, "datasetVersion": "2.0.0"}), encoding="utf-8")
+    package = tmp_path / "published"
+    assert prepare_release(package, pin, tmp_path / "earlier")["contractCommit"] == EARLIER_CONTRACT
+    bundle = json.loads((package / "bundle.json").read_text(encoding="utf-8"))
+    bundle["market_jobs"][0]["role_id"] = "it_support"
+    monkeypatch.setattr(prepare_cloudflare_release, "validate_package", lambda *_, **__: bundle)
+    assert prepare_release(package, pin, tmp_path / "later")["contractCommit"] == NEW_ROLE_CONTRACT
+
+
 def test_published_skills_follow_the_current_skill_list(tmp_path, monkeypatch):
     first = job("a", "one", technical_skill_ids=["python"])
     history = [{"source_job_id": first["source_job_id"], "job_description": "Python, R and Java"}]
@@ -315,7 +371,8 @@ def test_published_jobs_follow_the_current_level_and_role_rules(tmp_path, monkey
     history = [{"source_job_id": row["source_job_id"], "job_description": "Tell us at any stage of hiring."}
                for row in (kept, wrong_level, wrong_role)]
 
-    report, bundle = prepare(tmp_path, monkeypatch, [kept, wrong_level, wrong_role], [kept], history)
+    report, bundle = prepare(tmp_path, monkeypatch, [kept, wrong_level, wrong_role], [kept], history,
+                             roles=EARLIER_ROLES)
 
     assert [(row["job_title"], row["career_level"]) for row in bundle["market_jobs"]] == [("Jr. Data Analyst", "entry_level")]
     assert {row["reason"] for row in report["outside_sample_removed"]} == {"career_level", "role"}

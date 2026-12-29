@@ -2,20 +2,22 @@
 
 ## Request schedule and budget
 
-The configured search matrix has 8 role families × 3 career levels = 24
-queries. One weekly run makes 24 initial requests, so five weekly runs use 120.
-Each week 16 searches target Toronto and 8 are nationwide; the locations rotate, so
+The configured search matrix has 11 role families × 3 career levels = 33
+queries. One weekly run makes 33 initial requests, so five weekly runs use 165.
+Each week 22 searches target Toronto and 11 are nationwide; the locations rotate, so
 every search is nationwide every third week. The nationwide share keeps remote
 postings and postings without a location. Market size, trends and wages come from
 official statistics, so the postings only need to show which skills students need.
 
 The configured monthly limit is 200 request attempts, with 20 reserved for
-retries. After the 24 searches, a run divides the requests that later Monday
+retries. After the 33 searches, a run divides the requests that later Monday
 runs will not need and spends its share on Toronto searches missing from that
-week, then on other wordings for the six roles with few postings, then on second pages of
-full results for the remaining roles. Half of the leftover requests first go to six roles
-that the website will add. Those rows stay in the private history
-(`data/history/new_roles`), are never released, and each round shows how many are stored. In the first live comparison, three
+week, then on other wordings for three roles, then on second pages of
+full results for the remaining roles. `bi_analyst`, `product_analyst` and `operations_analyst`
+are no longer searched because they found too few student postings; published postings stay,
+and one that another search finds is still classified. Rows stored for the six newest roles
+before the website accepted them (`data/history/new_roles`) join its first release that does.
+In the first live comparison, three
 Toronto searches found 9 new publishable postings and three second pages found 1. It uses the lower of the local
 ledger and the quota reported by the provider's `/usage` endpoint. A failed
 extra search ends the extras and does not invalidate the round.

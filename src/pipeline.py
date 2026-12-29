@@ -8,6 +8,7 @@ import pandas as pd
 from config.settings import (
     CORE_CAREER_LEVELS,
     CORE_ROLE_FAMILIES,
+    QUERY_CONFIG_VERSION,
     MAX_PAGES,
     PROJECT_ROOT,
     REQUEST_DELAY_SECONDS,
@@ -283,7 +284,7 @@ def run_pipeline(
             cumulative_analysis_rows,
             staged_dir / 'packages' / run_archive_dir.name,
             dataset_version=f'1.0.{datetime.now(timezone.utc):%Y%m%d%H%M%S}',
-            query_config_version='jsearch-role-career-matrix-v1',
+            query_config_version=QUERY_CONFIG_VERSION,
             run_status='partial',
         )
         market_path, market_snapshot, market_package = publish_staged_market_outputs(

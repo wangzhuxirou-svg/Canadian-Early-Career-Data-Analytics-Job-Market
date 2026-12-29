@@ -49,21 +49,25 @@ real market or club data.
 
 The only counted primary roles are `data_analyst`, `business_analyst`,
 `bi_analyst`, `data_scientist`, `data_engineer`, `product_analyst`,
-`operations_analyst`, and `financial_risk_analyst`. Financial and risk
-subcategories are `financial_analysis` and `risk_analysis` on the eighth role;
+`operations_analyst`, `financial_risk_analyst`, `software_developer`, `web_developer`,
+`actuarial_analyst`, `statistical_analyst`, `cybersecurity_analyst` and `it_support`.
+Financial and risk
+subcategories are `financial_analysis` and `risk_analysis` on
+`financial_risk_analyst`;
 they are not additional primary roles. A job must have at most one `role_id`.
 
-The schema also accepts `software_developer`, `web_developer`, `actuarial_analyst`,
-`statistical_analyst`, `cybersecurity_analyst` and `it_support`. These six are reserved
-for the next website version: releases do not contain them, and the query matrix
-`jsearch-role-career-matrix-v1` still covers the eight roles above. Publishing them
-needs a new matrix version that the website has approved.
+The query matrix `jsearch-role-career-matrix-v1` covers the first eight roles.
+`jsearch-role-career-matrix-v2` covers eleven: it adds the last six and drops `bi_analyst`,
+`product_analyst` and `operations_analyst`, whose published postings remain valid. A release
+contains the last six only when the production website's schema accepts them, and its pin
+then names the contract commit `NEW_ROLE_CONTRACT`. Postings that were stored earlier for
+these roles join `historical_job_ids`, because an earlier round collected them.
 
 Use `role_id: null` and `role_classification_status: "needs_review"` for
 cross-class, unclear, or seniority-conflicted jobs. Keep the legacy classifier
 outcome in `role_classification_label` (`hybrid`, `adjacent_hybrid`, `other`,
 or `outside_scope`) when applicable; these labels are not counted as primary
-roles. `outside_scope` is excluded, not a ninth role. Career levels are
+roles. `outside_scope` is excluded, not a further role. Career levels are
 `internship`, `new_grad`, and `entry_level`; `unknown` and `potential_senior`
 are review states, not counted levels.
 
@@ -82,8 +86,8 @@ are represented only by `description_status` and `description_analyzable`.
 
 A 2.0.0 candidate adds `release_evidence.json`, validated against
 `schemas/release-evidence.schema.json`. Its market evidence describes one
-actual run of `jsearch-role-career-matrix-v1`: the 24 unique role and level
-pairs, positive request attempts for each completed query, total response
+actual run of its named query matrix: every unique role and level
+pair, positive request attempts for each completed query, total response
 rows, and distinct source job IDs. A successful query with zero returns uses
 `checked_no_valid_results`; a successful positive query uses
 `verified_publishable` for coverage. Pending or failed queries never count as

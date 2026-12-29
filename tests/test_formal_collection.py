@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 import requests
 
-from config.settings import CAREER_LEVEL_QUERIES, EARLIER_LEVEL_QUERIES, MAX_PAGES, SEARCH_QUERIES, START_PAGE
+from config.settings import CAREER_LEVEL_QUERIES, EARLIER_LEVEL_QUERIES, MAX_PAGES, QUERY_MATRICES, SEARCH_QUERIES, START_PAGE
 from src import formal_collection
 from src.extract import collect_all_jobs
 from src.formal_collection import export_completed_round
@@ -60,9 +60,9 @@ def test_formal_collection_exports_coverage_and_deduplicated_sample(tmp_path):
     coverage = json.loads((output / "market-coverage.json").read_text(encoding="utf-8"))
     manifest = json.loads((output / "market" / "manifest.json").read_text(encoding="utf-8"))
     samples = json.loads((output / "role-review-sample.json").read_text(encoding="utf-8"))
-    assert (len(coverage["queries"]), coverage["raw_rows"], coverage["unique_source_jobs"]) == (24, 3, 1)
-    assert sum(query["attempts"] for query in coverage["queries"]) == 25
-    assert sum(query["result_count"] == 0 for query in coverage["queries"]) == 21
+    assert (len(coverage["queries"]), coverage["raw_rows"], coverage["unique_source_jobs"]) == (33, 3, 1)
+    assert sum(query["attempts"] for query in coverage["queries"]) == 34
+    assert sum(query["result_count"] == 0 for query in coverage["queries"]) == 30
     assert coverage["collected_from"] == manifest["collected_from"]
     assert coverage["collected_to"] == manifest["collected_to"]
     assert manifest["run_status"] == "complete"
@@ -77,9 +77,9 @@ def test_a_round_saved_with_the_earlier_wording_can_still_be_exported(tmp_path):
     earlier = [
         {**task, "query": f'({task["role_query"]}) AND '
                           f'({EARLIER_LEVEL_QUERIES.get(task["search_level"], CAREER_LEVEL_QUERIES[task["search_level"]])})'}
-        for task in SEARCH_QUERIES
+        for task in QUERY_MATRICES["jsearch-role-career-matrix-v1"]
     ]
-    assert sum(old["query"] != new["query"] for old, new in zip(earlier, SEARCH_QUERIES)) == 8
     collect_all_jobs(earlier, START_PAGE, MAX_PAGES, 0, history=history, fetch_page=lambda *_: [],
                      sleep=lambda _: None, run_id="earlier-run")
-    assert (export_completed_round(history, "fixture-usage") / "market-coverage.json").is_file()
+    coverage = json.loads((export_completed_round(history, "fixture-usage") / "market-coverage.json").read_text(encoding="utf-8"))
+    assert (coverage["query_config_version"], len(coverage["queries"])) == ("jsearch-role-career-matrix-v1", 24)

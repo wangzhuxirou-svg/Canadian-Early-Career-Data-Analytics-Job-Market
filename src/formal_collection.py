@@ -10,8 +10,8 @@ from pathlib import Path
 import pandas as pd
 
 from config.settings import (
-    EARLIER_LEVEL_QUERIES, EARLIER_LOCATIONS, MAX_PAGES, PRIMARY_LOCATION, REQUEST_DELAY_SECONDS,
-    SEARCH_QUERIES, START_PAGE, located_query, weekly_search_queries,
+    EARLIER_LEVEL_QUERIES, EARLIER_LOCATIONS, MAX_PAGES, PRIMARY_LOCATION, QUERY_MATRICES, REQUEST_DELAY_SECONDS,
+    START_PAGE, located_query, weekly_search_queries,
 )
 from src.clean import clean_jobs
 from src.extract import API_KEY, CollectionRunIncomplete, collect_all_jobs
@@ -21,15 +21,15 @@ from src.market_export import export_market_bundle
 from src.pipeline import _select_analysis_jobs
 
 
-QUERY_CONFIG_VERSION = "jsearch-role-career-matrix-v1"
-
-
 def export_completed_round(history: CollectionHistory, usage_ref: str) -> Path:
     """Write a release input and review sample beside the private request ledger."""
     checkpoint = history.checkpoint
-    expected = {history.query_key(task): task for task in SEARCH_QUERIES}
-    expected_pages = [f"{key}:{page}" for key in expected for page in range(START_PAGE, MAX_PAGES + 1)]
-    if checkpoint["status"] != "complete" or checkpoint["query_keys"] != expected_pages:
+    # A saved round keeps the matrix version that it searched.
+    version = next((name for name, matrix in QUERY_MATRICES.items() if checkpoint["query_keys"] == [
+        f"{history.query_key(task)}:{page}" for task in matrix for page in range(START_PAGE, MAX_PAGES + 1)
+    ]), None)
+    expected = {history.query_key(task): task for task in QUERY_MATRICES.get(version, ())}
+    if checkpoint["status"] != "complete" or version is None:
         raise ValueError("Release input requires a completed round of the configured query matrix.")
     queries = []
     for key, task in expected.items():
@@ -64,7 +64,7 @@ def export_completed_round(history: CollectionHistory, usage_ref: str) -> Path:
     collection_window = (checkpoint["started_at"], checkpoint["completed_at"])
     report = {
         "run_id": checkpoint["run_id"],
-        "query_config_version": QUERY_CONFIG_VERSION,
+        "query_config_version": version,
         "collected_from": collection_window[0],
         "collected_to": collection_window[1],
         "usage_ref": usage_ref,
@@ -82,7 +82,7 @@ def export_completed_round(history: CollectionHistory, usage_ref: str) -> Path:
         export_market_bundle(
             analysis_rows, stage / "market",
             dataset_version=f"1.0.{checkpoint['completed_at'].translate(str.maketrans('', '', '-:TZ.'))}",
-            query_config_version=QUERY_CONFIG_VERSION,
+            query_config_version=version,
             run_status="complete",
             collection_window=collection_window,
         )
@@ -90,7 +90,7 @@ def export_completed_round(history: CollectionHistory, usage_ref: str) -> Path:
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
         )
         review_sample = {}
-        for role in dict.fromkeys(task["role_family"] for task in SEARCH_QUERIES):
+        for role in dict.fromkeys(task["role_family"] for task in expected.values()):
             candidates = sorted(
                 (job for job in analysis_rows if job["classified_role_family"] == role),
                 key=lambda job: str(job["job_id"]),

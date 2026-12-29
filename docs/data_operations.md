@@ -228,7 +228,7 @@ valid package checksums, and a human attestation tied to the exact dataset diges
 `release_attestation.template.json`, fill in the reviewer and UTC confirmation
 time, and set all four confirmations to `true` only after review:
 
-- `role_classifications`: confirm the eight role families and classification
+- `role_classifications`: confirm the role families and classification
   evidence. The archived sample has no real positive product-analyst example.
 - `course_evidence`: confirm course-to-skill evidence from official sources;
   course titles alone are insufficient.
