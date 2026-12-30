@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+from config.settings import EARLIER_CONTRACT, NEW_ROLE_CONTRACT, NEW_ROLE_KEYWORDS
 from src.export_bundle import ExpiredOpportunityError, validate_package
 
 
@@ -18,6 +19,13 @@ def prepare_release(package: Path, current_pin: Path, output: Path) -> dict:
     pin = json.loads(current_pin.read_text(encoding="utf-8"))
     if not re.fullmatch(r"[0-9a-f]{40}", pin["contractCommit"]):
         raise ValueError("The website pin does not identify a valid contract commit.")
+
+    # The website checks a pin with the earlier contract against the first eight roles only.
+    if pin["contractCommit"] == EARLIER_CONTRACT and (
+        bundle["manifest"]["query_config_version"] != "jsearch-role-career-matrix-v1"
+        or any(row["role_id"] in NEW_ROLE_KEYWORDS for row in bundle["market_jobs"])
+    ):
+        pin["contractCommit"] = NEW_ROLE_CONTRACT
 
     version = bundle["manifest"]["dataset_version"]
     if tuple(map(int, version.split("."))) <= tuple(map(int, pin["datasetVersion"].split("."))):

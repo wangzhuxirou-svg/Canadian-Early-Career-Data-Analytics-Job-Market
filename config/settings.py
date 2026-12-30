@@ -7,12 +7,22 @@ RAW_DATA_DIR = PROJECT_ROOT / 'data' / 'raw'
 ROLE_QUERIES = {
     'data_analyst': 'data analyst',
     'business_analyst': 'business analyst',
-    'bi_analyst': '"bi analyst" OR "business intelligence analyst" OR "reporting analyst"',
     'data_scientist': 'data scientist',
     'data_engineer': '"data engineer" OR "etl developer"',
+    'financial_risk_analyst': '"financial analyst" OR "finance analyst" OR "risk analyst" OR "credit risk analyst" OR "risk analytics"',
+    'software_developer': '"software developer" OR "software engineer" OR "application developer"',
+    'web_developer': '"web developer" OR "front end developer" OR "frontend developer"',
+    'actuarial_analyst': '"actuarial analyst" OR "actuarial"',
+    'statistical_analyst': '"statistical analyst" OR "statistician" OR "biostatistician"',
+    'cybersecurity_analyst': '"cybersecurity analyst" OR "information security analyst" OR "security analyst"',
+    'it_support': '"it support" OR "help desk" OR "technical support" OR "service desk"',
+}
+# These roles found too few student postings and are no longer searched. Published postings stay,
+# and a posting that another search finds is still classified.
+RETIRED_ROLE_QUERIES = {
+    'bi_analyst': '"bi analyst" OR "business intelligence analyst" OR "reporting analyst"',
     'product_analyst': '"product analyst" OR "product insights analyst" OR "product analytics analyst"',
     'operations_analyst': '"operations analyst" OR "operational analyst" OR "operations analytics analyst"',
-    'financial_risk_analyst': '"financial analyst" OR "finance analyst" OR "risk analyst" OR "credit risk analyst" OR "risk analytics"',
 }
 
 CAREER_LEVEL_QUERIES = {
@@ -23,37 +33,45 @@ CAREER_LEVEL_QUERIES = {
 # Rounds collected before 2027 used this wording; their saved results must stay usable.
 EARLIER_LEVEL_QUERIES = {'new_grad': '"new grad" OR "new graduate" OR "recent graduate"'}
 
-SEARCH_QUERIES = [{
-    'role_family': role_family,
-    'search_level': career_level,
-    'role_query': role_query,
-    'query': f'({role_query}) AND ({level_query})',
-}
-    for role_family, role_query in ROLE_QUERIES.items()
-    for career_level, level_query in CAREER_LEVEL_QUERIES.items()
-]
 
-# Other wordings for roles with few postings. They use requests left over after the 24
+def _search_matrix(role_ids) -> list[dict]:
+    queries = {**ROLE_QUERIES, **RETIRED_ROLE_QUERIES}
+    return [{
+        'role_family': role_id,
+        'search_level': career_level,
+        'role_query': queries[role_id],
+        'query': f'({queries[role_id]}) AND ({level_query})',
+    }
+        for role_id in role_ids
+        for career_level, level_query in CAREER_LEVEL_QUERIES.items()
+    ]
+
+
+# The website approves each version by its exact role and level pairs. An earlier version
+# stays here because saved rounds and published releases still refer to it.
+QUERY_CONFIG_VERSION = 'jsearch-role-career-matrix-v2'
+QUERY_MATRICES = {
+    'jsearch-role-career-matrix-v1': _search_matrix((
+        'data_analyst', 'business_analyst', 'bi_analyst', 'data_scientist', 'data_engineer',
+        'product_analyst', 'operations_analyst', 'financial_risk_analyst',
+    )),
+    QUERY_CONFIG_VERSION: _search_matrix(ROLE_QUERIES),
+}
+SEARCH_QUERIES = QUERY_MATRICES[QUERY_CONFIG_VERSION]
+
+# Other wordings for roles with few postings. They use requests left over after the 33
 # searches, in place of a second page, which rarely finds a new posting.
 ALTERNATIVE_ROLE_QUERIES = {
-    'product_analyst': '"product analytics" OR "product management analyst" OR "product data analyst"',
-    'bi_analyst': '"business intelligence" OR "power bi analyst" OR "reporting and analytics"',
-    'operations_analyst': '"business operations analyst" OR "operations analytics" OR "operations data analyst"',
     'data_scientist': '"data science" OR "machine learning scientist" OR "applied scientist"',
     'data_analyst': '"data analytics" OR "business analytics" OR "analytics analyst"',
     'business_analyst': '"business systems analyst" OR "business process analyst" OR "business analysis"',
 }
 
-# Roles that the website adds next. They are collected privately and never released
-# while they are absent from CORE_ROLE_FAMILIES; see src/new_roles.py.
-NEW_ROLE_QUERIES = {
-    'software_developer': '"software developer" OR "software engineer" OR "application developer"',
-    'web_developer': '"web developer" OR "front end developer" OR "frontend developer"',
-    'actuarial_analyst': '"actuarial analyst" OR "actuarial"',
-    'statistical_analyst': '"statistical analyst" OR "statistician" OR "biostatistician"',
-    'cybersecurity_analyst': '"cybersecurity analyst" OR "information security analyst" OR "security analyst"',
-    'it_support': '"it support" OR "help desk" OR "technical support" OR "service desk"',
-}
+# Commits of this repository that the website pins: the contract with eight roles, and the
+# first one that also accepts the roles below.
+EARLIER_CONTRACT = 'bcfec50bcd0b1852560996e13cd4fb15c4effa6f'
+NEW_ROLE_CONTRACT = 'b368a95169febc55520a119abbb6dd7aee1c127c'
+# These roles are matched after the other roles, so a title that names both keeps its earlier role.
 # The first role that matches a title wins, so the general software role comes last.
 NEW_ROLE_KEYWORDS = {
     'actuarial_analyst': ['actuarial', 'actuary', 'actuaire', 'actuariat'],
@@ -69,8 +87,6 @@ NEW_ROLE_KEYWORDS = {
                            'fullstack', 'programmer analyst', 'java developer', 'python developer', 'net developer',
                            'mobile developer', 'ios developer', 'android developer', 'développeur logiciel'],
 }
-# Share of the leftover requests of a round that the new roles may use.
-NEW_ROLE_SHARE = 0.5
 
 # Official statistics cover market size by region, so these searches only need enough
 # student postings per role: two thirds target Toronto and the rest stay nationwide.
@@ -83,7 +99,7 @@ def located_query(query: str, location: str | None) -> str:
 
 
 def weekly_search_queries(day: date) -> list[dict]:
-    '''Return the 24 searches with the locations scheduled for the week of day.'''
+    '''Return the searches with the locations scheduled for the week of day.'''
     week = (day.toordinal() - 1) // 7
     scheduled = []
     for number, task in enumerate(SEARCH_QUERIES):
@@ -216,7 +232,7 @@ OUTSIDE_ROLE_KEYWORDS = [
     'manufacturing design engineer',
 ]
 
-CORE_ROLE_FAMILIES = set(ROLE_KEYWORDS)
+CORE_ROLE_FAMILIES = set(ROLE_KEYWORDS) | set(NEW_ROLE_KEYWORDS)
 ROLE_SUBTYPES = {'financial_analysis', 'risk_analysis'}
 ROLE_REVIEW_LABELS = {
     'hybrid',

@@ -10,7 +10,7 @@ from pathlib import Path
 load_dotenv()
 
 from config.settings import RAW_DATA_DIR, REQUEST_DELAY_SECONDS, MAX_PAGES
-from config.settings import ALTERNATIVE_ROLE_QUERIES, API_FIELDS, CAREER_LEVEL_QUERIES, NEW_ROLE_SHARE, SEARCH_QUERIES, COUNTRY, DATE_POST, PRIMARY_LOCATION, START_PAGE
+from config.settings import ALTERNATIVE_ROLE_QUERIES, API_FIELDS, CAREER_LEVEL_QUERIES, QUERY_MATRICES, SEARCH_QUERIES, COUNTRY, DATE_POST, PRIMARY_LOCATION, START_PAGE
 from config.settings import located_query
 from src.history import CollectionHistory, RequestBudgetExceeded
 
@@ -152,24 +152,14 @@ def _retry_delay(
 def _use_spare_requests(search_task, history, fetch_page, request_delay, sleep) -> None:
     '''Spend this run's share of unused quota without risking the completed round.'''
     spare = history.spare_requests(len(search_task), remaining_provider_requests())
-    from src import new_roles
-
-    used, answering = new_roles.collect(
-        history, int(spare * NEW_ROLE_SHARE), fetch_page, add_track_fields,
-        (lambda: sleep(request_delay)) if request_delay else (lambda: None),
-    )
-    if not answering:
-        return
-    spare -= used
+    base_queries = {history.query_key(base): base['query'] for matrix in QUERY_MATRICES.values() for base in matrix}
     more_results, alternatives, toronto = [], [], []
     for task in search_task:
         key = history.query_key(task)
         last_page = max(history.page_counts(key))
         if last_page > 1:
             continue  # A resumed round already used its extra search here.
-        local_query = located_query(
-            next(base['query'] for base in SEARCH_QUERIES if history.query_key(base) == key), PRIMARY_LOCATION,
-        )
+        local_query = located_query(base_queries[key], PRIMARY_LOCATION)
         if task['query'] != local_query:
             toronto.append({**task, 'query': local_query})
         elif wording := ALTERNATIVE_ROLE_QUERIES.get(task['role_family']):

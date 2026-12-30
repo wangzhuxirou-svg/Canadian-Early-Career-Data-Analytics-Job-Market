@@ -361,7 +361,7 @@ def _public_source_url(value: str) -> bool:
 def _validate_release_evidence(
     bundle: dict, evidence: dict, contracts_dir: Path, *, for_publication: bool,
 ) -> None:
-    from config.settings import SEARCH_QUERIES
+    from config.settings import QUERY_MATRICES, SEARCH_QUERIES
 
     _validate_document(evidence, "release-evidence.schema.json", contracts_dir)
     manifest = bundle["manifest"]
@@ -391,7 +391,8 @@ def _validate_release_evidence(
             history["collected_from"] != manifest["collected_from"]
         ):
             raise BundleValidationError("Historical and latest market collection windows do not reconcile.")
-    matrix = {(task["role_family"], task["search_level"]) for task in SEARCH_QUERIES}
+    matrix = {(task["role_family"], task["search_level"])
+              for task in QUERY_MATRICES.get(market["query_config_version"], SEARCH_QUERIES)}
     queries = market["queries"]
     observed = {(row["role_id"], row["career_level"]) for row in queries}
     if len(observed) != len(queries) or not observed <= matrix:
@@ -446,7 +447,7 @@ def _validate_release_evidence(
     if (
         observed != matrix
         or any(row["result_count"] is None for row in queries)
-        or market["query_config_version"] != "jsearch-role-career-matrix-v1"
+        or market["query_config_version"] not in QUERY_MATRICES
         or not market["collected_from"] or not market["collected_to"]
         or _parse_timestamp(market["collected_to"], "market.collected_to") > latest
         or not market["usage_ref"]

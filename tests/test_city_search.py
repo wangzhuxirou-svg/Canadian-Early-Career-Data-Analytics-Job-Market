@@ -32,7 +32,7 @@ def test_locations_rotate_without_changing_the_search_matrix():
     weeks = [weekly_search_queries(date.fromordinal(MONDAY.toordinal() + 7 * week)) for week in range(6)]
     for tasks in weeks:
         counts = Counter(place(task) for task in tasks)
-        assert counts == {"Toronto": 16, None: 8}
+        assert counts == {"Toronto": 22, None: 11}
         assert [(t["role_family"], t["search_level"]) for t in tasks] == [
             (t["role_family"], t["search_level"]) for t in SEARCH_QUERIES]
     for group in zip(*weeks):
@@ -71,11 +71,10 @@ def test_quota_that_expires_before_the_next_run_is_used(tmp_path, monkeypatch, d
 
 def test_spare_requests_add_toronto_then_other_wordings_then_second_pages(tmp_path, monkeypatch):
     monkeypatch.setattr(extract, "remaining_provider_requests", lambda: None)
-    monkeypatch.setattr(extract, "NEW_ROLE_SHARE", 0)
     tasks = weekly_search_queries(MONDAY)
     local = next(index for index, task in enumerate(tasks) if place(task) == "Toronto"
                  and task["role_family"] == "data_engineer")
-    history = history_on(tmp_path, MONDAY, monthly_budget=47, retry_reserve=2)
+    history = history_on(tmp_path, MONDAY, monthly_budget=59, retry_reserve=2)
     calls = []
 
     def fetch(task, number):
@@ -85,20 +84,20 @@ def test_spare_requests_add_toronto_then_other_wordings_then_second_pages(tmp_pa
 
     jobs = extract.collect_all_jobs(tasks, 1, 1, 0, history=history, fetch_page=fetch, use_spare_requests=True, run_id="round")
 
-    # 8 searches lack Toronto this week; the only full Toronto page then gets its second page.
-    # The six scarce roles use another wording for the 12 searches that already covered Toronto.
-    assert len(calls) == 45 and history.request_counts() == (45, 0)
-    assert all(query.endswith(" in Toronto") and number == 1 and cursor is None for query, number, cursor in calls[24:32])
-    assert not {query for query, _, _ in calls[24:32]} & {task["query"] for task in tasks}
-    other = [query for query, number, cursor in calls[32:44] if number == 1 and cursor is None]
-    assert len(set(other)) == 12 and not set(other) & {query for query, _, _ in calls[:32]}
-    assert "product analytics" in other[0] and '"junior"' in other[0]
-    assert calls[44] == (tasks[local]["query"], 2, "next")
-    assert len(jobs) == 10 + 23 + 21
+    # 11 searches lack Toronto this week; the only full Toronto page then gets its second page.
+    # Three roles use another wording for the 6 searches that already covered Toronto.
+    assert len(calls) == 51 and history.request_counts() == (51, 0)
+    assert all(query.endswith(" in Toronto") and number == 1 and cursor is None for query, number, cursor in calls[33:44])
+    assert not {query for query, _, _ in calls[33:44]} & {task["query"] for task in tasks}
+    other = [query for query, number, cursor in calls[44:50] if number == 1 and cursor is None]
+    assert len(set(other)) == 6 and not set(other) & {query for query, _, _ in calls[:44]}
+    assert "data science" in other[0]
+    assert calls[50] == (tasks[local]["query"], 2, "next")
+    assert len(jobs) == 10 + 32 + 18
     monkeypatch.setattr("src.formal_collection._select_analysis_jobs", lambda frame: frame.iloc[0:0])
     coverage = json.loads((export_completed_round(history, "usage") / "market-coverage.json").read_text(encoding="utf-8"))
-    assert len(coverage["queries"]) == 24 and coverage["raw_rows"] == 54
-    assert sum(query["attempts"] for query in coverage["queries"]) == 45
+    assert len(coverage["queries"]) == 33 and coverage["raw_rows"] == 60
+    assert sum(query["attempts"] for query in coverage["queries"]) == 51
 
 
 def test_rounds_that_searched_other_cities_can_still_be_exported(tmp_path, monkeypatch):
@@ -114,14 +113,14 @@ def test_failed_extra_search_keeps_the_completed_round(tmp_path, monkeypatch):
 
     def fetch(task, _number):
         calls.append(task)
-        if len(calls) > 24:
+        if len(calls) > 33:
             raise requests.Timeout("fixture")
         return page(1, prefix=str(len(calls)))
 
     history = history_on(tmp_path, MONDAY)
     jobs = extract.collect_all_jobs(weekly_search_queries(MONDAY), 1, 1, 0, history=history, fetch_page=fetch,
                                     use_spare_requests=True)
-    assert len(calls) == 25 and len(jobs) == 24
+    assert len(calls) == 34 and len(jobs) == 33
     assert history.checkpoint["status"] == "complete"
     assert all(state["status"] == "complete" for state in history.checkpoint["queries"].values())
 
