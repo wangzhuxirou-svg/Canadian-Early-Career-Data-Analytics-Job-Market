@@ -216,3 +216,35 @@ def test_enabled_account_publishes_without_separate_verification(tmp_path, monke
         ("create_uoft", "2026-12-23T01:00:00Z")]
     organizer_sources = [row for row in evidence["sources"] if row["dataset"] == "organizers"]
     assert [row["source_url"] for row in organizer_sources] == ["https://www.instagram.com/create_uoft/"]
+
+
+@pytest.mark.parametrize(("live", "expected"), [
+    ({}, None),  # New: waits for the approval time of this release.
+    ({"club_current": "2026-12-30T04:00:00Z"}, "2026-12-30T04:00:00Z"),
+    ({"club_current": "absent"}, "absent"),  # Already public before times were recorded.
+    ({"club_a": "2026-12-31T04:00:00Z", "club_b": "2026-12-30T04:00:00Z"}, "2026-12-30T04:00:00Z"),
+    ({"club_a": "2026-12-31T04:00:00Z", "club_b": "absent"}, "absent"),
+])
+def test_first_publication_time_survives_updates_and_merges(tmp_path, monkeypatch, live, expected):
+    archive = tmp_path / "state.tar.gz"
+    with open_tar(archive, "w:gz"):
+        pass
+    monkeypatch.setattr("src.opportunities.triage.reprocess", lambda *_: None)
+    organizer = {"organizer_id": "ds3_utsc", "enabled": True, "last_verified_at": "2026-12-03T22:00:00Z"}
+    incoming = {"opportunity_id": "club_current", "organizer_id": "ds3_utsc", "kind": "event", "title": "Invitationals",
+                "source_url": "https://www.instagram.com/p/current/", "source_post_id": "current",
+                "source_post_ids": ["current", "a", "b"], "start_date": "2027-02-09", "deadline_date": None,
+                "verified_at": "2027-01-04T00:00:00Z", "registration_url": None}
+    rows, records = [], []
+    for key, time in live.items():
+        post = key.removeprefix("club_")
+        rows.append({**incoming, "opportunity_id": key, "title": "Earlier title", "source_post_id": post,
+                     "source_post_ids": [post], "source_url": f"https://www.instagram.com/p/{post}/"})
+        records.append({"opportunity_id": key, **({} if time == "absent" else {"first_published_at": time})})
+    provenance = {"opportunity_id": "club_current", "eligibility": {"decision": "auto_candidate"}}
+    monkeypatch.setattr(prepare_instagram_review, "_current_opportunities", lambda *_: ([incoming], [provenance]))
+    prepare_instagram_review.merge_instagram_activities(
+        {"organizers": [organizer], "opportunities": rows}, records, {"sources": []}, archive, tmp_path / "extracted",
+        "https://github.com/owner/repo/actions/runs/1", datetime(2027, 1, 4, 1, tzinfo=timezone.utc))
+    assert [row["opportunity_id"] for row in records] == ["club_current"]
+    assert records[0].get("first_published_at", "absent") == expected

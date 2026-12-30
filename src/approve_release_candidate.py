@@ -51,6 +51,19 @@ def _apply_instagram_batch_approval(package, digest, approval_ref):
         _write_checksums(package)
 
 
+def _stamp_first_publication(package, approved_at):
+    provenance_path = package / "dataset_provenance.json"
+    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+    waiting = [record for record in provenance["datasets"]["opportunities"]["records"]
+               if "first_published_at" in record and record["first_published_at"] is None]
+    if not waiting:
+        return
+    for record in waiting:
+        record["first_published_at"] = approved_at
+    provenance_path.write_text(json.dumps(provenance, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_checksums(package)
+
+
 def approve_archive(archive_path, digest, version, output, *, already_signed=False,
                     reviewer=None, approved_at=None, approval_ref=None, approve_instagram_batch=False):
     with archive_path.open("rb") as stream:
@@ -81,6 +94,7 @@ def approve_archive(archive_path, digest, version, output, *, already_signed=Fal
             raise ValueError("Approval requires a reviewer, time and run reference")
         if approve_instagram_batch:
             _apply_instagram_batch_approval(package, actual_digest, approval_ref)
+        _stamp_first_publication(package, approved_at)
         attestation = json.loads((package / "release_attestation.template.json").read_text(encoding="utf-8"))
         attestation.update(
             reviewer=reviewer,
