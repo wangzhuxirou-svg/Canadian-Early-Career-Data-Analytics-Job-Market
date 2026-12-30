@@ -326,6 +326,37 @@ state. This closes a run that was killed without cleanup, so its lock cannot
 block later runs and its slot can be retried. Do not use it while a collection
 is running; locally, `recover-lock --run-id` remains the narrower option.
 
+## Data retention
+
+`src/opportunities/cleanup.py` deletes saved Instagram data that later steps no
+longer need:
+
+| Data | Kept until |
+|---|---|
+| Images and videos | 45 days after posting and 14 days after the activity ends |
+| Images of undated or excluded posts | 45 days after posting |
+| Images of undated ongoing listings | 44 days after the post was last read: the website drops the listing after 30 days, plus 14 days |
+| Captions, OCR text, drafts and review details | 90 days after the images were deleted |
+| Post ID, link, club, dates and review conclusion | Kept in `retention/posts.json`, so that finished work is not repeated |
+| Review packs under `candidates/` | 14 days. The newest pack is always kept |
+| Uploaded review CSVs under `review-inbox/` | 14 days |
+
+The collector downloads missing media again while it still reads a post. Media is
+therefore kept until 14 days after the last read, whatever the dates say. Posts of
+one merged event are deleted together.
+
+Run **Collect Instagram activity candidates** by hand with `cleanup` set to
+`preview` to list what would go, or `apply` to delete it. Set the repository
+variable `INSTAGRAM_CLEANUP_ENABLED` to `true` to clean up once a week after a
+complete collection.
+
+When a club asks for a post to be removed, enter its link in `remove_posts`. The
+run deletes everything saved about the post, keeps only its ID so that it is never
+collected again, deletes all review packs and any uploaded review CSV that
+names the post, and prepares a release without it. The
+website changes after that release is approved and deployed. Released packages that
+were already approved keep their public fields.
+
 ## Automatic candidates and exception review
 
 Same-event consolidation retains posts excluded only for expired start/end or

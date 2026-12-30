@@ -1,5 +1,10 @@
 # D0 data baseline and offline validation
 
+> **Historical record.** The raw batches named below were removed from this
+> repository on 2026-12-29 because they contain third-party posting text. The
+> checksums identify the original files. The replay needs those files and cannot
+> be run from a clone.
+
 ## Baseline environment
 
 Baseline captured on 2026-10-27 from commit `d33149a` before the D1 role
@@ -22,8 +27,8 @@ its parent.
 ## Fixed offline input
 
 Use the four versioned raw batches that define the original archived snapshot.
-They contain 643 rows and 500 unique `job_id` values. Later raw batches in
-`data/raw/` are intentionally excluded so the baseline does not drift.
+They contain 643 rows and 500 unique `job_id` values. Later raw batches are
+intentionally excluded so the baseline does not drift.
 
 | File | Rows | SHA-256 |
 |---|---:|---|
@@ -32,7 +37,7 @@ They contain 643 rows and 500 unique `job_id` values. Later raw batches in
 | `data/raw/jobs_20260920_011920.jsonl` | 60 | `b7fd907d73e64918cada30ffcf8483881ac12d8f35c7cb7883e281754d676530` |
 | `data/raw/jobs_20260920_012618.jsonl` | 50 | `465ae7cc59417da7bcfe01aa1b7c8708852ef073de0a1e5f85f07e7cd6f7f313` |
 
-## Reproducible checks
+## Replay procedure
 
 Run the test suite:
 
@@ -40,7 +45,7 @@ Run the test suite:
 python -m pytest -q
 ```
 
-Replay the fixed inputs without calling the API or writing into the project's
+With the original files restored to `data/raw/`, replay the fixed inputs without calling the API or writing into the project's
 `data/processed/` and `data/runs/` directories:
 
 ```powershell

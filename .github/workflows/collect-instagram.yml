@@ -1,5 +1,5 @@
 name: Collect Instagram activity candidates
-run-name: ${{ inputs.rebuild_from_run != '' && format('Rebuild Instagram candidate from run {0}', inputs.rebuild_from_run) || inputs.recover_automatically && 'Automatic Instagram collection recovery' || 'Collect Instagram activity candidates' }}
+run-name: ${{ inputs.rebuild_from_run != '' && format('Rebuild Instagram candidate from run {0}', inputs.rebuild_from_run) || inputs.recover_automatically && 'Automatic Instagram collection recovery' || inputs.remove_posts != '' && 'Remove Instagram posts on request' || inputs.cleanup == 'preview' && 'Preview Instagram data cleanup' || inputs.cleanup == 'apply' && 'Clean up Instagram data' || 'Collect Instagram activity candidates' }}
 
 on:
   workflow_dispatch:
@@ -30,6 +30,15 @@ on:
         default: false
       rebuild_from_run:
         description: Original run ID for an automatic candidate-only rebuild
+        type: string
+        default: ''
+      cleanup:
+        description: List or delete saved data past its retention period, without collecting
+        type: choice
+        options: [none, preview, apply]
+        default: none
+      remove_posts:
+        description: Post links or IDs to delete now and never collect again, separated by spaces
         type: string
         default: ''
   schedule:
@@ -108,6 +117,11 @@ jobs:
         run: |
           echo '::error::Choose one collection mode. A reviewed CSV requires candidate_only.'
           exit 1
+      - name: Validate cleanup mode
+        if: ((inputs.cleanup || 'none') != 'none' || (inputs.remove_posts || '') != '') && (inputs.collect || inputs.candidate_only || inputs.full_collect || (inputs.cleanup != 'none' && inputs.remove_posts != ''))
+        run: |
+          echo '::error::Run a cleanup or a removal on its own.'
+          exit 1
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -115,10 +129,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m pytest -q tests/test_opportunity_accounts.py tests/test_opportunity_api_collect.py tests/test_opportunity_state.py tests/test_prepare_instagram_review.py tests/test_approve_release_candidate.py
+      - run: python -m pytest -q tests/test_opportunity_accounts.py tests/test_opportunity_api_collect.py tests/test_opportunity_state.py tests/test_prepare_instagram_review.py tests/test_approve_release_candidate.py tests/test_opportunity_cleanup.py
       - run: python -m src.opportunities run --offline --dry-run --accounts ds3_utsc
       - name: Prepare and verify CPU OCR models
-        if: '!inputs.candidate_only'
+        if: ${{ !inputs.candidate_only && (inputs.cleanup || 'none') == 'none' && (inputs.remove_posts || '') == '' }}
         run: |
           python -m venv .venv-ocr
           .venv-ocr/bin/python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
@@ -134,6 +148,7 @@ jobs:
         env:
           FULL_COLLECT: ${{ github.event_name == 'schedule' || inputs.full_collect }}
           RETRY_FAILED_SLOT: ${{ inputs.full_collect == true }}
+          CLEANUP_ENABLED: ${{ vars.INSTAGRAM_CLEANUP_ENABLED }}
           GH_TOKEN: ${{ github.token }}
           UTSC_META_ACCESS_TOKEN: ${{ secrets.UTSC_META_ACCESS_TOKEN }}
           UTSC_META_CALLER_IG_ID: ${{ secrets.UTSC_META_CALLER_IG_ID }}
@@ -174,6 +189,21 @@ jobs:
             env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities run "${args[@]}" > "$RUNNER_TEMP/instagram-result.json" 2>"$RUNNER_TEMP/instagram-stderr.log" || result=$?
 
           python -c 'import sqlite3; db=sqlite3.connect("file:data/opportunities/state.sqlite3?mode=rw", uri=True); assert db.execute("pragma quick_check").fetchall()==[("ok",)]'
+          # Once a week, delete saved data past its retention period. Work on a copy, so
+          # that a failed cleanup cannot affect the collected data.
+          cleaned=false
+          if [[ "$CLEANUP_ENABLED" == true ]] && (( result == 0 )) &&
+              jq -e '.status == "complete"' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
+            cp -a data/opportunities "$RUNNER_TEMP/before-cleanup"
+            if env -u UTSC_META_ACCESS_TOKEN -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY \
+                python -m src.opportunities cleanup --apply --if-due > "$RUNNER_TEMP/cleanup.md"; then
+              if [[ -s "$RUNNER_TEMP/cleanup.md" ]]; then cleaned=true; fi
+            else
+              echo '::warning::Instagram data cleanup failed. Nothing was deleted.'
+              rm -rf data/opportunities
+              mv "$RUNNER_TEMP/before-cleanup" data/opportunities
+            fi
+          fi
           # A skipped slot changes nothing unless an interrupted run was just recovered.
           if (( result != 0 )) || [[ "$recovery" != 'No interrupted run to recover.' ]] ||
               ! jq -e '.status == "skipped"' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
@@ -181,6 +211,10 @@ jobs:
             bash .github/scripts/save-instagram-state.sh
           fi
           aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null
+          if [[ "$cleaned" == true ]]; then
+            cat "$RUNNER_TEMP/cleanup.md" >> "$GITHUB_STEP_SUMMARY"
+            bash .github/scripts/prune-review-packs.sh apply || echo '::warning::Old review packs could not be deleted.'
+          fi
           if jq -e 'type == "object" and has("results")' "$RUNNER_TEMP/instagram-result.json" >/dev/null; then
             jq -r '
               def safe_reason:
@@ -229,6 +263,51 @@ jobs:
         if: (github.event_name == 'schedule' || inputs.full_collect) && steps.collection.outputs.status == 'complete'
         run: echo 'Full Instagram collection completed and private state saved.' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Clean up or remove saved Instagram data
+        id: cleanup
+        if: (inputs.cleanup || 'none') != 'none' || (inputs.remove_posts || '') != ''
+        shell: bash
+        env:
+          MODE: ${{ inputs.cleanup }}
+          REMOVE_POSTS: ${{ inputs.remove_posts }}
+          GH_TOKEN: ${{ github.token }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.INSTAGRAM_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.INSTAGRAM_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.INSTAGRAM_R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          BUCKET: ${{ vars.INSTAGRAM_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          [[ "$AWS_ENDPOINT_URL" =~ ^https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com$ ]]
+          : "${BUCKET:?Missing private R2 bucket}"
+          args=()
+          posts=()
+          packs=preview
+          if [[ -n "$REMOVE_POSTS" ]]; then
+            read -r -a posts <<< "$REMOVE_POSTS"
+            args=(--apply --remove-posts "${posts[@]}")
+            packs=remove
+          elif [[ "$MODE" == apply ]]; then
+            args=(--apply)
+            packs=apply
+          fi
+          # A preview only reads, so it needs no lock.
+          if [[ "$packs" != preview ]]; then
+            bash .github/scripts/claim-instagram-state.sh
+            trap 'aws s3api delete-object --bucket "$BUCKET" --key state/in-progress >/dev/null' EXIT
+          fi
+          unset GH_TOKEN
+          aws s3 cp "s3://$BUCKET/state/opportunities.tar.gz" "$RUNNER_TEMP/opportunities.tar.gz" --only-show-errors
+          tar -xzf "$RUNNER_TEMP/opportunities.tar.gz"
+          env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY python -m src.opportunities cleanup "${args[@]}" > "$RUNNER_TEMP/cleanup.md"
+          if [[ "$packs" != preview ]]; then
+            tar -czf "$RUNNER_TEMP/opportunities.tar.gz" data/opportunities
+            bash .github/scripts/save-instagram-state.sh
+          fi
+          cat "$RUNNER_TEMP/cleanup.md" >> "$GITHUB_STEP_SUMMARY"
+          bash .github/scripts/prune-review-packs.sh "$packs" ${posts[@]+"${posts[@]}"}
+          echo 'saved=true' >> "$GITHUB_OUTPUT"
+
       - name: Apply verified review decisions to private state
         id: reviewed_state
         if: inputs.candidate_only && inputs.reviewed_csv_sha != ''
@@ -262,9 +341,9 @@ jobs:
 
       - name: Prepare daily Instagram release candidate
         id: release_candidate
-        if: inputs.candidate_only || ((github.event_name == 'schedule' || inputs.full_collect) && vars.INSTAGRAM_INCLUDE_IN_RELEASE == 'true' && steps.collection.outputs.status == 'complete')
+        if: inputs.candidate_only || (inputs.remove_posts || '') != '' || ((github.event_name == 'schedule' || inputs.full_collect) && vars.INSTAGRAM_INCLUDE_IN_RELEASE == 'true' && steps.collection.outputs.status == 'complete')
         env:
-          REVIEWED_STATE_SAVED: ${{ steps.reviewed_state.outputs.saved }}
+          REVIEWED_STATE_SAVED: ${{ steps.reviewed_state.outputs.saved || steps.cleanup.outputs.saved }}
           INSTAGRAM_READ_ID: ${{ secrets.INSTAGRAM_R2_READ_ACCESS_KEY_ID }}
           INSTAGRAM_READ_SECRET: ${{ secrets.INSTAGRAM_R2_READ_SECRET_ACCESS_KEY }}
           INSTAGRAM_ENDPOINT: ${{ vars.INSTAGRAM_R2_ENDPOINT }}
@@ -313,7 +392,7 @@ jobs:
           fi
           aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.zip" --body "$RUNNER_TEMP/instagram-release/candidate.zip" --if-none-match '*' >/dev/null
           aws s3api put-object --bucket "$BUCKET" --key "review-ready/$sha.json" --body "$report" --if-none-match '*' >/dev/null
-          jq -r '"## Instagram release candidate \(.version)\n\n- Live baseline \(.baseline_version)\n- Added \([.instagram_activity_changes[] | select(.change == "added")] | length)\n- Updated \([.instagram_activity_changes[] | select(.change == "updated")] | length)\n- Merged old cards \([.instagram_activity_changes[] | select(.change == "merged")] | length)\n- Expired \([.instagram_activity_changes[] | select(.change == "expired")] | length)\n\nReview activity facts and source usage in the private review-ready/\(.sha256).json report before approving data-release. This run preserves the live market data."' "$report" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"## Instagram release candidate \(.version)\n\n- Live baseline \(.baseline_version)\n- Added \([.instagram_activity_changes[] | select(.change == "added")] | length)\n- Updated \([.instagram_activity_changes[] | select(.change == "updated")] | length)\n- Merged old cards \([.instagram_activity_changes[] | select(.change == "merged")] | length)\n- Removed on request \([.instagram_activity_changes[] | select(.change == "removed")] | length)\n- Expired \([.instagram_activity_changes[] | select(.change == "expired")] | length)\n\nReview activity facts and source usage in the private review-ready/\(.sha256).json report before approving data-release. This run preserves the live market data."' "$report" >> "$GITHUB_STEP_SUMMARY"
           printf 'version=%s\nsha=%s\nbaseline=%s\n' "$version" "$sha" "$(jq -er .archiveSha256 "$RUNNER_TEMP/pin.json")" >> "$GITHUB_OUTPUT"
 
   check_production_baseline:
