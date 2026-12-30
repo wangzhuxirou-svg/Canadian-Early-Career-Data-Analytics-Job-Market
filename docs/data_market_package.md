@@ -20,9 +20,12 @@ snapshot/package are moved into place and the cumulative-history file is
 atomically replaced. If package construction or validation fails, staged data
 is discarded and existing history and formal processed files remain unchanged.
 
-## Reproducible offline build
+## Offline build
 
-This uses every archived JSONL batch in `data/raw/`. It supplies those rows to
+The repository does not include raw batches because they contain third-party
+posting text. Collect your own first, or restore a private archive to `data/raw/`.
+
+This uses every JSONL batch in `data/raw/`. It supplies those rows to
 the pipeline directly, so collection and the network client are not invoked.
 Pipeline state is redirected to a temporary directory to avoid replacing
 formal processed outputs. Only the sanitized draft package is copied to the
@@ -90,7 +93,7 @@ with TemporaryDirectory(prefix="market-package-build-") as temp_dir:
 '@ | python -
 ```
 
-The seven archived batches give 1,165 search IDs, 490 distinct postings, 141
+The seven batches from September and October 2026 gave 1,165 search IDs, 490 distinct postings, 141
 eligible postings and 113 analyzable descriptions. The readme uses these merged
 counts. The package itself and its `reference_statistics.json` still contain one
 row per search ID.

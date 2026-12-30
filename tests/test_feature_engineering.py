@@ -137,14 +137,14 @@ def test_equivalent_role_names_are_recognized(title, expected):
     assert classify_role_title(title) == expected
 
 
-def test_role_query_matrix_covers_eight_families_and_three_levels():
-    assert len(CORE_ROLE_FAMILIES) == 8
-    assert len(SEARCH_QUERIES) == 24
-    assert {query['role_family'] for query in SEARCH_QUERIES} == CORE_ROLE_FAMILIES
+def test_role_query_matrix_covers_eleven_families_and_three_levels():
+    assert len(CORE_ROLE_FAMILIES) == 14
+    assert len(SEARCH_QUERIES) == 33
+    assert {query['role_family'] for query in SEARCH_QUERIES} == set(ROLE_QUERIES)
     assert {query['search_level'] for query in SEARCH_QUERIES} == set({
         'internship', 'new_grad', 'entry_level',
     })
-    assert set(ROLE_QUERIES) == CORE_ROLE_FAMILIES
+    assert set(ROLE_QUERIES) < CORE_ROLE_FAMILIES
 
 
 def test_financial_risk_subtypes_and_conflicts_are_retained():
@@ -247,7 +247,7 @@ def test_career_level_needs_wording_about_the_job_itself(title, description, exp
 
 
 def test_security_operations_are_not_business_operations():
-    assert classify_role_title_details("Cybersecurity Operations Analyst Intern")[0] not in CORE_ROLE_FAMILIES
+    assert classify_role_title_details("Cybersecurity Operations Analyst Intern")[0] == "cybersecurity_analyst"
     assert classify_role_title_details("Operations Analyst Intern")[0] == "operations_analyst"
 
 

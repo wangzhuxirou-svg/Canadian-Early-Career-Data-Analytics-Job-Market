@@ -2,20 +2,22 @@
 
 ## Request schedule and budget
 
-The configured search matrix has 8 role families × 3 career levels = 24
-queries. One weekly run makes 24 initial requests, so five weekly runs use 120.
-Each week 16 searches target Toronto and 8 are nationwide; the locations rotate, so
+The configured search matrix has 11 role families × 3 career levels = 33
+queries. One weekly run makes 33 initial requests, so five weekly runs use 165.
+Each week 22 searches target Toronto and 11 are nationwide; the locations rotate, so
 every search is nationwide every third week. The nationwide share keeps remote
 postings and postings without a location. Market size, trends and wages come from
 official statistics, so the postings only need to show which skills students need.
 
 The configured monthly limit is 200 request attempts, with 20 reserved for
-retries. After the 24 searches, a run divides the requests that later Monday
+retries. After the 33 searches, a run divides the requests that later Monday
 runs will not need and spends its share on Toronto searches missing from that
-week, then on other wordings for the six roles with few postings, then on second pages of
-full results for the remaining roles. Half of the leftover requests first go to six roles
-that the website will add. Those rows stay in the private history
-(`data/history/new_roles`), are never released, and each round shows how many are stored. In the first live comparison, three
+week, then on other wordings for three roles, then on second pages of
+full results for the remaining roles. `bi_analyst`, `product_analyst` and `operations_analyst`
+are no longer searched because they found too few student postings; published postings stay,
+and one that another search finds is still classified. Rows stored for the six newest roles
+before the website accepted them (`data/history/new_roles`) join its first release that does.
+In the first live comparison, three
 Toronto searches found 9 new publishable postings and three second pages found 1. It uses the lower of the local
 ledger and the quota reported by the provider's `/usage` endpoint. A failed
 extra search ends the extras and does not invalidate the round.
@@ -323,6 +325,37 @@ The cloud workflow runs `recover-interrupted` after it has claimed the private
 state. This closes a run that was killed without cleanup, so its lock cannot
 block later runs and its slot can be retried. Do not use it while a collection
 is running; locally, `recover-lock --run-id` remains the narrower option.
+
+## Data retention
+
+`src/opportunities/cleanup.py` deletes saved Instagram data that later steps no
+longer need:
+
+| Data | Kept until |
+|---|---|
+| Images and videos | 45 days after posting and 14 days after the activity ends |
+| Images of undated or excluded posts | 45 days after posting |
+| Images of undated ongoing listings | 44 days after the post was last read: the website drops the listing after 30 days, plus 14 days |
+| Captions, OCR text, drafts and review details | 90 days after the images were deleted |
+| Post ID, link, club, dates and review conclusion | Kept in `retention/posts.json`, so that finished work is not repeated |
+| Review packs under `candidates/` | 14 days. The newest pack is always kept |
+| Uploaded review CSVs under `review-inbox/` | 14 days |
+
+The collector downloads missing media again while it still reads a post. Media is
+therefore kept until 14 days after the last read, whatever the dates say. Posts of
+one merged event are deleted together.
+
+Run **Collect Instagram activity candidates** by hand with `cleanup` set to
+`preview` to list what would go, or `apply` to delete it. Set the repository
+variable `INSTAGRAM_CLEANUP_ENABLED` to `true` to clean up once a week after a
+complete collection.
+
+When a club asks for a post to be removed, enter its link in `remove_posts`. The
+run deletes everything saved about the post, keeps only its ID so that it is never
+collected again, deletes all review packs and any uploaded review CSV that
+names the post, and prepares a release without it. The
+website changes after that release is approved and deployed. Released packages that
+were already approved keep their public fields.
 
 ## Automatic candidates and exception review
 

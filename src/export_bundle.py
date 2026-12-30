@@ -361,7 +361,7 @@ def _public_source_url(value: str) -> bool:
 def _validate_release_evidence(
     bundle: dict, evidence: dict, contracts_dir: Path, *, for_publication: bool,
 ) -> None:
-    from config.settings import SEARCH_QUERIES
+    from config.settings import QUERY_MATRICES, SEARCH_QUERIES
 
     _validate_document(evidence, "release-evidence.schema.json", contracts_dir)
     manifest = bundle["manifest"]
@@ -391,7 +391,8 @@ def _validate_release_evidence(
             history["collected_from"] != manifest["collected_from"]
         ):
             raise BundleValidationError("Historical and latest market collection windows do not reconcile.")
-    matrix = {(task["role_family"], task["search_level"]) for task in SEARCH_QUERIES}
+    matrix = {(task["role_family"], task["search_level"])
+              for task in QUERY_MATRICES.get(market["query_config_version"], SEARCH_QUERIES)}
     queries = market["queries"]
     observed = {(row["role_id"], row["career_level"]) for row in queries}
     if len(observed) != len(queries) or not observed <= matrix:
@@ -446,7 +447,7 @@ def _validate_release_evidence(
     if (
         observed != matrix
         or any(row["result_count"] is None for row in queries)
-        or market["query_config_version"] != "jsearch-role-career-matrix-v1"
+        or market["query_config_version"] not in QUERY_MATRICES
         or not market["collected_from"] or not market["collected_to"]
         or _parse_timestamp(market["collected_to"], "market.collected_to") > latest
         or not market["usage_ref"]
@@ -530,6 +531,9 @@ def _validate_provenance(bundle: dict, provenance: dict, *, for_publication: boo
         if eligibility.get("content_revision") != opportunity["content_revision"]:
             raise BundleValidationError("Opportunity eligibility revision does not match the bundle.")
         _parse_timestamp(eligibility.get("evaluated_at"), "eligibility.evaluated_at")
+        # Absent for activities published before this was recorded; None until approval.
+        if "first_published_at" in row and (row["first_published_at"] is not None or for_publication):
+            _parse_timestamp(row["first_published_at"], "opportunity first_published_at")
         post_rows = row.get("source_post_ids")
         if not isinstance(post_rows, list) or any(
             not isinstance(post, dict) for post in post_rows
@@ -640,8 +644,6 @@ def validate_package(
     _validate_provenance(
         bundle, _read_json(package_dir / "dataset_provenance.json"), for_publication=for_publication,
     )
-    from src.first_publication_evidence import validate_publication_evidence
-    validate_publication_evidence(bundle, _read_json(package_dir / "dataset_provenance.json"))
     if for_publication:
         from src.opportunities.temporal import expiration_reason
         now = datetime.now(timezone.utc)

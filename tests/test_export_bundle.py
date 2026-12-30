@@ -196,7 +196,7 @@ def test_legacy_manifest_upgrade_is_explicit_and_preserves_market_dates(tmp_path
 
 
 def test_publication_requires_complete_market_data_and_human_attestation(tmp_path):
-    from config.settings import SEARCH_QUERIES
+    from config.settings import QUERY_MATRICES
 
     base = copy.deepcopy(read_json(FIXTURES / "valid_bundle.json"))
     base["opportunities"] = []
@@ -229,7 +229,7 @@ def test_publication_requires_complete_market_data_and_human_attestation(tmp_pat
                     "status": "verified_publishable" if index == 0 else "checked_no_valid_results",
                     "attempts": 1, "result_count": sample_count if index == 0 else 0,
                 }
-                for index, task in enumerate(SEARCH_QUERIES)
+                for index, task in enumerate(QUERY_MATRICES["jsearch-role-career-matrix-v1"])
             ],
         },
         "sources": [

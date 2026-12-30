@@ -17,6 +17,7 @@ from PIL import Image
 from src.opportunities.collect import DATA_DIR, parse_post_url, save_post_snapshot
 from src.opportunities.drafts import atomic_json, track_source
 from src.opportunities.runner import AccountCollectorUnavailable, run_account_checks
+from src.opportunities.cleanup import blocked_posts
 from src.opportunities.scan import opportunity_relevance, PROMOTION_TERMS, RETROSPECTIVE_TERMS
 from src.opportunities.content import exclusion_reason
 from src.opportunities.temporal import expiration_reason
@@ -190,6 +191,7 @@ class InstagramApiCollector:
         candidates = []
         upgrades = []
         details = None
+        blocked = blocked_posts(DATA_DIR)
         coverage_issues = set()
         inventory = []
         known_boundary = False
@@ -206,6 +208,8 @@ class InstagramApiCollector:
             if self.post_id and post_id != self.post_id:
                 continue
             matched_target = bool(self.post_id)
+            if post_id in blocked:
+                continue
             if not matched_target and posted_at < now - self.lookback:
                 known_boundary = True
                 if not _still_open(post_id, now):

@@ -3,15 +3,20 @@
 **Python · pandas · JSearch API · JSON Schema · pytest**
 
 Which skills do employers mention in Canadian internships, co-ops and entry-level data roles?
-This project turns overlapping job searches into a deduplicated dataset for comparing eight role families across Canadian markets.
+This project turns overlapping job searches into a deduplicated dataset for comparing fourteen role families across Canadian markets.
 
 [Analysis notebook](notebooks/03_data_analysis.ipynb) · [Pipeline](src/pipeline.py) · [Validation tests](tests/test_market_export.py) · [Quick start](#quick-start)
+
+> [!NOTE]
+> **Data availability.** Raw job postings are not included in this repository because they contain third-party text.
+> The counts below come from seven batches collected in September–October 2026 and are kept as a historical record.
+> Current aggregate results are on the [project website](https://utsc-career-navigator.3601167166.workers.dev/).
 
 ## Results from seven archived batches
 
 | September–October 2026 | Count | What changed |
 |---|---:|---|
-| Search results | 1,308 | Combined seven [archived batches](data/raw/) |
+| Search results | 1,308 | Combined seven archived batches |
 | Search IDs | 1,165 | Counted repeated JSearch IDs once |
 | Distinct postings | 490 | Merged copies of one posting across search IDs and job sites |
 | Eligible postings | 141 | Applied role, career level, location and posting date filters |
@@ -26,8 +31,8 @@ Dividing by all 141 postings would give 11.3% and implicitly treat 28 missing or
 The [statistics code](src/market_export.py) keeps those postings in job counts and excludes them from skill rates.
 The 14.2% estimate describes the usable subset. Employers with shorter descriptions may differ from the rest.
 
-These counts come from an offline replay of the seven Git-tracked batches dated September 11 through October 26, 2026.
-The [replay guide](docs/data_market_package.md#reproducible-offline-build) reads every local batch, so additional files will change the results.
+These counts come from an offline replay of the seven batches dated September 11 through October 26, 2026.
+The batches are no longer in this repository, so the exact counts cannot be reproduced from a clone. The [replay guide](docs/data_market_package.md#offline-build) shows the method and runs on batches you collect yourself.
 
 > [!NOTE]
 > **Corrected December 24, 2026.** Earlier versions of this page reported 419 eligible postings, 316 usable descriptions and an AWS rate of 18.7%.
@@ -92,21 +97,13 @@ Only **29 records (16.1%)** specified a numeric experience threshold. A missing 
 
 ## Explore the data
 
-| Goal | Start here | What you’ll find |
-|---|---|---|
-| Analyze eligible postings | [Analysis sample](data/processed/analysis_jobs.jsonl) | One JSON object per retained search ID |
-| Inspect the full classification | [Featured jobs](data/processed/featured_jobs.jsonl) | Skills, education, seniority and location flags before sample selection |
-| Audit cleaning | [Raw batches](data/raw/) → [Cleaned jobs](data/processed/cleaned_jobs.jsonl) | Source records and one row per search ID |
-| Investigate exceptions | [Review queue](data/processed/review_queue.jsonl) · [Cleaning issues](data/issues/data_issues.jsonl) | Ambiguous labels and data quality problems |
-| Check query coverage | [Search history](data/processed/search_history.jsonl) | Searches behind the collected sample |
+Open the Jupyter notebooks in order.
 
-The files in `data/processed/` reflect the latest saved run and can differ from the cumulative seven-batch replay.
-They keep one row per search ID, so the same posting can appear more than once.
-For a guided walkthrough, open the Jupyter notebooks in order.
+1. [Audit the raw batches](notebooks/01_raw_audit.ipynb). Outputs are cleared because they showed posting text.
+2. [Check cleaning and feature extraction](notebooks/02_cleaning_feature_audit.ipynb). Outputs are cleared for the same reason.
+3. [Analyze roles, skills and regions](notebooks/03_data_analysis.ipynb). The saved charts and summary tables are kept.
 
-1. [Audit the raw batches](notebooks/01_raw_audit.ipynb)
-2. [Check cleaning and feature extraction](notebooks/02_cleaning_feature_audit.ipynb)
-3. [Analyze roles, skills and regions](notebooks/03_data_analysis.ipynb)
+Running them needs your own data. [Collect postings](#collect-postings) first. Notebooks 1 and 2 name the September files, so change those names to your own batches.
 
 ## Quick start
 
@@ -116,30 +113,9 @@ From the repository root, install dependencies. The baseline used Python 3.14.0.
 python -m pip install -r requirements.txt
 ```
 
-### Count records by role and market
+Run the automated checks with `python -m pytest -q`. They need no API key or collected data.
 
-Run this Python snippet in a notebook or interpreter from the project root. It reads the saved sample without an API key or file changes.
-
-```python
-import pandas as pd
-
-jobs = pd.read_json("data/processed/analysis_jobs.jsonl", lines=True)
-print(pd.crosstab(jobs["classified_role_family"], jobs["market_area"], margins=True))
-```
-
-### Reproduce the analysis
-
-For the **seven-batch results**, use the [offline market build](docs/data_market_package.md#reproducible-offline-build) in a clean checkout.
-It prints the counts before and after copies are merged. The generated `reference_statistics.json` describes the sample before merging.
-
-For the **September pilot**, use the four original files.
-
-Follow the [offline replay instructions](docs/data_baseline.md#reproducible-checks) to process the four fixed batches in a temporary directory.
-Posting age is measured at collection time, so replaying the archive later preserves the original age reference.
-
-Run the automated checks with `python -m pytest -q`.
-
-### Collect fresh postings
+### Collect postings
 
 Create a local `.env` file with your [OpenWebNinja](https://www.openwebninja.com/) key as `JSEARCH_API_KEY=your_api_key`.
 Review the [request budget, retries and checkpoints](docs/data_collection.md) before starting.
@@ -148,8 +124,16 @@ Review the [request budget, retries and checkpoints](docs/data_collection.md) be
 python -m src.pipeline
 ```
 
-This command uses API requests, updates the latest processed and issue files, and archives run outputs under `data/runs/`.
-Run the notebooks separately to refresh the analysis.
+This command uses API requests. It saves the raw batch in `data/raw/`, the cleaned and analyzed rows in `data/processed/`, data problems in `data/issues/`, and a copy of each run in `data/runs/`.
+Git ignores all four folders. Keep posting text out of commits.
+
+### Analyze your own batches
+
+- Run the notebooks to refresh the analysis.
+- Use the [offline market build](docs/data_market_package.md#offline-build) to replay saved batches without new API requests. It prints the counts before and after copies are merged.
+  Posting age is measured at collection time, so a later replay keeps the original age reference.
+
+New batches describe a different period, so the results will differ from the historical counts above.
 
 ## Methodology
 

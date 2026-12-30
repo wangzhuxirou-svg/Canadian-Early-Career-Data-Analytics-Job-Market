@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from collections import Counter
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -11,7 +12,6 @@ import pandas as pd
 
 from config.settings import CORE_CAREER_LEVELS, CORE_ROLE_FAMILIES, MARKET_SKILLS_KEYWORDS
 from src.clean import clean_locations
-from src.first_publication_evidence import LEDGER, apply_publication_evidence
 from src.export_bundle import (
     D7_CHECKSUM_FILES, RELEASE_ATTESTATION, RELEASE_EVIDENCE, RESOURCES_DIR, _provenance,
     _write_package_files, validate_package,
@@ -19,8 +19,9 @@ from src.export_bundle import (
 from src.feature_engineering import classify_one_career_level, classify_role_title_details, extract_skills
 from src.formal_collection import export_completed_round
 from src.history import CollectionHistory
-from src.market_export import MARKET_AREA_IDS, used_skills
+from src.market_export import MARKET_AREA_IDS, to_market_job, used_skills
 from src.market_identity import clean_employer, market_area, merge_postings, outside_canada, past_season, stated_area
+from src.new_roles import stored_jobs
 from src.opportunities.temporal import expiration_reason
 from src.review_market_changes import _duplicates
 
@@ -66,7 +67,7 @@ def _read_raw_batches(raw_dir: Path, wanted: set[str], locations: dict, descript
             descriptions.setdefault(key, row["job_description"])
 
 
-def _outside_sample(job: dict, descriptions: dict) -> str | None:
+def _outside_sample(job: dict, descriptions: dict, roles: set[str]) -> str | None:
     """Return why the current rules no longer accept a published job."""
     description = descriptions.get(job["source_job_id"])
     if outside_canada(job["job_title"], description):
@@ -75,7 +76,7 @@ def _outside_sample(job: dict, descriptions: dict) -> str | None:
         return "past_season"
     if description is None:  # The level cannot be checked again without the description.
         return None
-    if classify_role_title_details(job["job_title"])[0] not in CORE_ROLE_FAMILIES:
+    if classify_role_title_details(job["job_title"])[0] not in roles:
         return "role"
     if classify_one_career_level(job["job_title"], description)[0] not in CORE_CAREER_LEVELS:
         return "career_level"
@@ -169,7 +170,9 @@ def _refresh_courses(bundle: dict, evidence: dict) -> tuple[int, int]:
 
 
 def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
-                      run_id: str, version: str, output: Path, publication_ledger=None) -> dict:
+                      run_id: str, version: str, output: Path, website_schema: Path) -> dict:
+    website_roles = set(read_json(website_schema)["$defs"]["roleId"]["enum"])
+    roles = CORE_ROLE_FAMILIES & website_roles
     pin = read_json(pin_path)
     baseline_bytes = baseline_zip.read_bytes()
     if sha256(baseline_bytes).hexdigest() != pin["archiveSha256"]:
@@ -192,14 +195,26 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
     history.restore_completed_run(run_id)
     latest = export_completed_round(history, evidence["market"]["usage_ref"])
     market = read_json(latest / "market-coverage.json")
-    latest_jobs = read_json(latest / "market" / "market_jobs.json")
+    searched = {row["role_id"] for row in market["queries"]}
+    if not searched <= website_roles:
+        raise ValueError("The production website does not accept the roles of this round yet. Merge its role update, "
+                         "then rebuild the candidate from the saved collection.")
+    latest_jobs = [row for row in read_json(latest / "market" / "market_jobs.json") if row["role_id"] in roles]
+    # Postings stored while the website did not accept these roles join its first release that does.
+    stored = json.loads(stored_jobs(history_dir).to_json(orient="records", date_format="iso"))
+    stored = [row for row in stored if row["classified_role_family"] in roles]
+    stored_ids = {str(row["job_id"]) for row in stored} - {row["source_job_id"] for row in latest_jobs}
+    latest_jobs += [to_market_job(row) for row in stored if str(row["job_id"]) in stored_ids]
     published = bundle["market_jobs"]
     published_ids = {row["source_job_id"] for row in published}
 
     wanted = published_ids | {row["source_job_id"] for row in latest_jobs}
     locations, descriptions = _read_history(history_dir / "market_jobs.jsonl", wanted)
+    for row in stored:
+        locations.setdefault(str(row["job_id"]), (row["job_province_clean"], row["job_city_clean"]))
+        descriptions.setdefault(str(row["job_id"]), row["job_description"])
     _read_raw_batches(history_dir.parent / "raw", wanted, locations, descriptions)
-    rejected = {row["job_key"]: reason for row in published if (reason := _outside_sample(row, descriptions))}
+    rejected = {row["job_key"]: reason for row in published if (reason := _outside_sample(row, descriptions, roles))}
     accepted = [dict(row) for row in published if row["job_key"] not in rejected]
     corrected_areas, corrected_skills, corrected_classes = _correct_published(accepted, locations, descriptions)
     refreshed_resources, added_resources = _refresh_resources(bundle, evidence, [*accepted, *latest_jobs])
@@ -229,32 +244,36 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         return {"added": 0}
 
     kept = [row for row in merged if row["job_key"] in existing_keys] if additions else existing
-    if additions and manifest["collected_to"] != market["collected_to"]:
+    # Stored postings were seen before this round, so they join the historical IDs.
+    fresh_ids = {row["source_job_id"] for row in additions} - stored_ids
+    added_stored_ids = {row["source_job_id"] for row in additions} & stored_ids
+    if fresh_ids and manifest["collected_to"] != market["collected_to"]:
         evidence["market_history"] = {
             "archive_sha256": pin["archiveSha256"],
             "usage_ref": evidence["market"]["usage_ref"],
             "collected_from": manifest["collected_from"],
             "collected_to": manifest["collected_to"],
-            "historical_job_ids": sorted(row["source_job_id"] for row in kept),
-            "latest_job_ids": sorted(row["source_job_id"] for row in additions),
+            "historical_job_ids": sorted({row["source_job_id"] for row in kept} | added_stored_ids),
+            "latest_job_ids": sorted(fresh_ids),
         }
         evidence["market"] = market
     else:
         # Corrections keep the evidence of the published round. Postings that changed
         # rules recover from that same round join its latest IDs.
-        if additions:
+        if fresh_ids:
             evidence["market"] = market
         if recorded := evidence.get("market_history"):
             for field in ("historical_job_ids", "latest_job_ids"):
                 recorded[field] = sorted({published_as[key] for key in recorded[field] if key in published_as})
-            recorded["latest_job_ids"] = sorted(
-                {*recorded["latest_job_ids"], *(row["source_job_id"] for row in additions)}
-            )
+            recorded["historical_job_ids"] = sorted({*recorded["historical_job_ids"], *added_stored_ids})
+            recorded["latest_job_ids"] = sorted({*recorded["latest_job_ids"], *fresh_ids})
     bundle["market_jobs"] = sorted([*kept, *additions], key=lambda row: row["job_key"])
     dates = [row["posted_date"] for row in bundle["market_jobs"] if row["posted_date"]]
     now = datetime.now(timezone.utc)
     manifest.update(dataset_version=version, generated_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    collected_to=evidence["market"]["collected_to"], sample_count=len(bundle["market_jobs"]),
+                    collected_to=evidence["market"]["collected_to"],
+                    query_config_version=evidence["market"]["query_config_version"],
+                    sample_count=len(bundle["market_jobs"]),
                     posting_from=min(dates, default=None), posting_to=max(dates, default=None))
     expired = {row["opportunity_id"] for row in bundle["opportunities"] if expiration_reason(row, now)}
     bundle["opportunities"] = [row for row in bundle["opportunities"] if row["opportunity_id"] not in expired]
@@ -268,23 +287,13 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
     provenance = _provenance(bundle, [row for row in records if row["opportunity_id"] not in expired])
     candidate = output / "candidate"
     candidate.mkdir()
-    previous_ledger = read_json(baseline / "dataset_provenance.json")["datasets"]["opportunities"].get(LEDGER)
-    if publication_ledger is not None:
-        if publication_ledger["last"]["archiveSha256"] != pin["archiveSha256"]:
-            raise ValueError("Publication ledger does not bind the currently verified production baseline")
-        if previous_ledger:
-            for key, value in previous_ledger["records"].items():
-                if publication_ledger["records"].get(key) != value:
-                    raise ValueError("Publication ledger dropped or rewrote established evidence")
-    ledger = publication_ledger if publication_ledger is not None else previous_ledger
-    if ledger:
-        apply_publication_evidence(bundle, provenance, ledger)
     _write_package_files(candidate, bundle, provenance, evidence)
     validate_package(candidate)
     archive_path = output / "candidate.zip"
     with ZipFile(archive_path, "x", compression=ZIP_DEFLATED) as archive:
         for path in sorted(candidate.iterdir()):
             archive.write(path, path.name)
+    counts = Counter(row["role_id"] for row in bundle["market_jobs"])
     return {
         "version": version, "sha256": sha256(archive_path.read_bytes()).hexdigest(),
         "added": len(additions), "already_present": sum(
@@ -307,7 +316,8 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
         ],
         "duplicate_urls_removed": duplicate_urls,
         "possible_duplicate_groups": _duplicates({row["job_key"]: row for row in bundle["market_jobs"]}),
-        "excluded_by_existing_filters": market["unique_source_jobs"] - len(latest_jobs),
+        "excluded_by_existing_filters": market["unique_source_jobs"] - (len(latest_jobs) - len(stored_ids)),
+        "jobs_by_role": {role: counts[role] for role in sorted(roles)},
         "raw_rows": market["raw_rows"], "unique_source_jobs": market["unique_source_jobs"],
         "expired_activities": len(expired),
         "added_jobs": [{"title": row["job_title"], "employer": row["employer_name"]} for row in additions],
@@ -322,9 +332,10 @@ def main() -> None:
     parser.add_argument("run_id")
     parser.add_argument("version")
     parser.add_argument("output", type=Path)
-    parser.add_argument("--publication-ledger", type=Path, help="Verified private production evidence JSON")
+    parser.add_argument("website_schema", type=Path, help="common.schema.json of the production website")
     args = parser.parse_args()
-    report = prepare_candidate(args.baseline_zip, args.pin, args.history, args.run_id, args.version, args.output, publication_ledger=read_json(args.publication_ledger) if args.publication_ledger else None)
+    report = prepare_candidate(args.baseline_zip, args.pin, args.history, args.run_id, args.version, args.output,
+                               args.website_schema)
     (args.output / "review.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

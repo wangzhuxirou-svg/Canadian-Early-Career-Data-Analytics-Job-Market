@@ -11,7 +11,6 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from src.approve_release_candidate import approve_archive
-from src.first_publication_evidence import LEDGER, apply_publication_evidence
 from src.export_bundle import (
     D7_CHECKSUM_FILES,
     ONGOING_REVIEW_AGE,
@@ -28,6 +27,7 @@ from src.export_bundle import (
     validate_package,
 )
 from src.market_export import used_skills
+from src.opportunities.cleanup import blocked_posts
 from src.opportunities.drafts import TAG_FIELDS
 from src.opportunities.temporal import expiration_reason
 from src.opportunities.extract import public_eligibility, verified_official_activity, verified_open_enrollment
@@ -45,6 +45,21 @@ def _activity_date(opportunity):
     if opportunity.get("kind") == "ongoing_opportunity" and opportunity.get("deadline_date"):
         return opportunity["deadline_date"]
     return opportunity.get("start_date")
+
+
+def _carry_first_publication(record, live_records, published_ids):
+    """Keep the time an activity first went public. None waits for this release's approval.
+
+    Activities published before this was recorded have no time. The website treats
+    them as already public, so the field stays absent instead of getting a made-up date.
+    """
+    record.pop("first_published_at", None)
+    if not published_ids:
+        record["first_published_at"] = None
+        return
+    times = [live_records.get(key, {}).get("first_published_at") for key in published_ids]
+    if all(times):
+        record["first_published_at"] = min(times)
 
 
 def merge_instagram_activities(bundle, records, evidence, archive, output, review_ref, now):
@@ -79,8 +94,21 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
     )
     by_id = {row["opportunity_id"]: row for row in provenance}
     existing = {row["opportunity_id"]: row for row in bundle["opportunities"]}
+    live_records = {row["opportunity_id"]: row for row in records}
     changes = []
     changed_ids = set()
+    blocked = blocked_posts(data_dir)
+    for key in [key for key, row in existing.items() if blocked & set(row.get("source_post_ids") or [])]:
+        removed = existing.pop(key)
+        changed_ids.add(key)
+        changes.append({"change": "removed", "source_url": removed["source_url"],
+                        "before": {"title": removed["title"], "start_date": removed.get("start_date")},
+                        "after": None, "reason": "removed_on_request"})
+        for source in evidence["sources"]:
+            if source["dataset"] == "opportunities" and key in source["record_ids"]:
+                source["record_ids"] = [item for item in source["record_ids"] if item != key]
+                if not source["record_ids"] and source["status"] == "verified_publishable":
+                    source["status"] = "checked_no_valid_results"
     dates = ("start_at", "start_date", "end_at", "end_date", "deadline_at", "deadline_date", "timezone")
     facts = ("title", "organizer_id", "location", "format", "registration_url", "time_commitment", "ccr_status", *dates)
     for incoming in eligible:
@@ -171,6 +199,8 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                 "usage_ref": review_ref,
             })
         organizers[organizer_id] = organizer
+        # A removal on request can rebuild a live event from its other posts, so it is not new.
+        _carry_first_publication(record, live_records, [key] if previous or key in live_records else sorted(merged_ids))
         for merged_id in sorted(merged_ids):
             old = existing.pop(merged_id)
             changed_ids.add(merged_id)
@@ -205,7 +235,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
     return changes
 
 
-def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, review_ref, now=None, publication_ledger=None):
+def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, review_ref, now=None):
     pin = read_json(pin_path)
     if sha256(baseline_zip.read_bytes()).hexdigest() != pin["archiveSha256"]:
         raise ValueError("Baseline ZIP differs from the production pin")
@@ -264,17 +294,6 @@ def prepare_candidate(baseline_zip, pin_path, instagram_state, version, output, 
     _validate_release_evidence(bundle, evidence, CONTRACTS_DIR, for_publication=True)
     candidate = output / "candidate"
     candidate.mkdir()
-    previous_ledger = read_json(baseline / "dataset_provenance.json")["datasets"]["opportunities"].get(LEDGER)
-    if publication_ledger is not None:
-        if publication_ledger["last"]["archiveSha256"] != pin["archiveSha256"]:
-            raise ValueError("Publication ledger does not bind the currently verified production baseline")
-        if previous_ledger:
-            for key, value in previous_ledger["records"].items():
-                if publication_ledger["records"].get(key) != value:
-                    raise ValueError("Publication ledger dropped or rewrote established evidence")
-    ledger = publication_ledger if publication_ledger is not None else previous_ledger
-    if ledger:
-        apply_publication_evidence(bundle, provenance, ledger)
     _write_package_files(candidate, bundle, provenance, evidence)
     validate_package(candidate)
     archive_path = output / "candidate.zip"
@@ -300,10 +319,9 @@ def main():
     parser.add_argument("version")
     parser.add_argument("output", type=Path)
     parser.add_argument("--review-ref", required=True)
-    parser.add_argument("--publication-ledger", type=Path, help="Verified private production evidence JSON")
     args = parser.parse_args()
     report = prepare_candidate(args.baseline_zip, args.pin, args.instagram_state, args.version,
-                               args.output, args.review_ref, publication_ledger=read_json(args.publication_ledger) if args.publication_ledger else None)
+                               args.output, args.review_ref)
     (args.output / "review.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

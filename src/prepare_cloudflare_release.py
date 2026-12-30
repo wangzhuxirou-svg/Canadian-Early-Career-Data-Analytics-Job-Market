@@ -8,10 +8,11 @@ import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+from config.settings import EARLIER_CONTRACT, NEW_ROLE_CONTRACT, NEW_ROLE_KEYWORDS
 from src.export_bundle import ExpiredOpportunityError, validate_package
 
 
-def prepare_release(package: Path, current_pin: Path, output: Path, *, publication_contract_commit=None) -> dict:
+def prepare_release(package: Path, current_pin: Path, output: Path) -> dict:
     """Write the private ZIP and the matching website pin into a new directory."""
     bundle = validate_package(package, for_publication=True)
     attestation = json.loads((package / "release_attestation.json").read_text(encoding="utf-8"))
@@ -19,12 +20,13 @@ def prepare_release(package: Path, current_pin: Path, output: Path, *, publicati
     if not re.fullmatch(r"[0-9a-f]{40}", pin["contractCommit"]):
         raise ValueError("The website pin does not identify a valid contract commit.")
 
-    if any("first_published_at" in row for row in bundle["opportunities"]):
-        if not publication_contract_commit or not re.fullmatch(r"[0-9a-f]{40}", publication_contract_commit):
-            raise ValueError("A separately approved exact publication contract commit is required")
-        pin["contractCommit"] = publication_contract_commit
-    elif publication_contract_commit is not None:
-        raise ValueError("Cannot change the contract pin for an untracked package")
+    # The website checks a pin with the earlier contract against the first eight roles only.
+    if pin["contractCommit"] == EARLIER_CONTRACT and (
+        bundle["manifest"]["query_config_version"] != "jsearch-role-career-matrix-v1"
+        or any(row["role_id"] in NEW_ROLE_KEYWORDS for row in bundle["market_jobs"])
+    ):
+        pin["contractCommit"] = NEW_ROLE_CONTRACT
+
     version = bundle["manifest"]["dataset_version"]
     if tuple(map(int, version.split("."))) <= tuple(map(int, pin["datasetVersion"].split("."))):
         raise ValueError("The approved dataset must be newer than the website pin.")
@@ -64,10 +66,9 @@ def main() -> None:
     parser.add_argument("package", type=Path)
     parser.add_argument("current_pin", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--publication-contract-commit")
     args = parser.parse_args()
     try:
-        prepare_release(args.package, args.current_pin, args.output, publication_contract_commit=args.publication_contract_commit)
+        prepare_release(args.package, args.current_pin, args.output)
     except ExpiredOpportunityError as error:
         print(error)
         raise SystemExit(42) from error

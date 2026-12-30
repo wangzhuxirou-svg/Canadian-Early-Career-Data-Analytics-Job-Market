@@ -33,9 +33,10 @@ python -m src.formal_collection --from-completed-run --run-id "<run-id>" --usage
 
 Use a clean checkout on controlled storage. The command saves raw pages
 and attempt details only in ignored `data/history/`. Root `data/raw/` also
-ignores new files from the older pipeline. Seven historical inputs were
-already tracked upstream for offline replay, including full descriptions.
-Release packages and website artifacts use the description-free bundle.
+ignores files from the older pipeline. Seven historical inputs with full
+descriptions were removed from Git on 2026-12-29. The private collection
+history must keep them, because corrections to published jobs read the original
+descriptions. Release packages and website artifacts use the description-free bundle.
 Malformed/error response payloads do not count as empty
 successes. The release input under `data/history/formal-runs/<run-id>/`
 appears after the entire matrix completes. `market-coverage.json` records
@@ -192,6 +193,12 @@ private D6 draft and human ledger are never rewritten. Read
 must not label all packaged records as human-reviewed. The provenance is checked
 against packaged IDs and revisions and covered by package checksums.
 
+Instagram activities also carry `first_published_at` on the same provenance
+record: the approval time of the first release that contained them, in UTC. It
+is null in a candidate until approval, and later corrections or merged posts keep
+the earliest time. Activities published before this was recorded have no field.
+Consumers should treat those as already public, not as new.
+
 The builder validates contracts, references, unique IDs, date ordering, versions,
 sidecar consistency and checksums. Existing output directories are never overwritten.
 D6 and D7 share expiry rules: exact deadlines/end times are compared as instants;
@@ -228,7 +235,7 @@ valid package checksums, and a human attestation tied to the exact dataset diges
 `release_attestation.template.json`, fill in the reviewer and UTC confirmation
 time, and set all four confirmations to `true` only after review:
 
-- `role_classifications`: confirm the eight role families and classification
+- `role_classifications`: confirm the role families and classification
   evidence. The archived sample has no real positive product-analyst example.
 - `course_evidence`: confirm course-to-skill evidence from official sources;
   course titles alone are insufficient.

@@ -1,0 +1,1150 @@
+{
+  "fixture_version": 1,
+  "synthetic": true,
+  "timezone": "America/Toronto",
+  "seal_window_seconds": 300,
+  "description": "Synthetic cross-language snapshots/reader expectations. Identifiers/pins are fixtures, never released data. Input evidence availability models trusted storage metadata, not the body field alone.",
+  "observations": [
+    {
+      "opportunity_id": "club_session_early_20270109",
+      "observed_at": "2027-01-01T16:00:00Z",
+      "storage_uploaded_at": "2027-01-04T04:59:59Z",
+      "declared_approved_at": "2027-01-01T13:00:00Z",
+      "series_id": "post:early",
+      "expect_first_admitted": "2027-01-04"
+    },
+    {
+      "opportunity_id": "club_late_evidence",
+      "observed_at": "2027-01-01T16:00:00Z",
+      "storage_uploaded_at": "2027-01-05T16:00:00Z",
+      "declared_approved_at": "2027-01-01T13:00:00Z",
+      "expect_first_admitted": "2027-01-07"
+    },
+    {
+      "opportunity_id": "club_after_cutoff",
+      "observed_at": "2027-01-04T05:10:00Z",
+      "storage_uploaded_at": "2027-01-04T05:11:00Z",
+      "declared_approved_at": "2027-01-04T04:50:00Z",
+      "expect_first_admitted": "2027-01-07"
+    },
+    {
+      "opportunity_id": "club_session_early_20270112",
+      "observed_at": "2027-01-05T16:00:00Z",
+      "storage_uploaded_at": "2027-01-05T16:01:00Z",
+      "series_id": "post:early",
+      "expect_first_admitted": "2027-01-07"
+    }
+  ],
+  "manifests": {
+    "bootstrap": {
+      "schema_version": 1,
+      "target": "staging",
+      "edition_id": "2026-12-31",
+      "cutoff_at": "2026-12-31T05:00:00Z",
+      "previous_edition_id": null,
+      "bootstrap": true,
+      "source_pin": {
+        "datasetVersion": "2.0.20261230000000",
+        "contractCommit": "1111111111111111111111111111111111111111",
+        "archiveSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "bundleSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "inventorySha256": "3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "source_code_commit": "4444444444444444444444444444444444444444",
+      "members": [
+        {
+          "opportunity_id": "club_history_a",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_b",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_c",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_1",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_10",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_11",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_2",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_3",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_4",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_5",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_6",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_7",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_8",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_9",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        }
+      ]
+    },
+    "monday": {
+      "schema_version": 1,
+      "target": "staging",
+      "edition_id": "2027-01-04",
+      "cutoff_at": "2027-01-04T05:00:00Z",
+      "previous_edition_id": "2026-12-31",
+      "bootstrap": false,
+      "source_pin": {
+        "datasetVersion": "2.0.20270104040000",
+        "contractCommit": "2222222222222222222222222222222222222222",
+        "archiveSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "bundleSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "inventorySha256": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "source_code_commit": "5555555555555555555555555555555555555555",
+      "members": [
+        {
+          "opportunity_id": "club_history_a",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_b",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_c",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_1",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_10",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_11",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_2",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_3",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_4",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_5",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_6",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_7",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_8",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_9",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-04",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-04T04:59:59Z"
+        }
+      ]
+    },
+    "thursday": {
+      "schema_version": 1,
+      "target": "staging",
+      "edition_id": "2027-01-07",
+      "cutoff_at": "2027-01-07T05:00:00Z",
+      "previous_edition_id": "2027-01-04",
+      "bootstrap": false,
+      "source_pin": {
+        "datasetVersion": "2.0.20270107040000",
+        "contractCommit": "3333333333333333333333333333333333333333",
+        "archiveSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "bundleSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "inventorySha256": "5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "source_code_commit": "6666666666666666666666666666666666666666",
+      "members": [
+        {
+          "opportunity_id": "club_after_cutoff",
+          "first_admitted_edition": "2027-01-07",
+          "first_published_at": "2027-01-04T05:10:00Z",
+          "evidence_available_at": "2027-01-04T05:11:00Z"
+        },
+        {
+          "opportunity_id": "club_history_a",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_b",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_c",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_late_evidence",
+          "first_admitted_edition": "2027-01-07",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-05T16:00:00Z"
+        },
+        {
+          "opportunity_id": "club_reserve_1",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_10",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_11",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_2",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_3",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_4",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_5",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_6",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_7",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_8",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_9",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_session_early_20270112",
+          "first_admitted_edition": "2027-01-07",
+          "first_published_at": "2027-01-05T16:00:00Z",
+          "evidence_available_at": "2027-01-05T16:01:00Z"
+        }
+      ]
+    },
+    "next_monday": {
+      "schema_version": 1,
+      "target": "staging",
+      "edition_id": "2027-01-11",
+      "cutoff_at": "2027-01-11T05:00:00Z",
+      "previous_edition_id": "2027-01-07",
+      "bootstrap": false,
+      "source_pin": {
+        "datasetVersion": "2.0.20270111040000",
+        "contractCommit": "4444444444444444444444444444444444444444",
+        "archiveSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "bundleSha256": "5555555555555555555555555555555555555555555555555555555555555555",
+        "inventorySha256": "6666666666666666666666666666666666666666666666666666666666666666"
+      },
+      "source_code_commit": "7777777777777777777777777777777777777777",
+      "members": [
+        {
+          "opportunity_id": "club_after_cutoff",
+          "first_admitted_edition": "2027-01-07",
+          "first_published_at": "2027-01-04T05:10:00Z",
+          "evidence_available_at": "2027-01-04T05:11:00Z"
+        },
+        {
+          "opportunity_id": "club_history_a",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_b",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_c",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_1",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_10",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_11",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_2",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_3",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_4",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_5",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_6",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_7",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_8",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_9",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-04",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-04T04:59:59Z"
+        },
+        {
+          "opportunity_id": "club_session_early_20270112",
+          "first_admitted_edition": "2027-01-07",
+          "first_published_at": "2027-01-05T16:00:00Z",
+          "evidence_available_at": "2027-01-05T16:01:00Z"
+        }
+      ]
+    },
+    "missing_thursday_then_monday": {
+      "schema_version": 1,
+      "target": "staging",
+      "edition_id": "2027-01-11",
+      "cutoff_at": "2027-01-11T05:00:00Z",
+      "previous_edition_id": "2027-01-04",
+      "bootstrap": false,
+      "source_pin": {
+        "datasetVersion": "2.0.20270111040000",
+        "contractCommit": "4444444444444444444444444444444444444444",
+        "archiveSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "bundleSha256": "5555555555555555555555555555555555555555555555555555555555555555",
+        "inventorySha256": "6666666666666666666666666666666666666666666666666666666666666666"
+      },
+      "source_code_commit": "7777777777777777777777777777777777777777",
+      "members": [
+        {
+          "opportunity_id": "club_after_cutoff",
+          "first_admitted_edition": "2027-01-11",
+          "first_published_at": "2027-01-04T05:10:00Z",
+          "evidence_available_at": "2027-01-04T05:11:00Z"
+        },
+        {
+          "opportunity_id": "club_history_a",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_b",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_history_c",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_late_evidence",
+          "first_admitted_edition": "2027-01-11",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-05T16:00:00Z"
+        },
+        {
+          "opportunity_id": "club_reserve_1",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_10",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_11",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_2",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_3",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_4",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_5",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_6",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_7",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_8",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_reserve_9",
+          "first_admitted_edition": null,
+          "first_published_at": null,
+          "evidence_available_at": null
+        },
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-04",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-04T04:59:59Z"
+        },
+        {
+          "opportunity_id": "club_session_early_20270112",
+          "first_admitted_edition": "2027-01-11",
+          "first_published_at": "2027-01-05T16:00:00Z",
+          "evidence_available_at": "2027-01-05T16:01:00Z"
+        }
+      ]
+    }
+  },
+  "reader_cases": [
+    {
+      "id": "bootstrap_no_popup",
+      "manifest": "bootstrap",
+      "now": "2026-12-31T05:02:00Z",
+      "store_uploaded_at": "2026-12-31T05:01:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11"
+      ],
+      "expected_visible_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11"
+      ],
+      "expected_new_ids": []
+    },
+    {
+      "id": "mono_live_late_absent",
+      "manifest": "monday",
+      "now": "2027-01-05T17:00:00Z",
+      "store_uploaded_at": "2027-01-04T05:01:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109",
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_visible_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109"
+      ],
+      "expected_new_ids": [
+        "club_session_early_20270109"
+      ]
+    },
+    {
+      "id": "same_group_post_cutoff_excluded",
+      "manifest": "monday",
+      "now": "2027-01-05T17:00:00Z",
+      "store_uploaded_at": "2027-01-04T05:01:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109",
+        "club_session_early_20270112"
+      ],
+      "excluded_ids": [
+        "club_session_early_20270112"
+      ],
+      "expected_new_ids": [
+        "club_session_early_20270109"
+      ],
+      "series": {
+        "club_session_early_20270109": "post:early",
+        "club_session_early_20270112": "post:early"
+      }
+    },
+    {
+      "id": "cancellation_removes_immediately",
+      "manifest": "monday",
+      "now": "2027-01-06T16:00:00Z",
+      "store_uploaded_at": "2027-01-04T05:01:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_visible_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11"
+      ],
+      "expected_new_ids": []
+    },
+    {
+      "id": "thursday_admits_once",
+      "manifest": "thursday",
+      "now": "2027-01-07T06:00:00Z",
+      "store_uploaded_at": "2027-01-07T05:01:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_visible_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_new_ids": [
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ]
+    },
+    {
+      "id": "reappearance_no_popup",
+      "manifest": "next_monday",
+      "now": "2027-01-11T06:00:00Z",
+      "store_uploaded_at": "2027-01-11T05:01:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_visible_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_new_ids": []
+    },
+    {
+      "id": "missed_issue_next_seal",
+      "manifest": "missing_thursday_then_monday",
+      "now": "2027-01-11T06:00:00Z",
+      "store_uploaded_at": "2027-01-11T05:01:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109",
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_visible_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109",
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_new_ids": [
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ]
+    },
+    {
+      "id": "dedup_actual_recent_untagged",
+      "manifest": "monday",
+      "now": "2027-01-05T17:00:00Z",
+      "store_uploaded_at": "2027-01-04T05:01:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109",
+        "club_late_evidence",
+        "club_session_early_20270112"
+      ],
+      "actual_recent_group_ids": [
+        "event:club_history_a",
+        "event:club_history_b",
+        "post:early"
+      ],
+      "series": {
+        "club_session_early_20270109": "post:early",
+        "club_session_early_20270112": "post:early"
+      },
+      "chronological_recent_would_be": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c"
+      ],
+      "expected_excluded_untagged": [
+        "club_history_a",
+        "club_history_b",
+        "club_session_early_20270109",
+        "club_session_early_20270112"
+      ],
+      "expected_eligible_untagged": [
+        "club_history_c"
+      ],
+      "expect_tagged_keeps": [
+        "club_history_a",
+        "club_history_b",
+        "club_session_early_20270109"
+      ],
+      "untagged_count": 10
+    },
+    {
+      "id": "missed_current_no_fallback",
+      "manifest": null,
+      "now": "2027-01-07T05:06:00Z",
+      "live_ids": [
+        "club_history_a",
+        "club_history_b",
+        "club_history_c",
+        "club_reserve_1",
+        "club_reserve_2",
+        "club_reserve_3",
+        "club_reserve_4",
+        "club_reserve_5",
+        "club_reserve_6",
+        "club_reserve_7",
+        "club_reserve_8",
+        "club_reserve_9",
+        "club_reserve_10",
+        "club_reserve_11",
+        "club_session_early_20270109",
+        "club_late_evidence",
+        "club_after_cutoff",
+        "club_session_early_20270112"
+      ],
+      "expected_unavailable": true,
+      "expected_new_ids": []
+    },
+    {
+      "id": "late_seal_invalid_even_good_body",
+      "manifest": "thursday",
+      "now": "2027-01-07T05:07:00Z",
+      "store_uploaded_at": "2027-01-07T05:05:01Z",
+      "expected_unavailable": true,
+      "expected_new_ids": []
+    }
+  ],
+  "invalid_cases": [
+    {
+      "case": "wrong_target",
+      "base": "monday",
+      "patch": {
+        "target": "production"
+      }
+    },
+    {
+      "case": "wrong_cutoff_UTC",
+      "base": "monday",
+      "patch": {
+        "cutoff_at": "2027-01-04T00:00:00Z"
+      }
+    },
+    {
+      "case": "wrong_previous",
+      "base": "monday",
+      "patch": {
+        "previous_edition_id": "2027-01-05"
+      }
+    },
+    {
+      "case": "old_manifest_not_current",
+      "base": "monday",
+      "request_edition": "2027-01-07"
+    },
+    {
+      "case": "bad_source_pin",
+      "base": "monday",
+      "patch": {
+        "source_pin": {
+          "datasetVersion": "2.0.20270102045959",
+          "contractCommit": "2222222222222222222222222222222222222222",
+          "archiveSha256": "invalid",
+          "bundleSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "inventorySha256": "4444444444444444444444444444444444444444444444444444444444444444"
+        }
+      }
+    },
+    {
+      "case": "duplicate_member",
+      "base": "monday",
+      "replace_members": [
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-04",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-04T04:59:59Z"
+        },
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-04",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-04T04:59:59Z"
+        }
+      ]
+    },
+    {
+      "case": "first_admission_future",
+      "base": "monday",
+      "replace_members": [
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-07",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-04T04:59:59Z"
+        }
+      ]
+    },
+    {
+      "case": "bootstrap_with_current_notice",
+      "base": "bootstrap",
+      "replace_members": [
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2026-12-31",
+          "first_published_at": "2026-12-30T12:00:00Z",
+          "evidence_available_at": "2026-12-30T12:01:00Z"
+        }
+      ]
+    },
+    {
+      "case": "evidence_arrives_after_cutoff",
+      "base": "monday",
+      "replace_members": [
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-04",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": "2027-01-05T16:00:00Z"
+        }
+      ]
+    },
+    {
+      "case": "first_published_after_available",
+      "base": "monday",
+      "replace_members": [
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-04",
+          "first_published_at": "2027-01-04T05:00:00Z",
+          "evidence_available_at": "2027-01-04T04:59:59Z"
+        }
+      ]
+    },
+    {
+      "case": "unknown_admission_evidence",
+      "base": "monday",
+      "replace_members": [
+        {
+          "opportunity_id": "club_session_early_20270109",
+          "first_admitted_edition": "2027-01-04",
+          "first_published_at": "2027-01-01T16:00:00Z",
+          "evidence_available_at": null
+        }
+      ]
+    }
+  ],
+  "time_boundaries": [
+    {
+      "local_edition": "2027-03-11",
+      "cutoff": "2027-03-11T05:00:00Z"
+    },
+    {
+      "local_edition": "2027-03-15",
+      "cutoff": "2027-03-15T04:00:00Z"
+    },
+    {
+      "local_edition": "2027-11-04",
+      "cutoff": "2027-11-04T04:00:00Z"
+    },
+    {
+      "local_edition": "2027-11-08",
+      "cutoff": "2027-11-08T05:00:00Z"
+    }
+  ]
+}
