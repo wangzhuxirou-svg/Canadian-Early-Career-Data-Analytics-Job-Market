@@ -33,9 +33,10 @@ python -m src.formal_collection --from-completed-run --run-id "<run-id>" --usage
 
 Use a clean checkout on controlled storage. The command saves raw pages
 and attempt details only in ignored `data/history/`. Root `data/raw/` also
-ignores new files from the older pipeline. Seven historical inputs were
-already tracked upstream for offline replay, including full descriptions.
-Release packages and website artifacts use the description-free bundle.
+ignores files from the older pipeline. Seven historical inputs with full
+descriptions were removed from Git on 2026-12-29. The private collection
+history must keep them, because corrections to published jobs read the original
+descriptions. Release packages and website artifacts use the description-free bundle.
 Malformed/error response payloads do not count as empty
 successes. The release input under `data/history/formal-runs/<run-id>/`
 appears after the entire matrix completes. `market-coverage.json` records

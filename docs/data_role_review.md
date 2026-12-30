@@ -4,7 +4,8 @@
 
 Reviewed the archived JSearch inputs locally; no API requests were made. The
 audit population is one first-seen record per `job_id` across the seven
-versioned files in `data/raw/` (1,165 IDs). For each role with enough records,
+batches collected from 2026-09-11 to 2026-10-26 (1,165 IDs). Those files were
+removed from this repository on 2026-12-29 because they contain third-party text. For each role with enough records,
 the first 10 records in sorted file/row order were checked by title and
 description excerpt. For a role with fewer than 10 matches, all matches were
 checked. This is a deterministic spot-check, not a random accuracy estimate.
