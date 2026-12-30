@@ -130,3 +130,30 @@ def test_older_posts_are_reread_only_while_the_activity_is_ahead(monkeypatch, tm
     assert api_collect._still_open("post", now) is expected
     atomic_json(tmp_path / "drafts" / "post.json", {"opportunity": opportunity, "exclusion_reason": "recap"})
     assert not api_collect._still_open("post", now)
+
+
+def test_post_removed_on_request_is_not_collected_again(monkeypatch, tmp_path):
+    data_dir = tmp_path / "opportunities"
+    monkeypatch.setattr(api_collect, "ROOT", tmp_path)
+    monkeypatch.setattr(api_collect, "DATA_DIR", data_dir)
+    monkeypatch.setattr(collect, "DATA_DIR", data_dir)
+    monkeypatch.setenv("UTSC_META_ACCESS_TOKEN", "fixture-token")
+    monkeypatch.setenv("UTSC_META_CALLER_IG_ID", "123")
+    atomic_json(data_dir / "retention" / "posts.json",
+                {"last_cleanup_at": None, "posts": {"removed": {"removed_on_request_at": "2026-12-29T00:00:00Z"},
+                                                    "cleaned": {"media_removed_at": "2026-12-29T00:00:00Z"}}})
+    rows = [{"id": post_id, "caption": "Register for our workshop", "media_type": "TEXT",
+             "permalink": f"https://www.instagram.com/p/{post_id}/",
+             "timestamp": datetime.now(timezone.utc).isoformat()} for post_id in ("removed", "cleaned")]
+    response = {"business_discovery": {"username": "ds3.utsc", "media": {"data": rows}}}
+    session = SimpleNamespace(get=lambda *_, **__: SimpleNamespace(status_code=200, headers={}, json=lambda: response))
+    monkeypatch.setattr(api_collect, "process_local_post", lambda *_, **__: None)
+    monkeypatch.setattr(api_collect, "reprocess", lambda _: {"counts": {}})
+    state = OpportunityState(tmp_path / "state.sqlite3")
+    collector = api_collect.InstagramApiCollector(state, session, 30, 12)
+
+    run_account_checks(collector, [{"organizer_id": "ds3_utsc", "username": "ds3.utsc"}], state=state)
+
+    assert not (data_dir / "removed.json").exists() and (data_dir / "cleaned.json").exists()
+    inventory = json.loads((data_dir / "feed-inventory" / "ds3_utsc.json").read_text())
+    assert [row["source_post_id"] for row in inventory["posts"]] == ["cleaned"]

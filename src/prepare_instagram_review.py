@@ -27,6 +27,7 @@ from src.export_bundle import (
     validate_package,
 )
 from src.market_export import used_skills
+from src.opportunities.cleanup import blocked_posts
 from src.opportunities.drafts import TAG_FIELDS
 from src.opportunities.temporal import expiration_reason
 from src.opportunities.extract import public_eligibility, verified_official_activity, verified_open_enrollment
@@ -96,6 +97,18 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
     live_records = {row["opportunity_id"]: row for row in records}
     changes = []
     changed_ids = set()
+    blocked = blocked_posts(data_dir)
+    for key in [key for key, row in existing.items() if blocked & set(row.get("source_post_ids") or [])]:
+        removed = existing.pop(key)
+        changed_ids.add(key)
+        changes.append({"change": "removed", "source_url": removed["source_url"],
+                        "before": {"title": removed["title"], "start_date": removed.get("start_date")},
+                        "after": None, "reason": "removed_on_request"})
+        for source in evidence["sources"]:
+            if source["dataset"] == "opportunities" and key in source["record_ids"]:
+                source["record_ids"] = [item for item in source["record_ids"] if item != key]
+                if not source["record_ids"] and source["status"] == "verified_publishable":
+                    source["status"] = "checked_no_valid_results"
     dates = ("start_at", "start_date", "end_at", "end_date", "deadline_at", "deadline_date", "timezone")
     facts = ("title", "organizer_id", "location", "format", "registration_url", "time_commitment", "ccr_status", *dates)
     for incoming in eligible:
@@ -186,7 +199,8 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                 "usage_ref": review_ref,
             })
         organizers[organizer_id] = organizer
-        _carry_first_publication(record, live_records, [key] if previous else sorted(merged_ids))
+        # A removal on request can rebuild a live event from its other posts, so it is not new.
+        _carry_first_publication(record, live_records, [key] if previous or key in live_records else sorted(merged_ids))
         for merged_id in sorted(merged_ids):
             old = existing.pop(merged_id)
             changed_ids.add(merged_id)

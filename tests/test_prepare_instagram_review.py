@@ -248,3 +248,33 @@ def test_first_publication_time_survives_updates_and_merges(tmp_path, monkeypatc
         "https://github.com/owner/repo/actions/runs/1", datetime(2027, 1, 4, 1, tzinfo=timezone.utc))
     assert [row["opportunity_id"] for row in records] == ["club_current"]
     assert records[0].get("first_published_at", "absent") == expected
+
+
+def test_post_removed_on_request_leaves_the_release(tmp_path, monkeypatch):
+    from io import BytesIO
+    from tarfile import TarInfo
+
+    archive = tmp_path / "state.tar.gz"
+    content = json.dumps({"posts": {"gone": {"removed_on_request_at": "2026-12-29T00:00:00Z"}}}).encode()
+    with open_tar(archive, "w:gz") as state:
+        member = TarInfo("data/opportunities/retention/posts.json")
+        member.size = len(content)
+        state.addfile(member, BytesIO(content))
+    monkeypatch.setattr("src.opportunities.triage.reprocess", lambda *_: None)
+    monkeypatch.setattr(prepare_instagram_review, "_current_opportunities", lambda *_: ([], []))
+    rows = [{"opportunity_id": f"club_{post}", "title": post, "source_url": f"https://www.instagram.com/p/{post}/",
+             "source_post_ids": [post, "extra"], "start_date": "2027-01-09"} for post in ("gone", "stays")]
+    bundle = {"organizers": [], "opportunities": rows}
+    records = [{"opportunity_id": row["opportunity_id"]} for row in rows]
+    evidence = {"sources": [{"dataset": "opportunities", "status": "verified_publishable", "record_ids": [row["opportunity_id"]]}
+                            for row in rows]}
+
+    changes = prepare_instagram_review.merge_instagram_activities(
+        bundle, records, evidence, archive, tmp_path / "extracted",
+        "https://github.com/owner/repo/actions/runs/1", datetime(2026, 12, 30, tzinfo=timezone.utc))
+
+    assert [(change["change"], change["source_url"]) for change in changes] == [("removed", "https://www.instagram.com/p/gone/")]
+    assert [row["opportunity_id"] for row in bundle["opportunities"]] == ["club_stays"]
+    assert records == [{"opportunity_id": "club_stays"}]
+    assert [(row["status"], row["record_ids"]) for row in evidence["sources"]] == [
+        ("checked_no_valid_results", []), ("verified_publishable", ["club_stays"])]
