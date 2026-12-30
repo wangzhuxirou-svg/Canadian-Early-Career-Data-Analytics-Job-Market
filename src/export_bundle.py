@@ -531,6 +531,9 @@ def _validate_provenance(bundle: dict, provenance: dict, *, for_publication: boo
         if eligibility.get("content_revision") != opportunity["content_revision"]:
             raise BundleValidationError("Opportunity eligibility revision does not match the bundle.")
         _parse_timestamp(eligibility.get("evaluated_at"), "eligibility.evaluated_at")
+        # Absent for activities published before this was recorded; None until approval.
+        if "first_published_at" in row and (row["first_published_at"] is not None or for_publication):
+            _parse_timestamp(row["first_published_at"], "opportunity first_published_at")
         post_rows = row.get("source_post_ids")
         if not isinstance(post_rows, list) or any(
             not isinstance(post, dict) for post in post_rows

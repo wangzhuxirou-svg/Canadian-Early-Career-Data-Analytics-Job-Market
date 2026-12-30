@@ -61,3 +61,18 @@ def test_expired_candidate_signals_rebuild_only_for_instagram_batch(monkeypatch,
     else:
         with pytest.raises(ExpiredOpportunityError):
             release.main()
+
+
+def test_approval_time_becomes_the_first_publication_time_of_new_activities_only(tmp_path, monkeypatch):
+    path = tmp_path / "dataset_provenance.json"
+    records = [{"opportunity_id": "new", "first_published_at": None},
+               {"opportunity_id": "known", "first_published_at": "2026-12-30T04:00:00Z"},
+               {"opportunity_id": "before_times_were_recorded"}]
+    path.write_text(json.dumps({"datasets": {"opportunities": {"records": records}}}))
+    checksummed = []
+    monkeypatch.setattr(release, "_write_checksums", checksummed.append)
+    for approved_at in ("2027-01-04T03:00:00Z", "2027-01-07T03:00:00Z"):
+        release._stamp_first_publication(tmp_path, approved_at)
+    assert json.loads(path.read_text())["datasets"]["opportunities"]["records"] == [
+        {**records[0], "first_published_at": "2027-01-04T03:00:00Z"}, records[1], records[2]]
+    assert checksummed == [tmp_path]

@@ -46,6 +46,21 @@ def _activity_date(opportunity):
     return opportunity.get("start_date")
 
 
+def _carry_first_publication(record, live_records, published_ids):
+    """Keep the time an activity first went public. None waits for this release's approval.
+
+    Activities published before this was recorded have no time. The website treats
+    them as already public, so the field stays absent instead of getting a made-up date.
+    """
+    record.pop("first_published_at", None)
+    if not published_ids:
+        record["first_published_at"] = None
+        return
+    times = [live_records.get(key, {}).get("first_published_at") for key in published_ids]
+    if all(times):
+        record["first_published_at"] = min(times)
+
+
 def merge_instagram_activities(bundle, records, evidence, archive, output, review_ref, now):
     if not archive:
         return []
@@ -78,6 +93,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
     )
     by_id = {row["opportunity_id"]: row for row in provenance}
     existing = {row["opportunity_id"]: row for row in bundle["opportunities"]}
+    live_records = {row["opportunity_id"]: row for row in records}
     changes = []
     changed_ids = set()
     dates = ("start_at", "start_date", "end_at", "end_date", "deadline_at", "deadline_date", "timezone")
@@ -170,6 +186,7 @@ def merge_instagram_activities(bundle, records, evidence, archive, output, revie
                 "usage_ref": review_ref,
             })
         organizers[organizer_id] = organizer
+        _carry_first_publication(record, live_records, [key] if previous else sorted(merged_ids))
         for merged_id in sorted(merged_ids):
             old = existing.pop(merged_id)
             changed_ids.add(merged_id)

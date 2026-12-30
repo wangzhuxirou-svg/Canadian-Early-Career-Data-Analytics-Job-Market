@@ -192,6 +192,12 @@ private D6 draft and human ledger are never rewritten. Read
 must not label all packaged records as human-reviewed. The provenance is checked
 against packaged IDs and revisions and covered by package checksums.
 
+Instagram activities also carry `first_published_at` on the same provenance
+record: the approval time of the first release that contained them, in UTC. It
+is null in a candidate until approval, and later corrections or merged posts keep
+the earliest time. Activities published before this was recorded have no field.
+Consumers should treat those as already public, not as new.
+
 The builder validates contracts, references, unique IDs, date ordering, versions,
 sidecar consistency and checksums. Existing output directories are never overwritten.
 D6 and D7 share expiry rules: exact deadlines/end times are compared as instants;
