@@ -11,6 +11,7 @@ import pandas as pd
 
 from config.settings import CORE_CAREER_LEVELS, CORE_ROLE_FAMILIES, MARKET_SKILLS_KEYWORDS
 from src.clean import clean_locations
+from src.first_publication_evidence import LEDGER, apply_publication_evidence
 from src.export_bundle import (
     D7_CHECKSUM_FILES, RELEASE_ATTESTATION, RELEASE_EVIDENCE, RESOURCES_DIR, _provenance,
     _write_package_files, validate_package,
@@ -168,7 +169,7 @@ def _refresh_courses(bundle: dict, evidence: dict) -> tuple[int, int]:
 
 
 def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
-                      run_id: str, version: str, output: Path) -> dict:
+                      run_id: str, version: str, output: Path, publication_ledger=None) -> dict:
     pin = read_json(pin_path)
     baseline_bytes = baseline_zip.read_bytes()
     if sha256(baseline_bytes).hexdigest() != pin["archiveSha256"]:
@@ -267,6 +268,17 @@ def prepare_candidate(baseline_zip: Path, pin_path: Path, history_dir: Path,
     provenance = _provenance(bundle, [row for row in records if row["opportunity_id"] not in expired])
     candidate = output / "candidate"
     candidate.mkdir()
+    previous_ledger = read_json(baseline / "dataset_provenance.json")["datasets"]["opportunities"].get(LEDGER)
+    if publication_ledger is not None:
+        if publication_ledger["last"]["archiveSha256"] != pin["archiveSha256"]:
+            raise ValueError("Publication ledger does not bind the currently verified production baseline")
+        if previous_ledger:
+            for key, value in previous_ledger["records"].items():
+                if publication_ledger["records"].get(key) != value:
+                    raise ValueError("Publication ledger dropped or rewrote established evidence")
+    ledger = publication_ledger if publication_ledger is not None else previous_ledger
+    if ledger:
+        apply_publication_evidence(bundle, provenance, ledger)
     _write_package_files(candidate, bundle, provenance, evidence)
     validate_package(candidate)
     archive_path = output / "candidate.zip"
@@ -310,8 +322,9 @@ def main() -> None:
     parser.add_argument("run_id")
     parser.add_argument("version")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--publication-ledger", type=Path, help="Verified private production evidence JSON")
     args = parser.parse_args()
-    report = prepare_candidate(args.baseline_zip, args.pin, args.history, args.run_id, args.version, args.output)
+    report = prepare_candidate(args.baseline_zip, args.pin, args.history, args.run_id, args.version, args.output, publication_ledger=read_json(args.publication_ledger) if args.publication_ledger else None)
     (args.output / "review.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

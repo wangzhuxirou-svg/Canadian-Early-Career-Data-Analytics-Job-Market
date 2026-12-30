@@ -92,6 +92,7 @@
     "end_date_text": { "type": ["string", "null"] },
     "deadline_date_text": { "type": ["string", "null"] },
     "verified_at": { "$ref": "https://utsc.example/contracts/v1/common.schema.json#/$defs/utcDateTime" },
+    "first_published_at": { "$ref": "https://utsc.example/contracts/v1/common.schema.json#/$defs/nullableUtcDateTime" },
     "review_status": { "$ref": "https://utsc.example/contracts/v1/common.schema.json#/$defs/reviewStatus" },
     "classification_reasons": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
     "registration_url": { "type": ["string", "null"], "format": "uri" },

@@ -640,6 +640,8 @@ def validate_package(
     _validate_provenance(
         bundle, _read_json(package_dir / "dataset_provenance.json"), for_publication=for_publication,
     )
+    from src.first_publication_evidence import validate_publication_evidence
+    validate_publication_evidence(bundle, _read_json(package_dir / "dataset_provenance.json"))
     if for_publication:
         from src.opportunities.temporal import expiration_reason
         now = datetime.now(timezone.utc)
