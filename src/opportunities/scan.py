@@ -84,13 +84,15 @@ def _normalize_text(text: str) -> str:
 def opportunity_relevance(caption: str | None, has_image: bool) -> str:
     """Return collect, exclude, or inspect_image without guessing missing text."""
     normalized = _normalize_text(caption or "")
-    from src.opportunities.content import DATED_FOLLOWUP, exclusion_reason
+    from src.opportunities.content import DATED_FOLLOWUP, JOB_OPENING, NEXT_DATE, OTHER_ACTIVITY, REAL_ACTIVITY, SOCIAL_EVENT, exclusion_reason, has_time_and_place
     if exclusion_reason(caption):
         return "exclude"
-    has_action = bool(DATED_FOLLOWUP.search(caption or "") or any(term in normalized for term in ACTION_TERMS))
-    if normalized and any(term in normalized for term in RETROSPECTIVE_TERMS) and not has_action:
+    has_action = bool(DATED_FOLLOWUP.search(caption or "") or any(term in normalized for term in ACTION_TERMS)
+                      or JOB_OPENING.search(normalized))
+    if normalized and any(term in normalized for term in RETROSPECTIVE_TERMS) and not has_action and not NEXT_DATE.search(normalized):
         return "exclude"
-    if normalized and any(term in normalized for term in PROMOTION_TERMS) and not has_action:
+    if normalized and any(term in normalized for term in PROMOTION_TERMS) and not has_action and not (
+            SOCIAL_EVENT.search(normalized) or REAL_ACTIVITY.search(normalized)):
         return "exclude"
     if re.search(r"\b(?:come to|visit|stop by|drop by) (?:the|our) [^.!?]{0,45}\bbooth\b", normalized):
         return "inspect_image" if has_image else "collect"
@@ -99,7 +101,7 @@ def opportunity_relevance(caption: str | None, has_image: bool) -> str:
     if has_action or ("link in bio" in normalized and DATE_SIGNAL.search(normalized)
                       and NAMED_INVITATION.search(caption or "")):
         return "collect"
-    has_event_signal = any(term in normalized for term in EVENT_TERMS)
+    has_event_signal = any(term in normalized for term in EVENT_TERMS) or bool(SOCIAL_EVENT.search(normalized) or OTHER_ACTIVITY.search(normalized) or has_time_and_place(caption))
     has_upcoming_signal = (
         any(term in normalized for term in UPCOMING_TERMS)
         or DATE_SIGNAL.search(normalized) is not None or re.search(r"\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\s+20\d{2}\b", normalized) is not None
