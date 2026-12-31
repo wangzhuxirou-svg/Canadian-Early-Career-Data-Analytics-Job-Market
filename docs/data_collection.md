@@ -434,6 +434,42 @@ An event without a start date leaves the review list once every date it mentions
 passed, or 30 days after posting when it mentions none. Recurring activities and posts
 that name a later date, term or year stay for review. This rule never publishes anything.
 
+### What every account's posts are checked for
+
+Collected for review, when the post gives a date (or a way to take part):
+
+- jobs, recruitment, volunteering, competitions, workshops, talks, conferences, networking, public meetings;
+- job openings without a date, such as "all positions are available", which always wait for a person;
+- social activities: parties, game and movie nights, trips, welcome events, galas;
+- handouts with a date: study supplies, goodie bags, free food.
+
+Left out, even when the post says "register" or "tickets":
+
+| `exclusion_reason` | Post |
+|---|---|
+| `nightlife_event` | nightclubs, pub crawls, 19+ parties (a 19+ career event stays) |
+| `campaign_content` | asking for votes, petitions, rallies and protests (a general meeting, debate or call for candidates stays) |
+| `token_promotion` | airdrops, token sales (a blockchain workshop stays) |
+| `greeting` | holiday wishes without a time, place or way to join |
+| `prize_draw` | enter by following, liking or tagging (a workshop with a raffle stays) |
+| `discount_promotion` | shop promo codes (a discount on event tickets stays) |
+
+Recaps, member introductions, members-only meetings, teasers without a date and expired
+activities stay out as before.
+
+Leaving a post out is silent, so doubt never leaves one out. These become `needs_review`
+and never an automatic candidate:
+
+| Reason | Post |
+|---|---|
+| `possible_unwanted_content` | a real activity that also mentions nightlife, votes, a rally or tokens, in the caption or on the poster |
+| `mixed_retrospective_and_action` | a thank-you or closed call that also announces the next date |
+| `details_may_follow` | "save the date" or "stay tuned" with a named, dated activity |
+| `meeting_access_unclear` | a club meeting that seems open but does not say so |
+| `earlier_date_in_caption` | the caption names a day of the activity before the start date that was read |
+| `title_names_no_activity` | the title only says "tickets are live" or "last chance" |
+| `unfamiliar_activity` | a date with a time or campus room, under a name no rule knows |
+
 ## D6 v2: caption intent, clocks, and one card per activity
 
 The caption decides whether a call is still open. A thank-you to people who

@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from src.opportunities.drafts import atomic_json, has_usable_evidence, source_is_current, store_draft, track_source
 from src.opportunities.extract import DATA_DIR, _ocr_results, _source_parts, build_draft, verified_official_activity, verified_open_enrollment
 
-POLICY_VERSION = "opportunity_triage_v2"
+POLICY_VERSION = "opportunity_triage_v3"
 ZONE = ZoneInfo("America/Toronto")
 RELATIVE_DATE = re.compile(r"\b(?:next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|weekend)|today|tonight|tomorrow|this (?:week|weekend)|\d+\s+(?:days?|hours?) left)\b", re.I)
 VIDEO_WARNING = "Video content is metadata-only; video downloading is not implemented."
@@ -54,6 +54,35 @@ REASON_LABELS = {
     "start_date_needs_caption_confirmation": "活动日期缺少正文依据",
     "deadline_date_needs_caption_confirmation": "截止日期缺少正文依据",
 }
+
+
+PRICE_OR_DEADLINE = re.compile(
+    r"\b(?:tickets?|prices?|pricing|early bird|deadline|due|clos(?:e|es|ing)|until|by|register|registration|sign[ -]?ups?|apply|applications?|posted|last|previous)\b", re.I)
+NAMELESS_TITLE = re.compile(
+    r"^\W*(?:(?:early bird|regular|last|final|our)\s+)?(?:tickets?|registrations?|applications?|sign[ -]?ups?)\b.{0,30}\b(?:live|open|available|closing)\W*$|"
+    r"^\W*(?:don['’]?t miss|last chance|final call|reminder|save the date)\b.{0,20}$", re.I)
+
+
+def _earlier_day_in_caption(raw: dict, start_date: str | None) -> bool:
+    """True when the caption names a day of the activity before the start that was read from it."""
+    from src.opportunities.extract import SHORT_DATE_PATTERN
+    # Preparation sessions come before the activity on purpose; the extractor already keeps them apart.
+    if not start_date or not raw.get("posted_at") or re.search(
+            r"\b(?:preparation|prep|orientation) sessions?\b", raw.get("caption_raw") or "", re.I):
+        return False
+    posted = datetime.fromisoformat(raw["posted_at"].replace("Z", "+00:00")).astimezone(ZONE).date()
+    for sentence in re.split(r"[\n!?]|\.\s", raw.get("caption_raw") or ""):
+        if PRICE_OR_DEADLINE.search(sentence):
+            continue
+        for match in SHORT_DATE_PATTERN.finditer(sentence):
+            for year in (posted.year, posted.year + 1):
+                try:
+                    day = datetime.strptime(f"{match['month'][:3]} {match['day']} {year}", "%b %d %Y").date()
+                except ValueError:
+                    continue
+                if posted < day and day.isoformat() < start_date and (day - posted).days <= 120:
+                    return True
+    return False
 
 
 def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
@@ -149,6 +178,14 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
         warnings.append("optional_fields_conflict_use_source")
     if any(term in " ".join(text.casefold().split()) for term in RETROSPECTIVE_TERMS):
         reasons.append("mixed_retrospective_and_action")
+    from src.opportunities.content import doubt_reasons
+    reasons.extend(doubt_reasons(raw.get("caption_raw"), text))
+    if not opportunity["activity_type_ids"] and opportunity["kind"] == "event":
+        reasons.append("unfamiliar_activity")
+    if _earlier_day_in_caption(raw, opportunity.get("start_date")):
+        reasons.append("earlier_date_in_caption")
+    if NAMELESS_TITLE.search(opportunity["title"]):
+        reasons.append("title_names_no_activity")
     if opportunity["title"].startswith("Untitled") or not opportunity["title"].strip():
         reasons.append("missing_title")
     required_date = "start_date" if opportunity["kind"] == "event" else "deadline_date"

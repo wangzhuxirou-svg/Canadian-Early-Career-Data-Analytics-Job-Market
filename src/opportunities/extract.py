@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from config.settings import ORDINARY_TOOL_WORDS, SOFT_SKILL_KEYWORDS, TECHNICAL_SKILLS_KEYWORDS
-from src.opportunities.content import DATED_FOLLOWUP, exclusion_reason
+from src.opportunities.content import DATED_FOLLOWUP, HAS_DATE, JOB_OPENING, NEXT_DATE, OTHER_ACTIVITY, SOCIAL_EVENT, exclusion_reason, has_time_and_place
 from src.opportunities.ocr_quality import normalize_date_spacing
 from src.opportunities.temporal import clock_range, deadline_clock, relative_deadline
 
@@ -22,7 +22,7 @@ DATA_DIR = ROOT / "data" / "opportunities"
 ACTIVITY_RULES = {
     "workshop": ("workshop", "intro to", "introduction to", "policy simulation", "build your own", "bootcamp", "training session", "study session", "review seminar", "exam review", "review session", "review materials", "practice questions"),
     "competition": ("invitationals", "innovators’ den", "innovators' den", "innovators den", "innovator’s den", "case comp", "ace delegate", "yes challenge", "competition", "hackathon", "case competition", "datathon"),
-    "talk": ("talk", "panel", "lecture", "guest speaker", "colloquium", "webinar", "symposium", "conference", "poster presentation", "tech summit", "hear directly from", "share their experiences", "co-op & courses 101", "q&a session", "lightning talk"),
+    "talk": ("talk", "panel", "lecture", "guest speaker", "colloquium", "webinar", "symposium", "conference", "poster presentation", "tech summit", "hear directly from", "share their experiences", "co-op & courses 101", "q&a session", "lightning talk", "research seminar", "guest seminar"),
     "networking": ("networking", "networking night", "mix & mingle", "mix n’ mingle", "mix n' mingle", "mixer", "professional connections", "industry spotlight", "in the field", "career expo", "career fair", "meet recruiters", "commute together", "commute with us", "meet professionals", "career sprint", "specialist summit", "interact with real professionals", "big sisters", "mentorship program"),
     "social": ("social", "social night", "music festival", "de-stressor", "destressor", "reflection room", "keychain", "launch party", "fundraiser", "donation drive", "welcome back", "shopping", "winter welcome", "welcome week", "connection club", "make new friends", "tabletop games", "murder mystery", "stressless week", "christmas edition", "guided walk", "glass mosaic", "care package", "exam treat", "goodie bag", "white elephant", "tea time", "paws for a break", "therapy dogs", "stress less", "open house", "craft", "paint & sip", "happy hour", "sports day", "game night", "repair café", "repair cafe"),
     "recruitment": ("recruitment open", "applications open", "join our team", "hiring", "chance to apply", "applications are now open", "applications are open", "extended our application", "submit your application", "fellowship", "student exchange", "associate applications", "brand ambassador"),
@@ -110,12 +110,25 @@ def _activity_values(parts: list[dict]) -> dict:
     caption = "\n".join(part["text"] for part in parts if part["source_part"] == "caption")
     if "recruitment" in values and TEAM_RECRUITMENT.search(caption):
         return {"recruitment": values["recruitment"]}
+    # "Free food" at a workshop does not make it a social event; a party on its own is one.
+    if not values:
+        return (_classified_values(parts, {"recruitment": ()}, lambda text, _: JOB_OPENING.search(text) is not None)
+                or _classified_values(parts, {"social": ()}, lambda text, _: SOCIAL_EVENT.search(text) is not None)
+                or _classified_values(parts, {"other": ()}, lambda text, _: OTHER_ACTIVITY.search(text) is not None))
     return values
 
 
 def _contains_any(text: str, terms: tuple[str, ...]) -> bool:
     lowered = f" {' '.join(text.casefold().split())} "
     return any(term in lowered for term in terms)
+
+
+def _names_opportunity(text: str) -> bool:
+    from src.opportunities.scan import ACTION_TERMS, EVENT_TERMS
+    # Whatever the collector keeps must not be dropped here unseen.
+    return (_contains_any(text, (*OPPORTUNITY_TERMS, *ACTION_TERMS, "seminar", "conference", "lecture", "panel"))
+            or HAS_DATE.search(text) is not None and _contains_any(text, EVENT_TERMS)
+            or bool(JOB_OPENING.search(text) or SOCIAL_EVENT.search(text) or OTHER_ACTIVITY.search(text) or has_time_and_place(text)))
 
 
 def _contains_word(text: str, terms: tuple[str, ...]) -> bool:
@@ -928,11 +941,12 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         excluded["opportunity"]["title"] = match.group(0) if match else "Internal club meeting"
         return excluded
     if (_contains_any(folded_text, EXCLUSION_TERMS) and not REGISTRATION_REQUEST_PATTERN.search(combined_text)
-            and not DATED_FOLLOWUP.search(raw_post.get("caption_raw") or "")):
+            and not DATED_FOLLOWUP.search(raw_post.get("caption_raw") or "")
+            and not NEXT_DATE.search(raw_post.get("caption_raw") or "")):
         return _excluded_draft(raw_post, "retrospective_or_congratulatory_content")
     invitation = NAMED_INVITATION.search(raw_post.get("caption_raw") or "")
     dated_invitation = invitation and SHORT_DATE_PATTERN.search(combined_text) and "link in bio" in folded_text
-    if not _contains_any(folded_text, OPPORTUNITY_TERMS) and not dated_invitation:
+    if not _names_opportunity(folded_text) and not dated_invitation:
         return None
 
     first_line = next((line.strip() for line in combined_text.splitlines() if line.strip()), "")
@@ -1109,10 +1123,10 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             "media_position": None,
             "rule_id": "description.caption_verbatim",
         })
+    # The wider terms only decide when the older ones are absent, so approved posts keep their evidence.
     kind_part = title_part if dated_invitation else next(
-        part for part in parts
-        if _contains_any(part["text"], OPPORTUNITY_TERMS)
-    )
+        (part for part in parts if _contains_any(part["text"], OPPORTUNITY_TERMS)), None) or next(
+        part for part in parts if _names_opportunity(part["text"]))
     evidence.append({
         "field": "kind",
         "candidate_value": kind,
