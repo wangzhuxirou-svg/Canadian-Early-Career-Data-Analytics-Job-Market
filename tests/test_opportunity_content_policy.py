@@ -107,9 +107,11 @@ def _decide(tmp_path, caption):
     ("Our general meeting is January 25, 2027 at 6 PM in IC 130. Come meet the club!", "meeting_access_unclear"),
     ("Looking for work in the new year? ALL JOB POSITIONS ARE AVAILABLE. Link in bio!", "missing_start_date"),
     ("We are looking for passionate students to join our design team. Link in bio.", "missing_start_date"),
-    ("ConferenceX 2027 is two days of AI talks, panels and workshops.\n\nDAY 1: BUILD | Sat, Feb 6 Are bigger models better? "
-     "Hear the debate.\n\nDAY 2: BREAK | Sun, Feb 7 Who decides when AI is safe? Join the conversation on AI regulation.\n\n"
-     "Early bird tickets start at $25. Regular prices start Sun, Jan 10.\n\nGet yours at the link in bio!", "earlier_date_in_caption"),
+    ("AI conference.\nBUILD | Sat, Feb 6 Are bigger models better?\nBREAK | Sun, Feb 7 Join the conversation on AI regulation.\n"
+     "Register at the link in bio!", "earlier_date_in_caption"),
+    ("DAY 1 | Feb 6 keynote\nDAY 2 | Feb 27 workshop\nHackathon. Register now.", "missing_start_date"),
+    ("Apply by January 10, 2027 for your new student credit card. Link in bio.", "unfamiliar_activity"),
+    ("DON'T MISS OUT!!! Sign up with link in bio", "missing_start_date"),
     ("EARLY BIRD TICKETS ARE LIVE!\nJoin us at our case competition.\nJanuary 15, 2027\nRegister now.", "title_names_no_activity"),
     ("Chess and chill January 21, 2027 at 5 PM in SL 210.", "unfamiliar_activity"),
 ])
@@ -137,3 +139,27 @@ def test_poster_text_can_raise_a_doubt():
     caption = "Kickoff party January 16, 2027. Tickets available."
     assert doubt_reasons(caption, caption) == []
     assert doubt_reasons(caption, caption + "\n19+ ONLY\nDJ ALL NIGHT") == ["possible_unwanted_content"]
+
+
+@pytest.mark.parametrize("caption,expected", [
+    ("BUILD / BREAK\n\nConferenceX 2027 is two days of AI talks, panels and workshops.\n\nDAY 1: BUILD | Sat, Feb 6 Are bigger models better?\n\n"
+     "DAY 2: BREAK | Sun, Feb 7 Who decides when AI is safe? Join the conversation on AI regulation.\n\n"
+     "Early bird tickets start at $25. Regular prices start Sun, Jan 10.\n\nGet yours at the link in bio!",
+     {"title": "ConferenceX 2027", "start_date": "2027-02-06", "end_date": "2027-02-07"}),
+    ("EARLY BIRD TICKETS ARE LIVE!\n\nJoin us at Da Vinci Competition 2027, a 36-hour hybrid case competition.\n\nJanuary 15-17, 2027\n\nRegister now.",
+     {"title": "Da Vinci Competition 2027", "start_date": "2027-01-15", "end_date": "2027-01-17"}),
+    ("Propellers, motors, wheels, wires, and a cardboard tube: put it all together and see your rover roll across the floor of the lab this winter term! "
+     "Join WIS x LabQuest to build your own rover from scratch. No experience needed!\n\nTuesday, January 12 4:00 PM - 6:00 PM. Sign up from the link in the bio!",
+     {"title": "Build your own rover from scratch", "start_date": "2027-01-12"}),
+    ("UTMIST | First-Year ML Projects\nMentor-led ML projects for beginners\nApply by Jan 20, 2027!\nLink in linktree",
+     {"kind": "ongoing_opportunity", "deadline_date": "2027-01-20", "activity_type_ids": ["recruitment"]}),
+])
+def test_names_and_dates_written_in_the_caption_need_no_person(tmp_path, caption, expected):
+    assert _decide(tmp_path, caption)["decision"] == "auto_candidate"
+    saved = json.loads((tmp_path / "drafts" / "sample_post.json").read_text(encoding="utf-8"))["opportunity"]
+    assert {key: saved[key] for key in expected} == expected
+
+
+def test_two_possible_names_are_never_chosen_between(tmp_path):
+    draft = build_draft(_raw_post("Tickets are live!\nJoin us at Winter Gala.\nJoin us at Chess Tournament.\nJanuary 15, 2027. Register now."), tmp_path)
+    assert draft["opportunity"]["title"] == "Tickets are live!"

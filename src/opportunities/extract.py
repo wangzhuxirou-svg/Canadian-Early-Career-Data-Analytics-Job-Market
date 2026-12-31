@@ -123,6 +123,58 @@ def _contains_any(text: str, terms: tuple[str, ...]) -> bool:
     return any(term in lowered for term in terms)
 
 
+NAMELESS_TITLE = re.compile(
+    r"^\W*(?:(?:early bird|regular|last|final|our)\s+)?(?:tickets?|registrations?|applications?|sign[ -]?ups?)\b.{0,30}\b(?:live|open|available|closing)\W*$|"
+    r"^\W*(?:don['’]?t miss|last chance|final call|reminder|save the date)\b.{0,20}$|^\W*apply (?:by|now|today)\b", re.I)
+EVENT_NAME = (r"(?:[A-Z][\w’'&-]*[ \t]+){1,5}(?:Competition|Conference|Workshop|Hackathon|Summit|Symposium|Gala|Night|Fair|Panel|"
+              r"Social|Party|Challenge|Festival|Tournament|Bootcamp|Seminar)(?:[ \t]+20\d{2})?\b")
+INTRODUCED_NAME = re.compile(rf"\b(?:[Ii]ntroducing|[Jj]oin us (?:at|for)|[Ww]elcome to)[ \t]+(?:(?:the|our|an?)[ \t]+)?(?P<name>{EVENT_NAME})")
+NOT_A_NAME = re.compile(r"\b(?:term|semester|year|class|season|enrolment|enrollment)\b|^(?:happy|new|fall|winter|spring|summer|january|february|march|april|may|june|july|august|september|october|november|december|\s)+20\d{2}$", re.I)
+# What a call with only a deadline must offer before it counts as recruitment.
+CALL_SUBJECT = re.compile(
+    r"\b(?:projects?|program(?:me)?s?|teams?|mentor\w*|mentees?|cohorts?|intern\w*|fellow\w*|research|roles?|positions?|scholarships?|bursar(?:y|ies)|"
+    r"awards?|grants?|ambassadors?|volunteers?|executives?|committee|co-?op)\b", re.I)
+YEARLY_NAME = re.compile(r"\b(?P<name>(?:[A-Z][\w’'&-]*[ \t]+){1,5}20\d{2}) is (?:back|here|coming|an?|the|our|one|two|three)\b")
+JOIN_TO_DO = re.compile(r"\bJoin [A-Z][\w’'& -]{1,50}? to (?P<name>(?:build|make|create|design|learn|explore|meet|paint|code|program) [^.!?\n]{5,80})(?=[.!?\n])")
+
+
+def _named_in_caption(caption: str) -> str | None:
+    """The activity's own name, only when the caption states exactly one."""
+    for pattern in (INTRODUCED_NAME, YEARLY_NAME, JOIN_TO_DO):
+        names = {" ".join(match["name"].casefold().split()): match["name"] for match in pattern.finditer(caption)
+                 if not NOT_A_NAME.search(match["name"])}
+        if len(names) == 1:
+            return next(iter(names.values())).strip()
+        if names:
+            return None
+    return None
+
+
+NUMBERED_DAY = re.compile(r"^\W*day\s*(\d)\b", re.I)
+
+
+def _numbered_days(parts: list[dict], posted_at: str | None):
+    """First and last day of "DAY 1 ... Feb 6 / DAY 2 ... Feb 7"; None unless every day is clear and in order."""
+    part = next((part for part in parts if part["source_part"] == "caption"), None)
+    if not part:
+        return None
+    days = []
+    for line in part["text"].splitlines():
+        number = NUMBERED_DAY.match(line)
+        if not number:
+            continue
+        dates = _date_candidates([{**part, "text": line}], "start", (), posted_at)
+        if len(dates) != 1 or int(number[1]) != len(days) + 1:
+            return None
+        days.append((dates[0][0], part, line.strip(), dates[0][3]))
+    if len(days) < 2:
+        return None
+    values = [datetime.fromisoformat(day[0]) for day in days]
+    if any(not 0 < (after - before).days <= 7 for before, after in zip(values, values[1:])):
+        return None
+    return days
+
+
 def _names_opportunity(text: str) -> bool:
     from src.opportunities.scan import ACTION_TERMS, EVENT_TERMS
     # Whatever the collector keeps must not be dropped here unseen.
@@ -1045,6 +1097,16 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             title_evidence_text = title
             title_is_candidate = True
 
+    # A greeting or "tickets are live" is not a name; use the one the caption gives, word for word.
+    if not title_is_candidate or NAMELESS_TITLE.search(title) or (
+            title == first_line and not _names_opportunity(title)):
+        name = _named_in_caption(caption)
+        if name:
+            title = name[0].upper() + name[1:]
+            title_evidence_text = name
+            title_part = next(part for part in parts if part["source_part"] == "caption")
+            title_is_candidate = True
+
     is_ongoing = _contains_any(
         folded_text,
         ("applications open", "apply to join", "join our team", "research assistant position",
@@ -1053,6 +1115,12 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     if re.search(r"\b(?:(?:interest form|waitlist)\s+(?:(?:is|are)\s+)?(?:now\s+)?opens?|(?:complete|fill out|join|sign up (?:for|to join))\s+(?:the|our|a)\s+(?:interest form|waitlist))\b", folded_text):
         is_ongoing = True
     if re.search(r"\b(?:volunteers needed|looking for volunteers|host lightning talks|featured as a speaker|applications? (?:are )?(?:now )?open|extended our application)\b", folded_text):
+        is_ongoing = True
+    # "First-Year ML Projects ... Apply by Dec 30": a call with a deadline and no event date.
+    dated_call = bool(re.search(r"\bapply by\b", caption, re.I) and CALL_SUBJECT.search(caption) and not _activity_values(parts)
+                      and len(_date_candidates(parts, "deadline", DEADLINE_LABELS, raw_post.get("posted_at"))) == 1
+                      and not _date_candidates(parts, "start", (), raw_post.get("posted_at")))
+    if dated_call:
         is_ongoing = True
     if "mentorship program" in folded_text and (not _date_candidates(parts, "start", (), raw_post.get("posted_at")) or re.search(r"\b(?:apply now|application extension|applications? (?:are )?(?:now )?open)\b", folded_text)):
         is_ongoing = True
@@ -1137,6 +1205,8 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     })
 
     activity_values = _activity_values(parts)
+    if dated_call:
+        activity_values = _classified_values(parts, {"recruitment": ()}, lambda text, _: re.search(r"\bapply by\b", text, re.I) is not None)
     activity_ids = sorted(activity_values)
     for activity_id, hits in activity_values.items():
         evidence.extend({
@@ -1176,6 +1246,9 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             ordered = sorted(schedule_dates, key=lambda item: item[0])
             start_candidates = [ordered[0]]
             support_end = ordered[-1]
+    numbered_days = _numbered_days(parts, raw_post.get("posted_at")) if kind == "event" and not support_end else None
+    if numbered_days and {item[0] for item in start_candidates} <= {day[0] for day in numbered_days}:
+        start_candidates, support_end = [numbered_days[0]], numbered_days[-1]
     if kind == "event" and not support_end:
         for part in parts:
             for line in part["text"].splitlines():

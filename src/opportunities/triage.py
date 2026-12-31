@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from src.opportunities.drafts import atomic_json, has_usable_evidence, source_is_current, store_draft, track_source
-from src.opportunities.extract import DATA_DIR, _ocr_results, _source_parts, build_draft, verified_official_activity, verified_open_enrollment
+from src.opportunities.extract import DATA_DIR, NAMELESS_TITLE, _ocr_results, _source_parts, build_draft, verified_official_activity, verified_open_enrollment
 
 POLICY_VERSION = "opportunity_triage_v3"
 ZONE = ZoneInfo("America/Toronto")
@@ -58,9 +58,6 @@ REASON_LABELS = {
 
 PRICE_OR_DEADLINE = re.compile(
     r"\b(?:tickets?|prices?|pricing|early bird|deadline|due|clos(?:e|es|ing)|until|by|register|registration|sign[ -]?ups?|apply|applications?|posted|last|previous)\b", re.I)
-NAMELESS_TITLE = re.compile(
-    r"^\W*(?:(?:early bird|regular|last|final|our)\s+)?(?:tickets?|registrations?|applications?|sign[ -]?ups?)\b.{0,30}\b(?:live|open|available|closing)\W*$|"
-    r"^\W*(?:don['’]?t miss|last chance|final call|reminder|save the date)\b.{0,20}$", re.I)
 
 
 def _earlier_day_in_caption(raw: dict, start_date: str | None) -> bool:

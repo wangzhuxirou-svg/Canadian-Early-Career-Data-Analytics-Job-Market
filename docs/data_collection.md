@@ -470,6 +470,12 @@ and never an automatic candidate:
 | `title_names_no_activity` | the title only says "tickets are live" or "last chance" |
 | `unfamiliar_activity` | a date with a time or campus room, under a name no rule knows |
 
+Some of these are settled without a person, only from words in the caption:
+
+- "DAY 1 ... Feb 6 / DAY 2 ... Feb 7" gives the first and last day, when the days are numbered in order and at most a week apart;
+- a title that names nothing ("tickets are live") is replaced by the one name the caption gives; two possible names change nothing;
+- "apply by" one date, for a project, program, role or award and with no event date, is recruitment with that deadline.
+
 ## D6 v2: caption intent, clocks, and one card per activity
 
 The caption decides whether a call is still open. A thank-you to people who
