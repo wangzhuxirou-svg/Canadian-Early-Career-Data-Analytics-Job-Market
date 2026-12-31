@@ -11,7 +11,7 @@ from tests.test_opportunity_extract import _raw_post
 NOW = datetime(2026, 12, 31, 6, tzinfo=timezone.utc)
 
 
-def _save(tmp_path, caption, poster):
+def _save(tmp_path, caption, poster, confidence=0.98):
     post = _raw_post(caption)
     for field in ("posted_at", "first_seen_at", "last_seen_at", "last_fetched_at"):
         post[field] = "2026-12-30T13:40:50Z"
@@ -19,7 +19,8 @@ def _save(tmp_path, caption, poster):
                       "sha256": "c" * 64, "width": 1080, "height": 1080, "download_status": "downloaded"}]
     (tmp_path / "ocr").mkdir(exist_ok=True)
     (tmp_path / "ocr" / "poster.json").write_text(json.dumps({
-        "image_hash": "c" * 64, "status": "success", "processed_at": "2026-12-30T14:00:00Z", "text": poster}), encoding="utf-8")
+        "image_hash": "c" * 64, "status": "success", "processed_at": "2026-12-30T14:00:00Z", "text": poster,
+        "boxes": [{"text": line, "confidence": confidence, "polygon": []} for line in poster.splitlines()]}), encoding="utf-8")
     (tmp_path / "sample_post.json").write_text(json.dumps(post), encoding="utf-8")
     return post
 
@@ -52,3 +53,43 @@ def test_one_unreadable_post_does_not_stop_the_others(tmp_path, monkeypatch, cap
     other = tmp_path / "new"
     other.mkdir()
     assert triage.process_local_post(other, _save(other, "Workshop January 20, 2027", "Workshop"), NOW)["decision"] == "needs_review"
+
+
+@pytest.mark.parametrize("caption,poster,expected", [
+    ("We can't wait to see you there!", "GAME NIGHT\nJanuary 21, 2027\n6 PM\nSL 232",
+     {"title": "GAME NIGHT", "start_date": "2027-01-21"}),
+    ("See you January 20, 2027 at 5 PM! Link in bio", "RESUME WORKSHOP\nIC 220",
+     {"title": "RESUME WORKSHOP", "start_at": "2027-01-20T22:00:00Z", "location": "IC 220"}),
+    ("Python Workshop at 5 PM in IC 220. Register at the link in bio!", "JANUARY 20, 2027",
+     {"start_date": "2027-01-20", "start_at": "2027-01-20T22:00:00Z", "location": "IC 220"}),
+    ("Sign up now, spots are limited! Link in bio", "SKI TRIP\nBLUE MOUNTAIN\nJanuary 30, 2027",
+     {"title": "SKI TRIP", "start_date": "2027-01-30"}),
+])
+def test_caption_and_poster_are_combined_without_a_person(tmp_path, caption, poster, expected):
+    assert triage.process_local_post(tmp_path, _save(tmp_path, caption, poster), NOW)["decision"] == "auto_candidate"
+    saved = json.loads((tmp_path / "drafts" / "sample_post.json").read_text(encoding="utf-8"))["opportunity"]
+    assert {key: saved[key] for key in expected} == expected
+
+
+def test_a_poorly_read_or_ambiguous_poster_never_names_the_activity(tmp_path):
+    from src.opportunities.extract import build_draft
+    caption = "We can't wait to see you there!"
+    post = _save(tmp_path, caption, "RESUNE WORKSHOP\nJanuary 21, 2027", confidence=0.7)
+    assert build_draft(post, tmp_path / "ocr")["opportunity"]["title"] == caption
+    post = _save(tmp_path, caption, "GAME NIGHT\nRESUME WORKSHOP\nJanuary 21, 2027")
+    assert build_draft(post, tmp_path / "ocr")["opportunity"]["title"] == caption
+
+
+def test_different_days_on_caption_and_poster_need_a_person(tmp_path):
+    post = _save(tmp_path, "Python Workshop January 20, 2027. Register now.", "PYTHON WORKSHOP\nJANUARY 21, 2027")
+    decision = triage.process_local_post(tmp_path, post, NOW)
+    assert decision["decision"] == "needs_review" and "caption_and_poster_dates_differ" in decision["reasons"]
+
+
+@pytest.mark.parametrize("poster", [
+    "KICKOFF PARTY\nJANUARY 16, 2027\n19+ ONLY\nDJ",
+    "CAMPUS RALLY AGAINST FEES\nJANUARY 16, 2027\n5 PM",
+])
+def test_unwanted_words_only_on_the_poster_ask_a_person(tmp_path, poster):
+    decision = triage.process_local_post(tmp_path, _save(tmp_path, "Tickets available, link in bio", poster), NOW)
+    assert decision["decision"] == "needs_review" and "possible_unwanted_content" in decision["reasons"]

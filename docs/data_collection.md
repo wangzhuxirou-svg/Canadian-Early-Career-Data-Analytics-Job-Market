@@ -469,12 +469,21 @@ and never an automatic candidate:
 | `earlier_date_in_caption` | the caption names a day of the activity before the start date that was read |
 | `title_names_no_activity` | the title only says "tickets are live" or "last chance" |
 | `unfamiliar_activity` | a date with a time or campus room, under a name no rule knows |
+| `caption_and_poster_dates_differ` | the caption and the poster give different days |
 
 Some of these are settled without a person, only from words in the caption:
 
 - "DAY 1 ... Feb 6 / DAY 2 ... Feb 7" gives the first and last day, when the days are numbered in order and at most a week apart;
 - a title that names nothing ("tickets are live") is replaced by the one name the caption gives; two possible names change nothing;
 - "apply by" one date, for a project, program, role or award and with no event date, is recruitment with that deadline.
+
+The caption and the poster are read together:
+
+- a day in one and a single clock time in the other become one start time;
+- when the caption's title names no activity ("We can't wait to see you"), the poster's name is used, but only if the poster names exactly one activity and every word of it was read with at least 90% confidence. Otherwise the caption's title stays.
+
+Once a person approves an activity, a later rule or OCR change does not send it back to
+review while the post itself is unchanged. An edited post is reviewed again.
 
 ## D6 v2: caption intent, clocks, and one card per activity
 
