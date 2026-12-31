@@ -998,7 +998,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         return _excluded_draft(raw_post, "retrospective_or_congratulatory_content")
     invitation = NAMED_INVITATION.search(raw_post.get("caption_raw") or "")
     dated_invitation = invitation and SHORT_DATE_PATTERN.search(combined_text) and "link in bio" in folded_text
-    if not _names_opportunity(folded_text) and not dated_invitation:
+    if not _names_opportunity(folded_text) and not has_time_and_place(combined_text) and not dated_invitation:
         return None
 
     first_line = next((line.strip() for line in combined_text.splitlines() if line.strip()), "")
@@ -1194,7 +1194,8 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     # The wider terms only decide when the older ones are absent, so approved posts keep their evidence.
     kind_part = title_part if dated_invitation else next(
         (part for part in parts if _contains_any(part["text"], OPPORTUNITY_TERMS)), None) or next(
-        part for part in parts if _names_opportunity(part["text"]))
+        # The caption can hold the time and the poster the date, so no part need name it alone.
+        (part for part in parts if _names_opportunity(part["text"])), title_part)
     evidence.append({
         "field": "kind",
         "candidate_value": kind,

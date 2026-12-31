@@ -4,6 +4,8 @@ import argparse
 import html
 import json
 import re
+import sys
+import traceback
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -264,7 +266,19 @@ def save_decision(data_dir: Path, draft: dict, raw: dict, now=None) -> dict:
 def process_local_post(data_dir: Path, raw: dict, now=None, revision=None, version=None) -> dict:
     from src.opportunities.extract import _excluded_draft
     version = version or track_source(data_dir, raw, revision)
-    draft = build_draft(raw, data_dir / "ocr")
+    draft_path = data_dir / "drafts" / f"{raw['source_post_id']}.json"
+    try:
+        draft = build_draft(raw, data_dir / "ocr")
+    except Exception as error:  # One unreadable post must not stop the collection of every account.
+        frame = traceback.extract_tb(error.__traceback__)[-1]
+        print(f"Could not read post {raw['source_post_id']}: {type(error).__name__} at {Path(frame.filename).name}:{frame.lineno}",
+              file=sys.stderr)
+        saved = json.loads(draft_path.read_text(encoding="utf-8")) if draft_path.is_file() else {}
+        if saved and saved["opportunity"].get("content_revision") == version["content_revision"]:
+            return save_decision(data_dir, saved, raw, now)  # Unchanged post: keep what was read before.
+        draft = _excluded_draft(raw, "processing_error")
+        draft["exclusion_reason"] = None
+        draft["opportunity"]["title"] = "Unclassified post (needs evidence)"
     if draft is None:
         draft = _excluded_draft(raw, "no_actionable_opportunity")
         has_video = any(item.get("type") == "video" for item in raw.get("media", []))
