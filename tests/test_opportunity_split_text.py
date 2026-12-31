@@ -86,10 +86,23 @@ def test_different_days_on_caption_and_poster_need_a_person(tmp_path):
     assert decision["decision"] == "needs_review" and "caption_and_poster_dates_differ" in decision["reasons"]
 
 
-@pytest.mark.parametrize("poster", [
-    "KICKOFF PARTY\nJANUARY 16, 2027\n19+ ONLY\nDJ",
-    "CAMPUS RALLY AGAINST FEES\nJANUARY 16, 2027\n5 PM",
+@pytest.mark.parametrize("poster,reason", [
+    ("KICKOFF PARTY\nJANUARY 16, 2027\n19+ ONLY\nDJ", "nightlife_event"),
+    ("CAMPUS RALLY AGAINST FEES\nJANUARY 16, 2027\n5 PM", "campaign_content"),
+    ("VOTE FOR MAYA\nSCSU PRESIDENT\nJANUARY 16, 2027", "no_actionable_opportunity"),
+    ("TOKEN LAUNCH\nJANUARY 16, 2027\n5 PM", "token_promotion"),
 ])
-def test_unwanted_words_only_on_the_poster_ask_a_person(tmp_path, poster):
-    decision = triage.process_local_post(tmp_path, _save(tmp_path, "Tickets available, link in bio", poster), NOW)
+def test_a_poster_that_is_only_unwanted_content_is_left_out(tmp_path, poster, reason):
+    decision = triage.process_local_post(tmp_path, _save(tmp_path, "Link in bio, see you there!", poster), NOW)
+    assert (decision["decision"], decision["reasons"]) == ("excluded", [reason])
+
+
+@pytest.mark.parametrize("caption,poster", [
+    ("Join us for our winter gala! Tickets at the link in bio.", "WINTER GALA\nJANUARY 16, 2027\n19+\nDJ"),
+    ("Industry networking night. Register now!", "NETWORKING NIGHT\nJANUARY 16, 2027\n19+\nDRINKS"),
+    ("Everyone is welcome, link in bio!", "ANNUAL GENERAL MEETING\nJANUARY 16, 2027\n5 PM\nVOTE FOR YOUR NEW PRESIDENT"),
+    ("Register now, link in bio!", "BLOCKCHAIN WORKSHOP\nJANUARY 16, 2027\n5 PM\nTOKEN LAUNCH DEMO"),
+])
+def test_a_real_activity_with_doubtful_words_on_the_poster_asks_a_person(tmp_path, caption, poster):
+    decision = triage.process_local_post(tmp_path, _save(tmp_path, caption, poster), NOW)
     assert decision["decision"] == "needs_review" and "possible_unwanted_content" in decision["reasons"]

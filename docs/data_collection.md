@@ -454,6 +454,9 @@ Left out, even when the post says "register" or "tickets":
 | `prize_draw` | enter by following, liking or tagging (a workshop with a raffle stays) |
 | `discount_promotion` | shop promo codes (a discount on event tickets stays) |
 
+Nightlife, campaign and token posts are also left out when only the poster says so, as long as
+neither the caption nor the poster names a real activity.
+
 Recaps, member introductions, members-only meetings, teasers without a date and expired
 activities stay out as before.
 

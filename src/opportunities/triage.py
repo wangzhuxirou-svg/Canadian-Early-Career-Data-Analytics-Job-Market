@@ -159,10 +159,12 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     # A poster with readable text is not an unrelated post just because its
     # caption is missing. Non-actionable text remains excluded, not incomplete.
     meeting_heading = re.search(r"\b(?:(?:annual|yearly)\s+)?general\s+meeting\b", " ".join(text.split()), re.I)
-    # Words read only from a poster may be misread, so they ask for a person instead of dropping the post.
-    only_poster_is_unwanted = (exclusion_reason(text) in {"nightlife_event", "campaign_content", "token_promotion"}
-                               and not any(exclusion_reason(caption) for caption in captions))
-    if opportunity_relevance(text, False) == "exclude" and not meeting_heading and not only_poster_is_unwanted:
+    # Judged on caption and poster together: any real activity named in either one keeps the post for a person.
+    unwanted = exclusion_reason(text)
+    if unwanted in {"nightlife_event", "campaign_content", "token_promotion"}:
+        decision.update(decision="excluded", reasons=[unwanted])
+        return decision
+    if opportunity_relevance(text, False) == "exclude" and not meeting_heading:
         if any(media.get("type") == "video" for media in raw.get("media", [])) and not any(part["source_part"] == "video_ocr" for part in _source_parts(raw, data_dir / "ocr")):
             reasons.append("video_text_needs_confirmation")
         else:
