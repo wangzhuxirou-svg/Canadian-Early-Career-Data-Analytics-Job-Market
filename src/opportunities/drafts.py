@@ -85,6 +85,15 @@ def same_reviewed_facts(previous: dict, draft: dict) -> bool:
     return was in {"unknown", now} and old == new
 
 
+def _approved_by_a_person(data_dir: Path, draft: dict) -> bool:
+    opportunity = draft["opportunity"]
+    path = data_dir / "review_overrides" / f"{opportunity['opportunity_id']}.json"
+    if draft.get("exclusion_reason") or not path.is_file():
+        return False
+    ledger = json.loads(path.read_text(encoding="utf-8"))
+    return ledger.get("review_status") == "approved" and ledger.get("content_revision") == opportunity["content_revision"]
+
+
 def store_draft(data_dir: Path, post: dict, draft: dict | None, version: dict,
                 reason: str | None = None) -> str:
     path = data_dir / "drafts" / f"{post['source_post_id']}.json"
@@ -104,6 +113,11 @@ def store_draft(data_dir: Path, post: dict, draft: dict | None, version: dict,
                     retagged["opportunity"][key] = previous["opportunity"][key]
                 atomic_json(path, retagged)
             metadata.update(ready=not bool(draft.get("exclusion_reason")), reason=draft.get("exclusion_reason"))
+            atomic_json(data_dir / "draft_versions" / path.name, metadata)
+            return "existing_draft_preserved"
+        if _approved_by_a_person(data_dir, previous):
+            # The post did not change, only how it is read, so the person need not decide again.
+            metadata.update(ready=not bool(previous.get("exclusion_reason")), reason=previous.get("exclusion_reason"))
             atomic_json(data_dir / "draft_versions" / path.name, metadata)
             return "existing_draft_preserved"
         # Changed OCR/rules can change candidates without changing source bytes.

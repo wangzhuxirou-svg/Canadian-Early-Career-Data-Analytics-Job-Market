@@ -4,6 +4,8 @@ import argparse
 import html
 import json
 import re
+import sys
+import traceback
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -51,6 +53,13 @@ REASON_LABELS = {
     "mixed_retrospective_and_action": "回顾内容与行动提示混杂，需要核实",
     "source_version_not_current": "草稿与当前源版本不一致",
     "title_needs_caption_confirmation": "标题缺少正文依据",
+    "possible_unwanted_content": "提到夜店、拉票、集会或代币，需要决定收不收",
+    "details_may_follow": "预告帖，细节可能还没公布",
+    "meeting_access_unclear": "没说清会议是否对外开放",
+    "unfamiliar_activity": "有日期，但看不出是什么活动",
+    "earlier_date_in_caption": "正文里还有更早的活动日期",
+    "title_names_no_activity": "标题看不出是什么活动",
+    "caption_and_poster_dates_differ": "正文和海报上的日期不一致",
     "start_date_needs_caption_confirmation": "活动日期缺少正文依据",
     "deadline_date_needs_caption_confirmation": "截止日期缺少正文依据",
 }
@@ -80,6 +89,21 @@ def _earlier_day_in_caption(raw: dict, start_date: str | None) -> bool:
                 if posted < day and day.isoformat() < start_date and (day - posted).days <= 120:
                     return True
     return False
+
+
+def _poster_date_differs(raw: dict, opportunity: dict, data_dir: Path) -> bool:
+    """True when the caption and the poster each give one day, and not the same one."""
+    from src.opportunities.extract import _date_candidates
+    if not opportunity.get("start_date") or re.search(
+            r"\b(?:preparation|prep|orientation) sessions?\b|\b(?:postponed|rescheduled|new date|moved to)\b", raw.get("caption_raw") or "", re.I):
+        return False
+    parts = _source_parts(raw, data_dir / "ocr")
+    days = [{item[0] for item in _date_candidates([part for part in parts if (part["source_part"] == "caption") == caption],
+                                                  "start", (), raw.get("posted_at"))} for caption in (True, False)]
+    if any(len(found) != 1 for found in days) or days[0] == days[1]:
+        return False
+    first, last = opportunity["start_date"], opportunity.get("end_date") or opportunity["start_date"]
+    return not first <= min(days[1]) <= last
 
 
 def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
@@ -135,6 +159,11 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     # A poster with readable text is not an unrelated post just because its
     # caption is missing. Non-actionable text remains excluded, not incomplete.
     meeting_heading = re.search(r"\b(?:(?:annual|yearly)\s+)?general\s+meeting\b", " ".join(text.split()), re.I)
+    # Judged on caption and poster together: any real activity named in either one keeps the post for a person.
+    unwanted = exclusion_reason(text)
+    if unwanted in {"nightlife_event", "campaign_content", "token_promotion"}:
+        decision.update(decision="excluded", reasons=[unwanted])
+        return decision
     if opportunity_relevance(text, False) == "exclude" and not meeting_heading:
         if any(media.get("type") == "video" for media in raw.get("media", [])) and not any(part["source_part"] == "video_ocr" for part in _source_parts(raw, data_dir / "ocr")):
             reasons.append("video_text_needs_confirmation")
@@ -179,6 +208,8 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     reasons.extend(doubt_reasons(raw.get("caption_raw"), text))
     if not opportunity["activity_type_ids"] and opportunity["kind"] == "event":
         reasons.append("unfamiliar_activity")
+    if _poster_date_differs(raw, opportunity, data_dir):
+        reasons.append("caption_and_poster_dates_differ")
     if _earlier_day_in_caption(raw, opportunity.get("start_date")):
         reasons.append("earlier_date_in_caption")
     if NAMELESS_TITLE.search(opportunity["title"]):
@@ -208,6 +239,9 @@ def assess(draft: dict, raw: dict, data_dir: Path = DATA_DIR,
     # candidates remain reviewable; EasyOCR's success threshold is not a fact check.
     for field in ("title", required_date):
         if field != "title" and not opportunity.get(field):
+            continue
+        if field == "title" and any(item["field"] == "title" and item["rule_id"] == "title.clear_poster_heading"
+                                    and item["candidate_value"] == opportunity["title"] for item in draft["evidence"]):
             continue
         if not any(item["field"] == field and item["source_part"] == "caption"
                    and item["candidate_value"] == opportunity.get(field)
@@ -264,7 +298,19 @@ def save_decision(data_dir: Path, draft: dict, raw: dict, now=None) -> dict:
 def process_local_post(data_dir: Path, raw: dict, now=None, revision=None, version=None) -> dict:
     from src.opportunities.extract import _excluded_draft
     version = version or track_source(data_dir, raw, revision)
-    draft = build_draft(raw, data_dir / "ocr")
+    draft_path = data_dir / "drafts" / f"{raw['source_post_id']}.json"
+    try:
+        draft = build_draft(raw, data_dir / "ocr")
+    except Exception as error:  # One unreadable post must not stop the collection of every account.
+        frame = traceback.extract_tb(error.__traceback__)[-1]
+        print(f"Could not read post {raw['source_post_id']}: {type(error).__name__} at {Path(frame.filename).name}:{frame.lineno}",
+              file=sys.stderr)
+        saved = json.loads(draft_path.read_text(encoding="utf-8")) if draft_path.is_file() else {}
+        if saved and saved["opportunity"].get("content_revision") == version["content_revision"]:
+            return save_decision(data_dir, saved, raw, now)  # Unchanged post: keep what was read before.
+        draft = _excluded_draft(raw, "processing_error")
+        draft["exclusion_reason"] = None
+        draft["opportunity"]["title"] = "Unclassified post (needs evidence)"
     if draft is None:
         draft = _excluded_draft(raw, "no_actionable_opportunity")
         has_video = any(item.get("type") == "video" for item in raw.get("media", []))

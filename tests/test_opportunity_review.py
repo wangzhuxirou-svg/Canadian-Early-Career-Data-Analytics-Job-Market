@@ -401,8 +401,9 @@ def test_approval_survives_tag_corrections_and_renews_only_with_a_deadline(monke
 
     draft["opportunity"]["title"] = "A different workshop"
     store_draft(data_dir, raw, draft, track_source(data_dir, raw))
-    assert current()["opportunity"]["content_revision"] == revision + 1
-    assert review.effective_approved_opportunity(current()) is None
+    # The post is the same, so reading it differently does not undo the person's decision.
+    assert current()["opportunity"]["content_revision"] == revision
+    assert review.effective_approved_opportunity(current()) is not None
 
 
 def test_later_decision_corrects_an_approved_draft_but_an_older_one_cannot(monkeypatch, tmp_path):

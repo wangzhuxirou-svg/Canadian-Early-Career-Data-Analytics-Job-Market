@@ -150,6 +150,41 @@ def _named_in_caption(caption: str) -> str | None:
     return None
 
 
+ACTIVITY_NOUN = re.compile(
+    r"\b(?:workshops?|bootcamp|summit|conference|panel|competition|hackathon|datathon|seminar|symposium|webinar|lecture|talk|fair|expo|gala|"
+    r"night|social|party|mixer|trip|tour|festival|tournament|showcase|exhibition|challenge|celebration|formal|banquet|meeting|agm|"
+    r"(?:info|information|study|training|networking) session|(?:coffee|fireside) chat|clinic|screening|mentorship|kickoff|orientation)\b", re.I)
+NOT_A_HEADING = re.compile(
+    r"\d{1,2}\s?[ap]\.?m\b|https?:|www\.|\.com\b|@|\b(?:register|sign[ -]?up|rsvp|deadline|tickets?|join|location|room|where|when|date|time|"
+    r"follow|scan|free|sponsor\w*|presented|hosted|our|your|this|we)\b", re.I)
+
+
+def _clearly_read(line: str, boxes: list[dict]) -> bool:
+    """Every word of a poster line was read with high confidence wherever it appears."""
+    scores = {}
+    for box in boxes:
+        for word in re.findall(r"\w+", box["text"].casefold()):
+            scores[word] = min(scores.get(word, 1.0), box["confidence"])
+    return all(scores.get(word, 0) >= 0.9 for word in re.findall(r"\w+", line.casefold()))
+
+
+def _poster_heading(parts: list[dict]) -> tuple[str, dict] | None:
+    """The activity named on the poster, only when the poster names exactly one."""
+    found = {}
+    for part in parts:
+        if part["source_part"] != "image_ocr":
+            continue
+        for line in part["text"].splitlines():
+            line = line.strip(" \t|•*-–—:!")
+            if (ACTIVITY_NOUN.search(line) and 2 <= len(line.split()) <= 8 and len(line) <= 70
+                    and not NOT_A_HEADING.search(line) and not HAS_DATE.search(line)):
+                found.setdefault(" ".join(line.casefold().split()), (line, part))
+    if len(found) != 1:
+        return None
+    line, part = next(iter(found.values()))
+    return (line, part) if _clearly_read(line, part.get("boxes", [])) else None
+
+
 NUMBERED_DAY = re.compile(r"^\W*day\s*(\d)\b", re.I)
 
 
@@ -239,6 +274,7 @@ def _source_parts(raw_post: dict, ocr_dir: Path) -> list[dict]:
                 "media_position": media["position"],
                 "text": result["text"],
                 "qr_urls": result.get("qr_urls", []),
+                "boxes": result.get("boxes", []),
             })
         elif result.get("status") == "low_confidence" and result.get("verified_critical_text"):
             parts.append({"source_part": "image_ocr", "media_position": media["position"],
@@ -998,7 +1034,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         return _excluded_draft(raw_post, "retrospective_or_congratulatory_content")
     invitation = NAMED_INVITATION.search(raw_post.get("caption_raw") or "")
     dated_invitation = invitation and SHORT_DATE_PATTERN.search(combined_text) and "link in bio" in folded_text
-    if not _names_opportunity(folded_text) and not dated_invitation:
+    if not _names_opportunity(folded_text) and not has_time_and_place(combined_text) and not dated_invitation:
         return None
 
     first_line = next((line.strip() for line in combined_text.splitlines() if line.strip()), "")
@@ -1030,6 +1066,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
         if title.casefold().startswith(prefix):
             title = title[len(prefix):].strip()
             break
+    poster_title = False
     title_is_candidate = bool(title and len(title) <= 140 and not title.startswith("@"))
     if not title_is_candidate:
         for part in parts:
@@ -1046,9 +1083,10 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     if not title_is_candidate:
         title = "Untitled opportunity (needs review)"
     if dated_invitation:
-        title = invitation.group("title").strip()
+        title = re.sub(r"^(?:our|the|an?)\s+(?=\S)", "", invitation.group("title").strip(), flags=re.I)
+        title = title[:1].upper() + title[1:]
         title_part = next(part for part in parts if part["source_part"] == "caption")
-        title_evidence_text = title
+        title_evidence_text = invitation.group("title").strip()
         title_is_candidate = True
     # Prefer a named activity in the caption to a promotional question or greeting.
     named_activity = re.compile(
@@ -1105,6 +1143,14 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             title = name[0].upper() + name[1:]
             title_evidence_text = name
             title_part = next(part for part in parts if part["source_part"] == "caption")
+            title_is_candidate = True
+    # "We can't wait to see you there!" names nothing, but the poster next to it does.
+    if title_part["source_part"] == "caption" and not ACTIVITY_NOUN.search(title) and not TEAM_RECRUITMENT.search(caption):
+        heading = _poster_heading(parts)
+        if heading:
+            title, title_part = heading
+            title_evidence_text = title
+            poster_title = True
             title_is_candidate = True
 
     is_ongoing = _contains_any(
@@ -1178,7 +1224,7 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
             "evidence_text": title_evidence_text,
             "source_part": title_part["source_part"],
             "media_position": title_part["media_position"],
-            "rule_id": "title.meeting_heading" if meeting_title else "title.first_line",
+            "rule_id": "title.clear_poster_heading" if poster_title else "title.meeting_heading" if meeting_title else "title.first_line",
         })
 
     description = raw_post["caption_raw"] if raw_post.get("caption_status") == "available" else None
@@ -1194,7 +1240,8 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
     # The wider terms only decide when the older ones are absent, so approved posts keep their evidence.
     kind_part = title_part if dated_invitation else next(
         (part for part in parts if _contains_any(part["text"], OPPORTUNITY_TERMS)), None) or next(
-        part for part in parts if _names_opportunity(part["text"]))
+        # The caption can hold the time and the poster the date, so no part need name it alone.
+        (part for part in parts if _names_opportunity(part["text"])), title_part)
     evidence.append({
         "field": "kind",
         "candidate_value": kind,
@@ -1694,6 +1741,27 @@ def build_draft(raw_post: dict, ocr_dir: Path | None = None) -> dict | None:
                                  "rule_id": "time.explicit_start"})
             else:
                 conflicts.append("Multiple distinct event start times were found.")
+        # The day is on the poster and the hour in the caption, or the other way round.
+        if kind == "event" and not opportunity["start_at"] and not conflicts and not relevant_errors:
+            clocks = []
+            for part in parts:
+                for line in part["text"].splitlines():
+                    clocks += [(token[0], part, line.strip()) for token in re.finditer(r"\b\d{1,2}(?::\d{2})?\s?[ap]\.?m\b", line, re.I)
+                               if not any(label in line.casefold() for label in DEADLINE_LABELS)
+                               and not re.search(r"\b(?:check[ -]?in|meetup|arrive|commute|doors|until|before|optional)\b", line, re.I)]
+            if len({re.sub(r"[\s.]", "", item[0]).casefold() for item in clocks}) == 1 and all(
+                    item[1]["source_part"] != start_candidate[1]["source_part"] for item in clocks):
+                token, part, line = clocks[0]
+                try:
+                    value = deadline_clock(token, start_date)
+                except ValueError:
+                    value = None
+                if value:
+                    opportunity.update(start_at=value, start_precision="datetime", date_precision="datetime",
+                                       start_date_text=(start_date_text or "") + " | " + line)
+                    evidence.append({"field": "start_at", "candidate_value": value, "evidence_text": line,
+                                     "source_part": part["source_part"], "media_position": part["media_position"],
+                                     "rule_id": "time.combined_with_date"})
     if deadline_candidate:
         value, part, line, _ = deadline_candidate
         try:
