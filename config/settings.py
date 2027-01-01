@@ -10,12 +10,12 @@ ROLE_QUERIES = {
     'data_scientist': 'data scientist',
     'data_engineer': '"data engineer" OR "etl developer"',
     'financial_risk_analyst': '"financial analyst" OR "finance analyst" OR "risk analyst" OR "credit risk analyst" OR "risk analytics"',
-    'software_developer': '"software developer" OR "software engineer" OR "application developer"',
+    'software_developer': '"software developer" OR "software engineer" OR "application developer" OR "software intern" OR "junior developer"',
     'web_developer': '"web developer" OR "front end developer" OR "frontend developer"',
     'actuarial_analyst': '"actuarial analyst" OR "actuarial"',
-    'statistical_analyst': '"statistical analyst" OR "statistician" OR "biostatistician"',
+    'statistical_analyst': '"statistical analyst" OR "statistician" OR "biostatistician" OR "statistics"',
     'cybersecurity_analyst': '"cybersecurity analyst" OR "information security analyst" OR "security analyst"',
-    'it_support': '"it support" OR "help desk" OR "technical support" OR "service desk"',
+    'it_support': '"it support" OR "help desk" OR "technical support" OR "service desk" OR "it analyst" OR "information technology"',
 }
 # These roles found too few student postings and are no longer searched. Published postings stay,
 # and a posting that another search finds is still classified.
@@ -62,7 +62,7 @@ SEARCH_QUERIES = QUERY_MATRICES[QUERY_CONFIG_VERSION]
 # Other wordings for roles with few postings. They use requests left over after the 33
 # searches, in place of a second page, which rarely finds a new posting.
 ALTERNATIVE_ROLE_QUERIES = {
-    'data_scientist': '"data science" OR "machine learning scientist" OR "applied scientist"',
+    'data_scientist': '"data science" OR "machine learning" OR "artificial intelligence" OR "applied scientist"',
     'data_analyst': '"data analytics" OR "business analytics" OR "analytics analyst"',
     'business_analyst': '"business systems analyst" OR "business process analyst" OR "business analysis"',
 }
@@ -87,6 +87,35 @@ NEW_ROLE_KEYWORDS = {
                            'fullstack', 'programmer analyst', 'java developer', 'python developer', 'net developer',
                            'mobile developer', 'ios developer', 'android developer', 'développeur logiciel'],
 }
+
+# A store or a loader also has a front end, so these words need a word about software beside them.
+LAYER_KEYWORDS = {'front end', 'back end'}
+LAYER_TITLE_PATTERN = (
+    r'\b(?:developers?|development|engineers?|engineering(?! design)|programmers?|software|web|ui|ux|react|angular'
+    r'|javascript|java|python|full stack|développeu(?:r|se))\b'
+)
+
+# Student titles often name only the field ("Software Intern", "IT Co-op"). These patterns run last,
+# and only when the title also states an internship, new-graduate or entry-level position.
+_LEVEL_WORD = r'(?:internships?|interns?|co op|coop|students?|stagiaire|stage|new grad(?:uate)?|junior|jr|entry level)'
+STUDENT_TITLE_PATTERNS = {
+    'data_scientist': r'\b(?:machine learning|deep learning|artificial intelligence|computer vision|ai ml|ml engineer'
+                      rf'|(?:ai|ml) (?:\w+ )?(?:engineer|engineering|developer|specialist|scientist|research|researcher)'
+                      rf'|(?:ai|ml) {_LEVEL_WORD}|{_LEVEL_WORD} (?:ai|ml))\b',
+    'statistical_analyst': r'\bstatistics\b(?! canada)',
+    'it_support': r'\b(?:information technology|it (?:analyst|specialist|operations|infrastructure|and|services?)'
+                  rf'|it {_LEVEL_WORD}|{_LEVEL_WORD} it)\b',
+    'software_developer': rf'\b(?:software {_LEVEL_WORD}|{_LEVEL_WORD} software'
+                          rf'|(?:{_LEVEL_WORD}|computer|game|application) programmer|programmer {_LEVEL_WORD}'
+                          rf'|(?:{_LEVEL_WORD}|game|cloud|salesforce|react|javascript|php|embedded|firmware) developer'
+                          rf'|developer (?:devops|{_LEVEL_WORD}))\b',
+}
+STUDENT_TITLE_EXCLUSIONS = (
+    r'\b(?:sales|marketing|recruit(?:er|ers|ment|ing)|communications?|relations|policy|legal|ethics|governance|audit'
+    r'|tutor|teacher|instructor|trainer|annotator|writer|test|tester|testing|qa|quality|cnc|plc|recreation|aquatics?'
+    r'|project manager|product manager|product owner|business (?:intelligence|developer|development)|bi'
+    r'|(?:curriculum|content|course|training|property|land|real estate|product|community) developer)\b'
+)
 
 # Official statistics cover market size by region, so these searches only need enough
 # student postings per role: two thirds target Toronto and the rest stay nationwide.

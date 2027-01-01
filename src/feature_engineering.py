@@ -4,7 +4,8 @@ from src.validate import validate_features
 from config.settings import SENIORITY_EXCLUDE_KEYWORDS, CORE_ROLE_FAMILIES, NEW_ROLE_KEYWORDS, ROLE_KEYWORDS, ADJACENT_ROLE_KEYWORDS, CAREER_LEVEL_KEYWORDS, \
     CAREER_LEVEL_DESCRIPTION_PATTERNS, EXPERIENCED_YEARS, INTERNSHIP_TITLE_PATTERN, OUTSIDE_ROLE_KEYWORDS, MARKET_SKILLS_KEYWORDS, SOFT_SKILL_KEYWORDS, \
     LANGUAGE_KEYWORDS, EDUCATION_CONTEXT_KEYWORDS, MAJOR_KEYWORDS, EXPERIENCE_YEARS_PATTERN, NO_EXPERIENCE_PATTERN, \
-    NUMBER_WORDS, ORDINARY_TOOL_WORDS, ROLE_KEYWORD_EXCLUSIONS, STUDENT_FIELD_EXCLUSIONS, STUDENT_FIELD_KEYWORDS, FINANCIAL_RISK_SUBTYPE_KEYWORDS
+    NUMBER_WORDS, ORDINARY_TOOL_WORDS, ROLE_KEYWORD_EXCLUSIONS, STUDENT_FIELD_EXCLUSIONS, STUDENT_FIELD_KEYWORDS, FINANCIAL_RISK_SUBTYPE_KEYWORDS, \
+    LAYER_KEYWORDS, LAYER_TITLE_PATTERN, STUDENT_TITLE_EXCLUSIONS, STUDENT_TITLE_PATTERNS
 
 
 def normalized_matching_text(value: str) -> str:
@@ -40,8 +41,16 @@ def classify_role_title_details(job_title: str) -> tuple[str, str | None]:
         return role, subtype
     normalized_title = normalized_matching_text(job_title)
     for role_family, keywords in NEW_ROLE_KEYWORDS.items():
-        if any(contain_keyword(normalized_title, keyword) for keyword in keywords):
+        if any(contain_keyword(normalized_title, keyword) and (
+                keyword not in LAYER_KEYWORDS or re.search(LAYER_TITLE_PATTERN, normalized_title))
+               for keyword in keywords):
             return role_family, None
+    if role == 'other' and find_title_career_level(job_title)[0] and not re.search(
+        STUDENT_TITLE_EXCLUSIONS, normalized_title
+    ):
+        for role_family, pattern in STUDENT_TITLE_PATTERNS.items():
+            if re.search(pattern, normalized_title):
+                return role_family, None
     return role, subtype
 
 

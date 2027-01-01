@@ -31,6 +31,42 @@ def test_later_roles_do_not_take_titles_from_earlier_roles(title, role):
     assert classify_role_title(title) == role
 
 
+@pytest.mark.parametrize(("title", "role"), [
+    ("Software Intern", "software_developer"),
+    ("Junior Programmer", "software_developer"),
+    ("Developer Devops - 4 Months Co-Op Internship", "software_developer"),
+    ("Software Engineer Intern, Machine Learning", "software_developer"),
+    ("Intern – IT Analyst", "it_support"),
+    ("Information Technology Co-op", "it_support"),
+    ("IT Business Analyst Intern", "business_analyst"),
+    ("Statistics Intern", "statistical_analyst"),
+    ("Machine Learning Engineer Intern", "data_scientist"),
+    ("Winter 2027 Co-op: AI Specialist Intern (4 months)", "data_scientist"),
+    ("Front End React Intern", "web_developer"),
+    ("Junior Backend Engineer", "software_developer"),
+    # A field alone is not enough, and neither is a level beside another kind of work.
+    ("Machine Learning Engineer", "other"),
+    ("AI Trainer - Entry Level", "other"),
+    ("Software Sales Intern", "other"),
+    ("Statistics Canada Student Program", "other"),
+    ("Recreation Programmer Student", "other"),
+    ("Junior Curriculum Developer", "other"),
+    ("Business Intelligence (BI) Developer Intern", "other"),
+    ("Front End Cashier - Entry Level", "other"),
+    ("Junior Front End Loader Operator", "other"),
+    ("Front End Engineering Design Intern", "other"),
+])
+def test_student_titles_that_name_only_a_field(title, role):
+    assert classify_role_title(title) == role
+
+
+def test_the_first_matrix_keeps_its_wording():
+    # A saved round of the first version is checked against these exact queries.
+    queries = {task["role_family"]: task["role_query"] for task in QUERY_MATRICES["jsearch-role-career-matrix-v1"]}
+    assert queries["data_scientist"] == "data scientist"
+    assert queries["data_engineer"] == '"data engineer" OR "etl developer"'
+
+
 def test_matrices_name_their_exact_roles():
     enum = json.loads((CONTRACTS_DIR / "schemas/common.schema.json").read_text(encoding="utf-8"))["$defs"]["roleId"]["enum"]
     assert set(enum) == CORE_ROLE_FAMILIES

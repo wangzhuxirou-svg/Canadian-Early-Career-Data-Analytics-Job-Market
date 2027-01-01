@@ -70,3 +70,19 @@ On the seven archived batches (2026-09-11 to 2026-10-26) the publishable sample
 grows from 157 to 177 distinct
 postings. All 20 additions were checked by title only, no earlier posting was
 lost, and no published posting changed its role.
+
+## Student titles of the later roles (2026-12-31)
+
+`STUDENT_TITLE_PATTERNS` accepts titles such as `Software Intern`, `IT Analyst Intern`,
+`Statistics Intern` and `Machine Learning Intern` when the title also states an internship,
+new-graduate or entry-level position. It runs after every other rule, so no title changes an
+existing role. Machine learning and AI titles count as `data_scientist` (team decision), except
+when the title also names a software role. Testing, sales, marketing, policy and teaching titles
+and BI developers stay out.
+
+`front end` and `back end` now need a word about software in the same title; store cashiers and
+loader operators matched before.
+
+On the 445 distinct titles of the seven archived batches, five titles changed, all from `other`
+to a role. The software, statistics and IT searches also name these wordings; the number of
+searches stays 33.
