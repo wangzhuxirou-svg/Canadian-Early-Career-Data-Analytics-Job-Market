@@ -23,7 +23,7 @@ from src.market_export import (
     export_market_history,
     publish_staged_market_outputs,
 )
-from src.market_identity import outside_canada, past_season
+from src.market_identity import in_canada, outside_canada, past_season
 from src.review import build_review_queue
 from src.validate import calculate_feature_coverage
 
@@ -47,18 +47,22 @@ def _configure_logging() -> None:
 
 def _select_analysis_jobs(df: pd.DataFrame, roles: set[str] = CORE_ROLE_FAMILIES) -> pd.DataFrame:
     '''Keep only the given role families and core career levels.'''
-    country = df['job_country'].astype('string').str.strip().str.upper()
+    in_country = pd.Series(
+        map(in_canada, df['job_country'], df['job_title'], df['job_description']), index=df.index, dtype=bool)
+    # The search itself returns only the last month, so a posting without a date is still recent.
+    posted = df['job_posted_at_datetime_utc']
+    if 'collected_at_utc' in df:
+        posted = posted.fillna(df['collected_at_utc'])
     eligible = (
         df['classified_role_family'].isin(roles)
         & df['classified_career_level'].isin(CORE_CAREER_LEVELS)
         & ~df['is_senior'].fillna(False)
         & ~df['is_old_posting'].fillna(False)
         & ~df['is_future_posting'].fillna(False)
-        & ~df['has_invalid_posting_date'].fillna(False)
-        & country.isin(['CA', 'CAN', 'CANADA'])
+        & in_country
         & df['location_status'].ne('invalid')
         & ~pd.Series(map(outside_canada, df['job_title'], df['job_description']), index=df.index, dtype=bool)
-        & ~pd.Series(map(past_season, df['job_title'], df['job_posted_at_datetime_utc'].astype('string')), index=df.index, dtype=bool)
+        & ~pd.Series(map(past_season, df['job_title'], posted.astype('string')), index=df.index, dtype=bool)
     ).fillna(False)
     return df.loc[eligible].copy()
 
