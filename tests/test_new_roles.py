@@ -105,3 +105,18 @@ def test_stored_postings_meet_the_usual_rules(tmp_path):
         stored_row("5", "Actuarial Intern"),
     ])
     assert Counter(stored_jobs(tmp_path)["classified_role_family"]) == {"software_developer": 1, "actuarial_analyst": 1}
+
+
+def test_blank_dates_and_countries_do_not_drop_student_postings(tmp_path):
+    def row(job_id, title="Software Developer Intern", text="", **changes):
+        return stored_row(job_id, title, job_description=text + " Write software in Python. " * 50, **changes)
+    store(tmp_path, [
+        row("undated", job_posted_at_datetime_utc=None),
+        row("last-year", "Software Developer Intern - Summer 2025", job_posted_at_datetime_utc=None),
+        row("text", text="Location: Hybrid in Ottawa.", job_country=None, job_city=None, job_state=None),
+        row("title", "Software Developer Intern (Canada)", job_country=None, job_city=None, job_state=None),
+        row("nothing", job_country=None, job_city=None, job_state=None),
+        row("both", text="Offices in the US and Canada.", job_country=None, job_city=None, job_state=None),
+        row("abroad", text="Work with our Toronto team.", job_country="US"),
+    ])
+    assert set(stored_jobs(tmp_path)["job_id"]) == {"undated", "text", "title"}

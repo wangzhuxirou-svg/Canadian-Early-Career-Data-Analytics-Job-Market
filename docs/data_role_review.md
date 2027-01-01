@@ -86,3 +86,11 @@ loader operators matched before.
 On the 445 distinct titles of the seven archived batches, five titles changed, all from `other`
 to a role. The software, statistics and IT searches also name these wordings; the number of
 searches stays 33.
+
+## Blank dates and countries (2026-12-31)
+
+Job sites often leave the posting date or the country blank. Both used to drop the posting.
+
+- No date: kept, and published with an unknown date. The search returns only the last month.
+- No country: kept only when the title names a Canadian place, or the description does and never
+  mentions the United States or another country. A stated foreign country still excludes it.

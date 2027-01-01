@@ -29,6 +29,8 @@ CANADIAN_PLACE = re.compile(
     r'|Ontario|Qu[eé]bec|British Columbia|Alberta|Manitoba|Saskatchewan|Nova Scotia|New Brunswick)\b',
     re.I,
 )
+# A text that also speaks of the United States does not prove a Canadian job.
+UNITED_STATES = re.compile(r'\bUnited States\b|\bUSA\b|\bU\.S\.|\b(?-i:US)\b|\b401\s?\(?k\b', re.I)
 
 
 # A labelled work location in a description, such as "Location: Green Campus, Poissy, FR".
@@ -53,6 +55,16 @@ def outside_canada(title: object, description: object = None) -> bool:
         return True
     location = LABELLED_LOCATION.search(description) if isinstance(description, str) else None
     return bool(location) and not CANADIAN_PLACE.search(location[1])
+
+
+def in_canada(country: object, title: object, description: object = None) -> bool:
+    """Use the stated country, or the posting's own words when the job site left it blank."""
+    if isinstance(country, str) and country.strip():
+        return country.strip().upper() in {'CA', 'CAN', 'CANADA'}
+    if isinstance(title, str) and CANADIAN_PLACE.search(title):
+        return True
+    return (isinstance(description, str) and bool(CANADIAN_PLACE.search(description))
+            and not FOREIGN_PLACE.search(description) and not UNITED_STATES.search(description))
 
 
 def past_season(title: object, posted: object) -> bool:
